@@ -163,7 +163,7 @@ function setup(manifest: object = {}, display?: DisplayLanguage) {
   const page = new VscodeSettingsPageAdapter(
     env,
     "ext" as never,
-    manifest,
+    { version: "1.2.3", ...manifest },
     settings,
     editor,
     fakeLogger(),
@@ -212,8 +212,8 @@ test("sends the settings when the page loads and whenever a setting changes", as
   await state.send({ kind: "settingsPageReady" });
   state.changeSetting();
   expect(state.posted).toEqual([
-    { kind: "settingsPage", entries: ENTRIES },
-    { kind: "settingsPage", entries: ENTRIES },
+    { kind: "settingsPage", version: "1.2.3", entries: ENTRIES },
+    { kind: "settingsPage", version: "1.2.3", entries: ENTRIES },
   ]);
 
   // Nothing is posted once the tab is closed.

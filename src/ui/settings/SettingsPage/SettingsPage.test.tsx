@@ -96,7 +96,7 @@ function entries(overrides: Record<string, Partial<SettingsPageEntry>> = {}): Se
 function setup(list = entries()) {
   const intents: SettingsPageIntent[] = [];
   const view = render(
-    <SettingsPage entries={list} sendIntent={(intent) => intents.push(intent)} />,
+    <SettingsPage version="1.2.3" entries={list} sendIntent={(intent) => intents.push(intent)} />,
   );
 
   return { view, intents };
@@ -104,6 +104,7 @@ function setup(list = entries()) {
 
 test("shows the groups of the first page and switches page from the rail", () => {
   const { view } = setup();
+  expect(view.getByText("v1.2.3")).toBeTruthy();
   expect(view.getByRole("heading", { level: 1 }).textContent).toBe("General");
   expect(view.getByRole("heading", { level: 2 }).textContent).toBe("CLI launch");
   expect(view.queryByText("Density")).toBeNull();

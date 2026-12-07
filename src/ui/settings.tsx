@@ -20,7 +20,13 @@ const root = container ? createRoot(container) : undefined;
 // Each host message carries the complete list, so the page is drawn again from it.
 window.addEventListener("message", (event: MessageEvent<SettingsPageMessage>) => {
   if (event.data?.kind === "settingsPage") {
-    root?.render(<SettingsPage entries={event.data.entries} sendIntent={sendIntent} />);
+    root?.render(
+      <SettingsPage
+        version={event.data.version}
+        entries={event.data.entries}
+        sendIntent={sendIntent}
+      />,
+    );
   }
 });
 
