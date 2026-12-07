@@ -27,6 +27,8 @@ Scroll up to pause automatic scrolling. Sending a message takes you back to the 
 
 In an empty message box, press ++up++ for earlier messages or ++down++ to move back toward the newest one. This restores the text, not attached files. To copy a message or code block from the chat, hover over it to find the copy button.
 
+Send only `.` or `c` to let the agent continue where it stopped, without a new message. If the agent is working, it stops the current turn and continues from there. Queued messages wait for the continued turn. To change or turn off these shortcuts, use **Continue Shortcuts** in omp's `/settings`.
+
 If the message box does not appear, see [Troubleshooting](../reference/troubleshooting.md#the-chat-shows-a-setup-screen).
 
 === "![](../assets/apple.svg){ .omp-tab-icon } macOS"

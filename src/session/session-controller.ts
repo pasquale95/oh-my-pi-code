@@ -218,6 +218,11 @@ export class SessionController implements Disposable {
       (delta) => this.#emit(delta),
       (message) => this.#emitOutbound(message),
       () => this.#commands.availableCommands,
+      async () => {
+        await client.send({ type: "resume" });
+      },
+      () => this.#commands.sessionState?.continueShortcuts ?? [],
+      async () => (await client.send({ type: "get_state" })).isSettled,
     );
     this.#router = new SessionEventRouter(
       client,

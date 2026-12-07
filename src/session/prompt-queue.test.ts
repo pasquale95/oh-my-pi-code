@@ -14,14 +14,26 @@ import { PromptQueue } from "./prompt-queue";
  * @returns the queue and the records it produced
  */
 function buildQueue(
-  options: { isStreaming?: boolean; fail?: unknown; commands?: RpcAvailableSlashCommand[] } = {},
+  options: {
+    isStreaming?: boolean;
+    fail?: unknown;
+    commands?: RpcAvailableSlashCommand[];
+    shortcuts?: string[];
+    resumeFail?: unknown;
+    // Replaces the default answer to each resume, so a test can settle resumes out of order.
+    resumeWith?: () => Promise<void>;
+    // What get_state reports as isSettled when the queue confirms a settle.
+    settled?: boolean;
+  } = {},
 ) {
   const sent: (Extract<RpcCommand, { type: "prompt" }> & { id: string })[] = [];
   const deltas: HostDelta[] = [];
   const outbound: ConversationMessage[] = [];
   let streaming = options.isStreaming ?? false;
   let aborts = 0;
-  const queue = new PromptQueue(
+  // Whether the steering window held each resume, so the aborted turn's agent_end flushed nothing.
+  const resumes: { steering: boolean }[] = [];
+  const queue: PromptQueue = new PromptQueue(
     async (command) => {
       sent.push(command);
       if (options.fail !== undefined) {
@@ -33,12 +45,27 @@ function buildQueue(
     () => true,
     () => streaming,
     () => false,
+    // An abort ends the running turn, as omp's abort does.
     async () => {
       aborts++;
+      streaming = false;
     },
     (delta) => deltas.push(delta),
     (message) => outbound.push(message),
     () => options.commands ?? [],
+    // omp's resume aborts a running turn before it continues.
+    async () => {
+      resumes.push({ steering: queue.isSteering() });
+      streaming = false;
+      if (options.resumeWith !== undefined) {
+        return options.resumeWith();
+      }
+      if (options.resumeFail !== undefined) {
+        throw options.resumeFail;
+      }
+    },
+    () => options.shortcuts ?? [".", "c"],
+    async () => options.settled ?? true,
   );
 
   return {
@@ -46,6 +73,7 @@ function buildQueue(
     sent,
     deltas,
     outbound,
+    resumes,
     aborts: () => aborts,
     stopStreaming: () => {
       streaming = false;
@@ -134,4 +162,174 @@ test("keeps a rejected follow-up at the head of the queue", async () => {
     kind: "pendingQueue",
     value: queue.snapshot(),
   });
+});
+
+test("delivers queued follow-ups after a steer fails once its abort ended the turn", async () => {
+  const failure = new Error("CLI refused the steer");
+  const { queue, sent } = buildQueue({ isStreaming: true, fail: failure });
+  await queue.submit({ kind: "prompt", text: "queued" });
+
+  // The abort's agent_end arrived during the handoff, so only the failed steer can advance the queue.
+  await expect(queue.submit({ kind: "prompt", text: "now", steer: true })).rejects.toThrow(failure);
+
+  expect(queue.isSteering()).toBe(false);
+  expect(sent.map(({ message }) => message)).toEqual(["now", "queued"]);
+});
+
+test("resumes the agent for a continue shortcut and settles its echo", async () => {
+  const { queue, sent, outbound, resumes } = buildQueue();
+
+  await queue.submit({ kind: "prompt", text: ".", echoId: "echo-1" });
+
+  expect(resumes).toHaveLength(1);
+  expect(sent).toEqual([]);
+  expect(outbound).toEqual([{ kind: "promptSettled", echoId: "echo-1" }]);
+});
+
+test("keeps queued follow-ups for the continued run when a shortcut interrupts a turn", async () => {
+  const { queue, sent, resumes } = buildQueue({ isStreaming: true });
+  await queue.submit({ kind: "prompt", text: "queued" });
+
+  await queue.submit({ kind: "prompt", text: "c" });
+
+  // The aborted turn's agent_end saw the steering window and left the queue alone.
+  expect(resumes).toEqual([{ steering: true }]);
+  expect(queue.isSteering()).toBe(false);
+  expect(sent).toEqual([]);
+  expect(queue.snapshot().map((prompt) => prompt.text)).toEqual(["queued"]);
+});
+
+test("delivers one queued follow-up when omp settles after a resume that started no run", async () => {
+  const { queue, sent } = buildQueue({ isStreaming: true });
+  await queue.submit({ kind: "prompt", text: "first" });
+  await queue.submit({ kind: "prompt", text: "second" });
+  await queue.submit({ kind: "prompt", text: "." });
+
+  // omp admitted the resume, then skipped its run, so session_settled is the only boundary.
+  queue.noteSettled();
+  queue.noteSettled();
+
+  expect(sent.map(({ message }) => message)).toEqual(["first"]);
+  expect(queue.snapshot().map((prompt) => prompt.text)).toEqual(["second"]);
+});
+
+test("leaves queued follow-ups to the continued run's agent_end once it starts", async () => {
+  const { queue, sent } = buildQueue({ isStreaming: true });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  await queue.submit({ kind: "prompt", text: "." });
+
+  queue.noteRunStarted();
+  queue.noteSettled();
+
+  expect(sent).toEqual([]);
+});
+
+test("delivers queued follow-ups when a continue shortcut fails to resume", async () => {
+  const failure = new Error("Nothing to resume");
+  const { queue, sent } = buildQueue({ isStreaming: true, resumeFail: failure });
+  await queue.submit({ kind: "prompt", text: "queued" });
+
+  await expect(queue.submit({ kind: "prompt", text: "." })).rejects.toThrow(failure);
+
+  expect(queue.isSteering()).toBe(false);
+  expect(sent.map(({ message }) => message)).toEqual(["queued"]);
+});
+
+test.each([
+  ["text with images", ".", [{ type: "image", data: "aGk=", mimeType: "image/png" }], undefined],
+  ["text that is not a shortcut", "continue", undefined, undefined],
+  ["shortcuts turned off in omp", ".", undefined, []],
+] as const)("sends %s as a prompt", async (_case, text, images, shortcuts) => {
+  const { queue, sent, resumes } = buildQueue({ shortcuts: shortcuts && [...shortcuts] });
+
+  await queue.submit({ kind: "prompt", text, images: images && [...images] });
+
+  expect(resumes).toEqual([]);
+  expect(sent.map(({ message }) => message)).toEqual([text]);
+});
+
+test("delivers queued follow-ups when an earlier resume fails after a later one omp never ran", async () => {
+  const replies: ReturnType<typeof Promise.withResolvers<void>>[] = [];
+  const { queue, sent } = buildQueue({
+    isStreaming: true,
+    resumeWith: () => {
+      const reply = Promise.withResolvers<void>();
+      replies.push(reply);
+      return reply.promise;
+    },
+  });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  const first = queue.submit({ kind: "prompt", text: "." });
+  const second = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // The first resume fails while the second still holds the steering window.
+  replies[0]!.reject(new Error("Nothing to resume"));
+  await expect(first).rejects.toThrow("Nothing to resume");
+  expect(sent).toEqual([]);
+
+  // omp admits the second resume, skips its run and settles.
+  replies[1]!.resolve();
+  await second;
+  queue.noteSettled();
+
+  expect(sent.map(({ message }) => message)).toEqual(["queued"]);
+});
+
+test.each([
+  [true, ["queued"]],
+  [false, []],
+] as const)(
+  "confirms a settle that arrived with the resume acknowledgement (settled: %p)",
+  async (settled, delivered) => {
+    const reply = Promise.withResolvers<void>();
+    const { queue, sent } = buildQueue({
+      isStreaming: true,
+      settled,
+      resumeWith: () => reply.promise,
+    });
+    await queue.submit({ kind: "prompt", text: "queued" });
+    const resumed = queue.submit({ kind: "prompt", text: "." });
+    await Promise.resolve();
+
+    // One stdout chunk: the acknowledgement and session_settled dispatch before the resume continues.
+    reply.resolve();
+    queue.noteSettled();
+    await resumed;
+
+    expect(sent.map(({ message }) => message)).toEqual([...delivered]);
+  },
+);
+
+test("delivers queued follow-ups when the continued run ends in the acknowledgement's chunk", async () => {
+  const reply = Promise.withResolvers<void>();
+  const { queue, sent } = buildQueue({ isStreaming: true, resumeWith: () => reply.promise });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  const resumed = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // One stdout chunk: acknowledgement, agent_start, yielded agent_end held by the guard, session_settled.
+  reply.resolve();
+  queue.noteRunStarted();
+  queue.noteHeldRunEnd();
+  queue.noteSettled();
+  await resumed;
+
+  expect(sent.map(({ message }) => message)).toEqual(["queued"]);
+});
+
+test("queues a follow-up sent during a resume handoff behind the follow-ups it holds", async () => {
+  const reply = Promise.withResolvers<void>();
+  const { queue, sent } = buildQueue({ isStreaming: true, resumeWith: () => reply.promise });
+  await queue.submit({ kind: "prompt", text: "first" });
+  const resumed = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // The aborted turn has ended, so nothing streams until the continuation starts.
+  await queue.submit({ kind: "prompt", text: "second" });
+  reply.resolve();
+  await resumed;
+
+  expect(sent).toEqual([]);
+  expect(queue.snapshot().map((prompt) => prompt.text)).toEqual(["first", "second"]);
 });

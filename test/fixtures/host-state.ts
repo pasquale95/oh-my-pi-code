@@ -48,6 +48,7 @@ export function settledSession(overrides: Partial<RpcSessionState> = {}): RpcSes
     steeringMode: "all",
     followUpMode: "all",
     interruptMode: "immediate",
+    continueShortcuts: [".", "c"],
     autoCompactionEnabled: false,
     fastModeEnabled: false,
     fastModeActive: false,

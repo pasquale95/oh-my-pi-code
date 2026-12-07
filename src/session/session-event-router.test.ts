@@ -47,6 +47,7 @@ function assistantMessage(text: string): Extract<AgentMessage, { role: "assistan
  * @param hostTools host tool handler used by the router
  * @param hostUris host URI handler used by the router
  * @param readState supplies the CLI's current authoritative session state
+ * @param resume answers the queue's resume command; given, the queue is ready and follows the router's streaming
  * @returns the router, transcript, published deltas, and sent responses
  */
 function buildRouter(
@@ -54,6 +55,7 @@ function buildRouter(
   hostTools = { definitions: () => [], handle: async () => ({ content: [] }) } as never,
   hostUris = { schemes: () => [], handle: async () => ({ type: "host_uri_result" }) } as never,
   readState = () => settledSession(),
+  resume?: () => Promise<void>,
 ) {
   const deltas: HostDelta[] = [];
   const responses: unknown[] = [];
@@ -69,13 +71,16 @@ function buildRouter(
       sent.push({ message: command.message });
       return { agentInvoked: false };
     },
-    () => false,
-    () => false,
-    () => true,
+    () => resume !== undefined,
+    (): boolean => resume !== undefined && router.isStreaming(),
+    () => resume === undefined,
     async () => {},
     (delta) => deltas.push(delta),
     () => {},
     () => [],
+    resume ?? (async () => {}),
+    () => [".", "c"],
+    async () => true,
   );
   const subagents = new SubagentStore((delta) => deltas.push(delta));
   const logger = { child: () => ({}) as never, warn: () => {} } as never;
@@ -107,8 +112,31 @@ function buildRouter(
     () => {},
   );
 
-  return { router, transcript, deltas, commands, responses, btw, errors };
+  return { router, transcript, deltas, commands, responses, btw, errors, queue };
 }
+
+test("delivers a queued follow-up when the continued run ends in the resume acknowledgement's chunk", async () => {
+  const reply = Promise.withResolvers<void>();
+  const sent: { message: string }[] = [];
+  const { router, queue } = buildRouter(sent, undefined, undefined, undefined, () => reply.promise);
+  router.handle({ type: "agent_start" });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  const resumed = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // omp aborts the running turn; its agent_end must not deliver the queue into the continuation.
+  router.handle({ type: "agent_end" });
+  expect(sent).toEqual([]);
+
+  // One stdout chunk: acknowledgement, then the whole continued run and the settle.
+  reply.resolve();
+  router.handle({ type: "agent_start" });
+  router.handle({ type: "agent_end" });
+  router.handle({ type: "session_settled" });
+  await resumed;
+
+  expect(sent).toEqual([{ message: "queued" }]);
+});
 
 test("agent_start and a terminal agent_end publish the streaming edge", () => {
   const { router, deltas } = buildRouter();

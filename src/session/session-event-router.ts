@@ -283,11 +283,17 @@ export class SessionEventRouter {
       // Turn boundaries control streaming; prompt results settle only their correlated delivery.
       case "agent_start":
         this.#isStreaming = true;
+        this.queue.noteRunStarted();
         this.emit({ kind: "streaming", value: true });
 
         return;
       case "agent_end":
         this.#handleAgentEnd(event);
+
+        return;
+      // A resume omp admitted but never ran ends with the session settling instead of an agent_end.
+      case "session_settled":
+        this.queue.noteSettled();
 
         return;
       case "prompt_result":
@@ -516,7 +522,9 @@ export class SessionEventRouter {
     }
 
     // Leave follow-up delivery to steering while its replacement prompt is in flight.
-    if (!this.queue.isSteering()) {
+    if (this.queue.isSteering()) {
+      this.queue.noteHeldRunEnd();
+    } else {
       this.queue.flushNext();
     }
 

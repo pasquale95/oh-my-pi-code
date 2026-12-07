@@ -6,7 +6,7 @@ import type { ContainerMount } from "../protocol/container";
 /**
  * The oldest omp release the extension supports.
  */
-export const MIN_CLI_VERSION = "19.4.3";
+export const MIN_CLI_VERSION = "19.4.8";
 
 /**
  * A validated omp CLI invocation.

@@ -957,7 +957,6 @@ describe("OmpClient tolerant routing", () => {
           message: { role: "user", content: "private payload", timestamp: 0 },
           toolResults: [],
         },
-        { type: "session_settled" },
       ]) {
         transport.emitFrame(frame);
       }

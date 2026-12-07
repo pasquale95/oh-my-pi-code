@@ -205,7 +205,8 @@ export type OmpEvent =
             | "rpc_frame_error"
             | "command_output"
             | "config_update"
-            | "queue_update";
+            | "queue_update"
+            | "session_settled";
         }
       | {
           type: "extension_ui_request";

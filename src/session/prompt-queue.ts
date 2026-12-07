@@ -46,6 +46,22 @@ interface PendingEcho {
 }
 
 /**
+ * One continue-shortcut resume and what omp reported while its steering
+ * window held the queue: the frames of one stdout chunk all arrive before the
+ * resume learns it was acknowledged.
+ */
+interface ResumeHandoff {
+  // Session generation that sent the resume.
+  generation: number;
+  // The continued run started inside the window, so its agent_end is the resume's.
+  runStarted: boolean;
+  // The continued run's yielded agent_end arrived inside the window and flushed nothing.
+  runEnded: boolean;
+  // A session_settled arrived inside the window before any run started.
+  settled: boolean;
+}
+
+/**
  * Reports whether text invokes one of omp's builtin slash commands. omp names
  * a command by the text between the leading `/` and the first space or colon,
  * and runs a builtin at once even while a turn is in flight.
@@ -88,6 +104,8 @@ export class PromptQueue {
   #steering = new Set<{ echoId?: string }>();
   // Queue deliveries waiting to learn whether a local command started an agent turn.
   #pendingPromptResults = new Map<string, PendingPromptResult>();
+  // The latest resume still waiting to deliver the queue; omp can admit it and then skip the run.
+  #resumeAwaitingRun: ResumeHandoff | undefined;
 
   /**
    * Creates a prompt queue bound to the current connection.
@@ -100,6 +118,9 @@ export class PromptQueue {
    * @param emit publishes queue and streaming deltas
    * @param outbound publishes one-off webview messages
    * @param commands returns the slash commands omp advertises
+   * @param resume asks omp to continue the agent without a new message
+   * @param continueShortcuts returns the texts omp treats as its continue shortcut
+   * @param isSettled asks omp whether the session is settled now
    */
   constructor(
     // Sends prompt commands to the CLI.
@@ -120,6 +141,12 @@ export class PromptQueue {
     private readonly outbound: (message: ConversationMessage) => void,
     // Returns the slash commands omp currently advertises.
     private readonly commands: () => readonly RpcAvailableSlashCommand[],
+    // Continues the agent without a new message, interrupting a running turn.
+    private readonly resume: () => Promise<void>,
+    // Returns the texts that, sent alone, continue the agent instead of prompting.
+    private readonly continueShortcuts: () => readonly string[],
+    // Asks omp whether the session is settled now, idle with nothing pending.
+    private readonly isSettled: () => Promise<boolean>,
   ) {}
 
   /**
@@ -171,6 +198,15 @@ export class PromptQueue {
       throw new Error("OMP connection is not ready for prompts");
     }
 
+    // omp's continue shortcut resumes the agent and shows no user message.
+    if (!intent.images?.length && this.continueShortcuts().includes(intent.text)) {
+      if (intent.echoId) {
+        this.outbound({ kind: "promptSettled", echoId: intent.echoId });
+      }
+      await this.#resumeAgent();
+      return;
+    }
+
     // omp runs a builtin command at once, next to the running turn, so it
     // neither waits in the queue nor stops the turn. A prompt the command
     // passes on to the model keeps the steer or follow-up the user chose.
@@ -209,10 +245,11 @@ export class PromptQueue {
       return;
     }
 
-    // A follow-up queues only while a turn is in flight (the same predicate
-    // the snapshot exposes as isStreaming, so host and webview agree on where
-    // the message's immediate home is: strip vs transcript).
-    if (this.isStreaming()) {
+    // A follow-up queues while a turn is in flight (the same predicate the
+    // snapshot exposes as isStreaming, so host and webview agree on where the
+    // message's immediate home is: strip vs transcript), and during a steer or
+    // resume handoff, so it stays behind the follow-ups the handoff holds.
+    if (this.isStreaming() || this.isSteering()) {
       this.#queue.push({
         id: randomUUID(),
         text: intent.text,
@@ -514,6 +551,9 @@ export class PromptQueue {
         );
       } catch (error) {
         this.#pendingPromptResults.delete(id);
+        // The abort's agent_end was held for this steer, so a failed steer delivers the queue itself.
+        this.#steering.delete(steer);
+        this.#advanceAfterLocalDelivery(generation);
         throw error;
       }
 
@@ -523,6 +563,123 @@ export class PromptQueue {
     } finally {
       // Retire only this steer so concurrent handoffs remain tracked.
       this.#steering.delete(steer);
+    }
+  }
+
+  /**
+   * Notes that an agent run started. Outside a resume's steering window, the
+   * run's own agent_end delivers the queue; inside it, the resume keeps the
+   * marker so a run that also ends inside the window is not lost.
+   */
+  noteRunStarted(): void {
+    const resume = this.#resumeAwaitingRun;
+    if (resume !== undefined && this.isSteering()) {
+      resume.runStarted = true;
+      return;
+    }
+    this.#resumeAwaitingRun = undefined;
+  }
+
+  /**
+   * Notes a yielded agent_end that the steering window kept from flushing. If
+   * it ends the resume's continued run, the resume delivers the queue once
+   * the window closes.
+   */
+  noteHeldRunEnd(): void {
+    const resume = this.#resumeAwaitingRun;
+    if (resume?.runStarted) {
+      resume.runEnded = true;
+    }
+  }
+
+  /**
+   * Delivers the queue when omp settled after an admitted resume that never
+   * started a run: no agent_end follows such a resume. A settle that arrives
+   * while the resume still holds the steering window is kept for the resume
+   * to confirm once it ends.
+   */
+  noteSettled(): void {
+    const resume = this.#resumeAwaitingRun;
+    if (resume === undefined) {
+      return;
+    }
+    if (this.isSteering()) {
+      if (!resume.runStarted) {
+        resume.settled = true;
+      }
+      return;
+    }
+    this.#resumeAwaitingRun = undefined;
+    this.#advanceAfterLocalDelivery(resume.generation);
+  }
+
+  /**
+   * Continues the agent through omp's resume. omp aborts a running turn first,
+   * and that turn's agent_end must not flush queued follow-ups into the
+   * continuation, so the steering window stays open until omp admits it.
+   * omp may admit the continuation and then skip its run, so the session
+   * settling before any run starts delivers the queue instead.
+   *
+   * @returns resolves once omp has started the continuation
+   */
+  async #resumeAgent(): Promise<void> {
+    const generation = this.#generation;
+    const handoff = {};
+    const awaitingRun: ResumeHandoff = {
+      generation,
+      runStarted: false,
+      runEnded: false,
+      settled: false,
+    };
+    this.#steering.add(handoff);
+    try {
+      // Armed before sending: the continuation's agent_start can precede the acknowledgement.
+      this.#resumeAwaitingRun = awaitingRun;
+      await this.resume();
+    } catch (error) {
+      // A failed resume starts no turn, so no later agent_end delivers the queue.
+      // A newer resume keeps its own marker, so its settling can still deliver.
+      if (this.#resumeAwaitingRun === awaitingRun) {
+        this.#resumeAwaitingRun = undefined;
+      }
+      this.#steering.delete(handoff);
+      this.#advanceAfterLocalDelivery(generation);
+      throw error;
+    } finally {
+      this.#steering.delete(handoff);
+    }
+
+    // Replay what the window held back; a newer resume owns the queue instead.
+    if (this.#resumeAwaitingRun !== awaitingRun) {
+      return;
+    }
+    if (awaitingRun.runEnded) {
+      // The continued run already yielded, as its agent_end would have flushed.
+      this.#resumeAwaitingRun = undefined;
+      this.#advanceAfterLocalDelivery(generation);
+    } else if (awaitingRun.runStarted) {
+      // The continued run is live; its agent_end delivers the queue.
+      this.#resumeAwaitingRun = undefined;
+    } else if (awaitingRun.settled) {
+      // A settle seen with the acknowledgement may predate admission, so ask omp before delivering.
+      await this.#confirmSettled(awaitingRun);
+    }
+  }
+
+  /**
+   * Delivers the queue for a resume whose settle arrived inside its steering
+   * window, once omp confirms the session is still settled and no run started.
+   * An unsettled answer leaves the delivery to the next session_settled.
+   *
+   * @param awaitingRun the resume's run marker
+   * @returns resolves once the check is done
+   */
+  async #confirmSettled(awaitingRun: ResumeHandoff): Promise<void> {
+    awaitingRun.settled = false;
+    const settled = await this.isSettled();
+    if (settled && this.#resumeAwaitingRun === awaitingRun && !this.isSteering()) {
+      this.#resumeAwaitingRun = undefined;
+      this.#advanceAfterLocalDelivery(awaitingRun.generation);
     }
   }
 

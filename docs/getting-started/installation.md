@@ -22,7 +22,7 @@ Check these minimum versions before starting a chat. If you don’t have the CLI
 | Requirement | Version |
 | --- | --- |
 | VS Code or VSCodium | 1.90 or later |
-| `omp` CLI | 19.4.3 or later |
+| `omp` CLI | 19.4.8 or later |
 
 ## Install the extension
 
@@ -102,7 +102,7 @@ Follow the [omp quickstart](https://omp.sh/docs/quickstart) to install omp. Then
 
 `omp` can be the compiled binary, or a source checkout run through [Bun](https://bun.sh). Update a compiled install with `omp update --stable`.
 
-Check that you have version 19.4.3 or later:
+Check that you have version 19.4.8 or later:
 
 ```bash
 omp --version
