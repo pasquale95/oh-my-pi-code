@@ -50,7 +50,7 @@ export function SettingsPage({
       <nav className="omp-settings-rail" aria-label={l10n.t("Settings pages")}>
         <span className="omp-settings-mark">
           <OmpMark size={18} />
-          <span className="omp-settings-version">v{version}</span>
+          {version ? <span className="omp-settings-version">v{version}</span> : null}
         </span>
         {pages.map((name) => (
           <button

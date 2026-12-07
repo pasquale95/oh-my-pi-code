@@ -63,7 +63,7 @@ function answered(message: SettingsPageMessage): Record<string, number> {
 /**
  * The page adapter over a fake editor window that records panels, messages and commands.
  *
- * @param manifest the extension manifest the adapter reads the descriptions from
+ * @param manifest the extension manifest the adapter reads the version and descriptions from
  * @param display the language the page is built for; VS Code's when absent
  * @returns the adapter and what the fake window recorded
  */
@@ -313,6 +313,18 @@ test("disposing removes the command and closes the tab", () => {
   expect(state.handlers.has("omp.openSettings")).toBe(false);
   state.changeSetting();
   expect(state.posted).toEqual([]);
+});
+
+test("sends an empty version when the manifest has none", async () => {
+  // Arrange: an extension manifest without a version field.
+  const state = setup({ version: undefined });
+  state.open();
+
+  // Act: ask the host for the initial page state.
+  await state.send({ kind: "settingsPageReady" });
+
+  // Assert: the message carries an empty string rather than undefined.
+  expect(state.posted[0]?.version).toBe("");
 });
 
 test("shows the description the manifest carries, which VS Code already localized", async () => {

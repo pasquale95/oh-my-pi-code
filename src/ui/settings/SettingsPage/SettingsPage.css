@@ -39,6 +39,7 @@
 
 /* The logo is dimmed slightly; the version beside it stays quiet. */
 .omp-settings-mark svg {
+  flex-shrink: 0;
   opacity: 0.85;
 }
 
@@ -136,6 +137,7 @@
   }
 
   .omp-settings-mark {
+    flex-shrink: 0;
     padding: 0 var(--omp-s2);
   }
 
