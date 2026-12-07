@@ -16,6 +16,8 @@
   <a href="https://pasquale95.github.io/oh-my-pi-code/"><img src="https://img.shields.io/badge/docs-online-3FB950?style=flat&colorA=222222" alt="Documentation"></a>
   <a href="https://github.com/pasquale95/oh-my-pi-code/actions/workflows/ci.yml"><img src="https://img.shields.io/github/check-runs/pasquale95/oh-my-pi-code/main?nameFilter=ci-build&label=build&style=flat&colorA=222222" alt="Build status"></a>
   <a href="https://github.com/pasquale95/oh-my-pi-code/actions/workflows/ci.yml"><img src="https://img.shields.io/github/check-runs/pasquale95/oh-my-pi-code/main?nameFilter=ci-tests&label=tests&style=flat&colorA=222222" alt="Tests status"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=pasquale95.oh-my-pi-code"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fvsmarketplacebadges.dev%2Finstalls-short%2Fpasquale95.oh-my-pi-code.svg&query=substring-after(%2F%2F*%5Blocal-name()%3D'title'%5D%2C'%3A%20')&label=VS%20Code%20installs&style=flat&colorA=222222&color=007ACC" alt="VS Code Marketplace installs"></a>
+  <a href="https://open-vsx.org/extension/pasquale95/oh-my-pi-code"><img src="https://img.shields.io/open-vsx/dt/pasquale95/oh-my-pi-code?label=Open%20VSX%20downloads&style=flat&colorA=222222&colorB=A60EE5" alt="Open VSX downloads"></a>
 </p>
 
 <p align="center">
@@ -30,18 +32,33 @@
 ## Table of contents <!-- omit in toc -->
 
 - [Why](#why)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Install](#install)
   - [From the marketplace](#from-the-marketplace)
   - [From a release package](#from-a-release-package)
   - [From source](#from-source)
-- [Features](#features)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
 
 ## Why
 
 I spend most of my day in VS Code, and Claude Code quickly became part of how I work. What I did not like was being tied to a single family of models. Oh My Pi Code keeps the editor experience that Claude Code and similar extensions made familiar, but runs [`omp`](https://omp.sh/docs) underneath. Every model and provider `omp` supports works in the chat, and your sessions, settings and rules stay in `omp`, shared with the terminal.
+
+## Features
+
+The chat lives in the sidebar and talks to `omp` running in the background.
+
+- **[Editor context](https://pasquale95.github.io/oh-my-pi-code/guides/editor-context/)**: send the selection or file, mention files with `@` and GitHub issues with `#`, review edits in the chat.
+- **[Tabs and split panes](https://pasquale95.github.io/oh-my-pi-code/guides/tabs-and-panes/)**: run several agents side by side.
+- **[Sessions](https://pasquale95.github.io/oh-my-pi-code/guides/sessions/)**: resume, fork and branch sessions shared with the terminal.
+- **[Approvals and questions](https://pasquale95.github.io/oh-my-pi-code/guides/approvals-and-questions/)**: allow tool calls and answer the agent in the transcript.
+- **[Any model](https://pasquale95.github.io/oh-my-pi-code/guides/models-and-thinking/)**: switch models and set the thinking level, or let Auto choose the thinking level for each message.
+- **[Subagents](https://pasquale95.github.io/oh-my-pi-code/guides/subagents/)**: follow the helper agents and talk to them directly.
+- **[Side questions](https://pasquale95.github.io/oh-my-pi-code/guides/side-questions/)**: ask about the session without interrupting the agent.
+- **[Dictation](https://pasquale95.github.io/oh-my-pi-code/guides/dictation/)**: speak a prompt, check the text, send it.
+- **[Container mode](https://pasquale95.github.io/oh-my-pi-code/guides/container-mode/)**: run `omp` and its tools in Docker or Podman, with workspace folders mounted automatically and optional extra mounts.
+- **[Slash commands and skills](https://pasquale95.github.io/oh-my-pi-code/reference/slash-commands/)**: the `omp` commands you know, plus some made for the editor.
 
 ## Requirements
 
@@ -84,17 +101,6 @@ bun run local:install
 ```
 
 Then run **Developer: Reload Window** to load it.
-
-## Features
-
-The chat lives in the sidebar and talks to `omp` running in the background.
-
-- **Any model**: switch model and thinking level from the chat, among everything `omp` supports.
-- **Editor context**: send the selection or the current file with one key, and mention files with `@`.
-- **Approvals and questions**: allow or deny tool calls and answer the agent's questions right in the transcript.
-- **Tabs and split panes**: run several conversations side by side, each with its own agent.
-- **Sessions**: resume, fork and branch saved sessions without leaving the editor.
-- **Slash commands and skills**: the `omp` commands you know, plus a few made for the editor.
 
 ## Documentation
 

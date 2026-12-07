@@ -2,7 +2,7 @@
 
 # Container mode
 
-Container mode runs omp and its tools in a Docker or Podman container instead of on your machine. The container sees only the folders you choose, while you keep working with your VS Code workspace as usual.
+Container mode runs omp and its tools in a Docker or Podman container instead of on your machine. The container sees your workspace folders and any extra folders you mount, while you keep working with your VS Code workspace as usual.
 
 Direct mode stays the default. A container is not a complete security boundary: read [what it does not protect](#what-the-container-does-not-protect) before you rely on it.
 
