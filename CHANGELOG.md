@@ -8,6 +8,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 - Sending only `.` or `c` continues the agent, as in the omp terminal, instead of sending them as a message. omp's Continue Shortcuts setting controls which texts do this.
 
+### Changed
+
+- The Marketplace and Open VSX listing now names oh-my-pi in full, so searches for "oh-my-pi" find the extension, and it no longer appears under the Programming Languages category ([#19](https://github.com/pasquale95/oh-my-pi-code/pull/19)).
+
 ### Fixed
 
 - In questions laid out as a table with one choice per row, each option now shows its own label instead of the column header.
