@@ -585,6 +585,7 @@
   "The working folder `{0}` is not a local folder": "The working folder `{0}` is not a local folder",
   "The working folder `{0}` does not exist": "The working folder `{0}` does not exist",
   "The workspace folder `{0}` is not a local folder and is not mounted.": "The workspace folder `{0}` is not a local folder and is not mounted.",
+  "omp {0} in the container image is older than {1}, the version this extension is built for. Some features may not work. Rebuild the image with a newer omp, or set omp.container.image to a newer one.": "omp {0} in the container image is older than {1}, the version this extension is built for. Some features may not work. Rebuild the image with a newer omp, or set omp.container.image to a newer one.",
   "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.": "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.",
   "{0}: could not restore the session — {1}. The current session is still available.": "{0}: could not restore the session — {1}. The current session is still available.",
   "{0}: saved model {1} is unavailable. Resumed using {2}/{3}.": "{0}: saved model {1} is unavailable. Resumed using {2}/{3}.",

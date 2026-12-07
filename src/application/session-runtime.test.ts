@@ -61,7 +61,7 @@ interface ContainerSetup {
   readonly remove?: (afterPid: number | undefined) => Promise<void>;
   // How long a replacement waits for the previous container's removal.
   readonly containerRemoveTimeoutMs?: number;
-  // The version the located host CLI reports; the recommended release by default.
+  // The version the fake CLI reports, on the host or in the image; the recommended release by default.
   readonly cliVersion?: string;
   // Answers the runtime's list of this tab's running containers, call by call; empty by default.
   readonly running?: (
@@ -301,7 +301,7 @@ async function startRuntime(
             args: [cli],
             cwd: request.workingFolder,
             env: {},
-            version: "19.4.8",
+            version: setup.cliVersion ?? RECOMMENDED_CLI_VERSION,
           },
           remove: async (afterPid) => {
             container.removed++;
@@ -410,7 +410,7 @@ test.each([false, true])("all workspace roots remain available (resume=%s)", asy
   }
 });
 
-test("an older omp starts and warns once per version", async () => {
+test("a fake CLI reporting an older version starts and warns once per version", async () => {
   const directory = await mkdtemp(join(tmpdir(), "omp-folders-"));
   temporaryDirectories.push(directory);
   const repoA = join(directory, "repo-a");
@@ -675,6 +675,28 @@ test("a resumed host session stays on the host", async () => {
     expect(container.locates).toBe(1);
     expect(container.launches).toHaveLength(0);
     expect(store.getSnapshot()?.container).toEqual({ isAvailable: true, isEnabled: false });
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test("an older omp in the container image warns to rebuild the image, not to run omp update", async () => {
+  const home = await realTemporaryDirectory();
+  const repoA = join(home, "repo-a");
+  const { runtime, notices } = await startRuntime(repoA, [repoA], undefined, false, {
+    home,
+    settings: { ...IMAGE, "omp.container.enabled": true },
+    cliVersion: "19.0.2",
+  });
+  try {
+    await runtime.start();
+
+    // Container mode can add its own warnings, so look only at the version one.
+    const warnings = notices.filter((notice) => notice.message.includes("is older than"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]!.level).toBe("warn");
+    expect(warnings[0]!.message).toContain("Rebuild the image");
+    expect(warnings[0]!.message).not.toContain("omp update");
   } finally {
     runtime.dispose();
   }

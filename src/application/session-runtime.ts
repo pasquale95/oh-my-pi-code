@@ -1252,11 +1252,17 @@ export class SessionRuntime {
     }
     warnedCliVersions.add(version);
     this.options.notifier.warn(
-      l10n.t(
-        "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.",
-        version,
-        RECOMMENDED_CLI_VERSION,
-      ),
+      this.#isContainerMode
+        ? l10n.t(
+            "omp {0} in the container image is older than {1}, the version this extension is built for. Some features may not work. Rebuild the image with a newer omp, or set omp.container.image to a newer one.",
+            version,
+            RECOMMENDED_CLI_VERSION,
+          )
+        : l10n.t(
+            "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.",
+            version,
+            RECOMMENDED_CLI_VERSION,
+          ),
     );
   }
 
