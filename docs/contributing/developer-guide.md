@@ -310,7 +310,7 @@ flowchart LR
 - `bun run local:install` packages and installs the VSIX into your VS Code. Then reload the window.
 - To release: move the `[Unreleased]` entries of the changelog into a new `## [x.y.z] - YYYY-MM-DD` section, leave an empty `[Unreleased]` on top, bump the version, merge to `main`, then push a tag named exactly like the version, for example `0.1.0`.
 - The `Publish` workflow runs on that tag. It runs CI, fails if the tag differs from the `package.json` version, packages one VSIX and runs `check-package`. Separate jobs then attach that VSIX to the GitHub release and publish the same file to the Marketplace and to Open VSX, so a failed channel can be re-run alone with "Re-run failed jobs".
-- The Marketplace job uses Marketplace Trusted Publishing: the `pasquale95` publisher has a policy that trusts this repository's `publish.yml` in the `marketplace-publish` environment, so no token is stored. That environment allows only tags to deploy. Open VSX uses the `OVSX_PAT` repository secret.
+- Both marketplaces use Trusted Publishing, so no token is stored. The Marketplace publisher `pasquale95` has a policy, and the Open VSX extension has a trusted publisher, that trust this repository's `publish.yml` in the `marketplace-publish` environment. That environment allows only tags to deploy.
 
 ## Changelog
 

@@ -105,6 +105,10 @@ jobs:
   openvsx:
     needs: package
     runs-on: ubuntu-latest
+    # The Open VSX trusted publisher pins this environment, like the Marketplace policy.
+    environment: marketplace-publish
+    permissions:
+      id-token: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -114,7 +118,7 @@ jobs:
         with:
           node-version: "22"
 
+      # Open VSX Trusted Publishing: ovsx exchanges the job's GitHub OIDC token for
+      # a short-lived token scoped to this extension, so no token is stored.
       - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx --yes ovsx publish "${{ needs.package.outputs.vsix }}"
+        run: npx --yes ovsx@latest publish --trusted-publishing --packagePath "${{ needs.package.outputs.vsix }}"
