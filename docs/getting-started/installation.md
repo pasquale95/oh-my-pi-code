@@ -17,7 +17,7 @@ Install Oh My Pi Code in VS Code or VSCodium to use the omp coding agent alongsi
 
 ## Requirements
 
-Check these minimum versions before starting a chat. If you don’t have the CLI yet, see [Install omp](#install-omp).
+Check these versions before starting a chat. If you don’t have the CLI yet, see [Install omp](#install-omp).
 
 | Requirement | Version |
 | --- | --- |

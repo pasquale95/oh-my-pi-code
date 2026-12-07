@@ -71,8 +71,25 @@ const CONTAINER_REMOVE_TIMEOUT_MS = 10_000;
 // How often a reopened tab asks the runtime whether its last container is gone.
 const CONTAINER_POLL_MS = 500;
 
-// omp versions already warned about as older than the recommended release, shared by every tab of the window.
-const warnedCliVersions = new Set<string>();
+/** The mode and version of the omp a start runs, kept apart from any error the start raises. */
+interface StartedCli {
+  // Whether omp runs in a container, where updating means a newer image.
+  readonly container: boolean;
+  // The version the located CLI or the image reported.
+  readonly version: string;
+}
+
+/**
+ * Tells the user how to get a newer omp in the mode it runs in.
+ *
+ * @param container whether omp runs in a container
+ * @returns the localized advice
+ */
+function updateAdvice(container: boolean): string {
+  return container
+    ? l10n.t("Rebuild the image with a newer omp, or set omp.container.image to a newer one.")
+    : l10n.t("Update omp with `omp update --stable`.");
+}
 
 /** A container whose session was disposed, which must be gone before the tab launches again. */
 interface PreviousContainer {
@@ -207,6 +224,9 @@ interface SessionRuntimeOptions {
   readonly home?: string;
   // How long a replacement waits for the previous container's removal; ten seconds by default.
   readonly containerRemoveTimeoutMs?: number;
+  // The older omp versions already warned about in this window, one key per mode and version; the
+  // activation owns it so every tab shares it.
+  readonly warnedCliVersions: Set<string>;
   // Whether omp can reach the user's microphone; false in a remote window such as SSH, a dev container or WSL.
   readonly isDictationAvailable: boolean;
   /**
@@ -246,6 +266,8 @@ export class SessionRuntime {
   #ignoresSavedSession = false;
   // Whether the latest launch chose container mode.
   #isContainerMode: boolean | undefined;
+  // The mode and version of the omp the latest start runs, once the CLI or image is found.
+  #startedCli: StartedCli | undefined;
   // The container the tab runs in, from its launch until the session is disposed.
   #containerDetails: ContainerDetails | undefined;
   // Cancels the container launch in progress when the session is disposed.
@@ -779,13 +801,16 @@ export class SessionRuntime {
     const resumeFile = this.#chooseMode(resumeSessionFile);
 
     // A container launch yields its own start invocation; host mode locates the CLI.
+    this.#startedCli = undefined;
     const cliSpec = this.#isContainerMode
       ? await this.#launchContainer(resumeFile)
       : await this.#hostCliSpec(resumeFile);
     if (!cliSpec) {
       return false;
     }
-    this.#warnIfOutdated(cliSpec.version);
+    // Remember which omp this start runs, so a failed startup can say how to update it.
+    this.#startedCli = { container: this.#isContainerMode === true, version: cliSpec.version };
+    this.#warnIfOutdated(this.#startedCli);
 
     // Spawn the CLI and watch for an early exit.
     const launched = await this.#startTransport(cliSpec);
@@ -1240,29 +1265,28 @@ export class SessionRuntime {
   }
 
   /**
-   * Warns once per omp version and window that the CLI is older than the
-   * release the extension is built for. The CLI still starts: only the
-   * protocol handshake decides whether it can be used.
+   * Warns once per mode, omp version and window that the CLI is older than the
+   * release the extension is built for. The CLI still starts: an incompatible
+   * one fails during the handshake or later in startup.
    *
-   * @param version the version the located CLI or image reported
+   * @param cli the mode and version of the omp this start runs
    */
-  #warnIfOutdated(version: string): void {
-    if (!isOlderVersion(version, RECOMMENDED_CLI_VERSION) || warnedCliVersions.has(version)) {
+  #warnIfOutdated(cli: StartedCli): void {
+    const key = `${cli.container ? "container" : "host"}:${cli.version}`;
+    if (
+      !isOlderVersion(cli.version, RECOMMENDED_CLI_VERSION) ||
+      this.options.warnedCliVersions.has(key)
+    ) {
       return;
     }
-    warnedCliVersions.add(version);
+    this.options.warnedCliVersions.add(key);
     this.options.notifier.warn(
-      this.#isContainerMode
-        ? l10n.t(
-            "omp {0} in the container image is older than {1}, the version this extension is built for. Some features may not work. Rebuild the image with a newer omp, or set omp.container.image to a newer one.",
-            version,
-            RECOMMENDED_CLI_VERSION,
-          )
-        : l10n.t(
-            "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.",
-            version,
-            RECOMMENDED_CLI_VERSION,
-          ),
+      l10n.t(
+        "omp {0} is older than {1}, the version this extension is built for. Some features may not work. {2}",
+        cli.version,
+        RECOMMENDED_CLI_VERSION,
+        updateAdvice(cli.container),
+      ),
     );
   }
 
@@ -1734,13 +1758,21 @@ export class SessionRuntime {
       error instanceof ContainerRemoveError
         ? error.stderrTail
         : "";
+    // An older omp, or one that cannot speak the protocol, may be the cause: say how to update it.
+    const cli = this.#startedCli;
+    const advice =
+      cli &&
+      (isOlderVersion(cli.version, RECOMMENDED_CLI_VERSION) ||
+        (error instanceof RpcCommandError && error.code === "protocol_negotiation_failed"))
+        ? ` ${updateAdvice(cli.container)}`
+        : "";
     this.#publishConnection(
       "dead",
       error instanceof NoModelsConfiguredError
         ? l10n.t("omp has no model configured. Configure omp separately, then restart.")
         : operation === "startup"
-          ? l10n.t("omp startup failed: {0}. Restart omp to retry.", errorMessage(error))
-          : l10n.t("omp restart failed: {0}. Restart omp to retry.", errorMessage(error)),
+          ? l10n.t("omp startup failed: {0}. Restart omp to retry.", errorMessage(error)) + advice
+          : l10n.t("omp restart failed: {0}. Restart omp to retry.", errorMessage(error)) + advice,
       stderrTail,
     );
     if (error instanceof NoModelsConfiguredError) {
@@ -1772,13 +1804,13 @@ export class SessionRuntime {
       ? `${errorMessage(error).replace(/\.$/, "")}: ${lastOutputLine}`
       : errorMessage(error);
     this.options.notifier.error(
-      operation === "startup"
+      (operation === "startup"
         ? l10n.t(
             "{0}: startup failed — {1}. Use Restart CLI to try again.",
             EXTENSION_DISPLAY_NAME,
             reason,
           )
-        : l10n.t("{0}: restart failed — {1}.", EXTENSION_DISPLAY_NAME, reason),
+        : l10n.t("{0}: restart failed — {1}.", EXTENSION_DISPLAY_NAME, reason)) + advice,
     );
   }
 

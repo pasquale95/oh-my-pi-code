@@ -26,10 +26,10 @@ If the setting `omp.autoStart` is off, `omp` does not start when the window open
 
 ## omp is older than recommended
 
-The extension is built for `omp` 19.4.8. An older version still starts, with a warning that names the version it found, but some features may not work. A version too old to speak the extension's protocol fails to connect, with a message that asks you to update.
+The extension is built for `omp` 19.4.8. An older version still starts, with a warning that names the version it found, but some features may not work: a command the older omp does not know, such as `/clear` in releases that predate it, fails when you use it. A version too old for the extension can also fail to connect; that error then tells you how to update: `omp update --stable` on the host, or a newer image in container mode.
 
 1. Run `omp --version` in a terminal to see your version.
-2. Update a compiled install with `omp update --stable`.
+2. Update a compiled install with `omp update --stable`. In container mode, rebuild the image with a newer omp, or set `omp.container.image` to a newer one.
 3. Click **Restart omp** or **Connect** in the chat, or run **Restart CLI** from the Command Palette.
 
 If `omp.cliPath` is set, make sure it points to the updated install and not to an old copy.

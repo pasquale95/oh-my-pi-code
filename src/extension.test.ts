@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { SavedChatRecord } from "./application/saved-chat";
 import { SessionRuntime } from "./application/session-runtime";
 import type { activate as Activate } from "./extension";
+import { RECOMMENDED_CLI_VERSION } from "./ports/cli";
 import { CliNotFoundError } from "./protocol/errors";
 import type { ConversationIntent, HostMessage, WebviewIntent } from "./protocol/webview-messages";
 import { ProcessCliLocatorAdapter } from "./rpc/cli-locator";
@@ -427,7 +428,7 @@ for (const [failure, midTurn] of [
             ],
             cwd: dir,
             env: {},
-            version: "18.12.1",
+            version: RECOMMENDED_CLI_VERSION,
           };
         },
       );
