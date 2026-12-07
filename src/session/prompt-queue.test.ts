@@ -249,7 +249,7 @@ test.each([
 });
 
 test("delivers queued follow-ups when an earlier resume fails after a later one omp never ran", async () => {
-  const replies: PromiseWithResolvers<void>[] = [];
+  const replies: ReturnType<typeof Promise.withResolvers<void>>[] = [];
   const { queue, sent } = buildQueue({
     isStreaming: true,
     resumeWith: () => {
@@ -300,3 +300,36 @@ test.each([
     expect(sent.map(({ message }) => message)).toEqual([...delivered]);
   },
 );
+
+test("delivers queued follow-ups when the continued run ends in the acknowledgement's chunk", async () => {
+  const reply = Promise.withResolvers<void>();
+  const { queue, sent } = buildQueue({ isStreaming: true, resumeWith: () => reply.promise });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  const resumed = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // One stdout chunk: acknowledgement, agent_start, yielded agent_end held by the guard, session_settled.
+  reply.resolve();
+  queue.noteRunStarted();
+  queue.noteHeldRunEnd();
+  queue.noteSettled();
+  await resumed;
+
+  expect(sent.map(({ message }) => message)).toEqual(["queued"]);
+});
+
+test("queues a follow-up sent during a resume handoff behind the follow-ups it holds", async () => {
+  const reply = Promise.withResolvers<void>();
+  const { queue, sent } = buildQueue({ isStreaming: true, resumeWith: () => reply.promise });
+  await queue.submit({ kind: "prompt", text: "first" });
+  const resumed = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // The aborted turn has ended, so nothing streams until the continuation starts.
+  await queue.submit({ kind: "prompt", text: "second" });
+  reply.resolve();
+  await resumed;
+
+  expect(sent).toEqual([]);
+  expect(queue.snapshot().map((prompt) => prompt.text)).toEqual(["first", "second"]);
+});

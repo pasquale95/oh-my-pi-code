@@ -46,6 +46,22 @@ interface PendingEcho {
 }
 
 /**
+ * One continue-shortcut resume and what omp reported while its steering
+ * window held the queue: the frames of one stdout chunk all arrive before the
+ * resume learns it was acknowledged.
+ */
+interface ResumeHandoff {
+  // Session generation that sent the resume.
+  generation: number;
+  // The continued run started inside the window, so its agent_end is the resume's.
+  runStarted: boolean;
+  // The continued run's yielded agent_end arrived inside the window and flushed nothing.
+  runEnded: boolean;
+  // A session_settled arrived inside the window before any run started.
+  settled: boolean;
+}
+
+/**
  * Reports whether text invokes one of omp's builtin slash commands. omp names
  * a command by the text between the leading `/` and the first space or colon,
  * and runs a builtin at once even while a turn is in flight.
@@ -88,8 +104,8 @@ export class PromptQueue {
   #steering = new Set<{ echoId?: string }>();
   // Queue deliveries waiting to learn whether a local command started an agent turn.
   #pendingPromptResults = new Map<string, PendingPromptResult>();
-  // The latest resume whose continuation has not started a run; omp can admit it and then skip the run.
-  #resumeAwaitingRun: { generation: number; settled: boolean } | undefined;
+  // The latest resume still waiting to deliver the queue; omp can admit it and then skip the run.
+  #resumeAwaitingRun: ResumeHandoff | undefined;
 
   /**
    * Creates a prompt queue bound to the current connection.
@@ -229,10 +245,11 @@ export class PromptQueue {
       return;
     }
 
-    // A follow-up queues only while a turn is in flight (the same predicate
-    // the snapshot exposes as isStreaming, so host and webview agree on where
-    // the message's immediate home is: strip vs transcript).
-    if (this.isStreaming()) {
+    // A follow-up queues while a turn is in flight (the same predicate the
+    // snapshot exposes as isStreaming, so host and webview agree on where the
+    // message's immediate home is: strip vs transcript), and during a steer or
+    // resume handoff, so it stays behind the follow-ups the handoff holds.
+    if (this.isStreaming() || this.isSteering()) {
       this.#queue.push({
         id: randomUUID(),
         text: intent.text,
@@ -550,11 +567,29 @@ export class PromptQueue {
   }
 
   /**
-   * Notes that an agent run started, so a pending resume's own agent_end will
-   * deliver the queue.
+   * Notes that an agent run started. Outside a resume's steering window, the
+   * run's own agent_end delivers the queue; inside it, the resume keeps the
+   * marker so a run that also ends inside the window is not lost.
    */
   noteRunStarted(): void {
+    const resume = this.#resumeAwaitingRun;
+    if (resume !== undefined && this.isSteering()) {
+      resume.runStarted = true;
+      return;
+    }
     this.#resumeAwaitingRun = undefined;
+  }
+
+  /**
+   * Notes a yielded agent_end that the steering window kept from flushing. If
+   * it ends the resume's continued run, the resume delivers the queue once
+   * the window closes.
+   */
+  noteHeldRunEnd(): void {
+    const resume = this.#resumeAwaitingRun;
+    if (resume?.runStarted) {
+      resume.runEnded = true;
+    }
   }
 
   /**
@@ -569,7 +604,9 @@ export class PromptQueue {
       return;
     }
     if (this.isSteering()) {
-      resume.settled = true;
+      if (!resume.runStarted) {
+        resume.settled = true;
+      }
       return;
     }
     this.#resumeAwaitingRun = undefined;
@@ -588,7 +625,12 @@ export class PromptQueue {
   async #resumeAgent(): Promise<void> {
     const generation = this.#generation;
     const handoff = {};
-    const awaitingRun = { generation, settled: false };
+    const awaitingRun: ResumeHandoff = {
+      generation,
+      runStarted: false,
+      runEnded: false,
+      settled: false,
+    };
     this.#steering.add(handoff);
     try {
       // Armed before sending: the continuation's agent_start can precede the acknowledgement.
@@ -607,8 +649,19 @@ export class PromptQueue {
       this.#steering.delete(handoff);
     }
 
-    // A settle seen with the acknowledgement may predate admission, so ask omp before delivering.
-    if (awaitingRun.settled) {
+    // Replay what the window held back; a newer resume owns the queue instead.
+    if (this.#resumeAwaitingRun !== awaitingRun) {
+      return;
+    }
+    if (awaitingRun.runEnded) {
+      // The continued run already yielded, as its agent_end would have flushed.
+      this.#resumeAwaitingRun = undefined;
+      this.#advanceAfterLocalDelivery(generation);
+    } else if (awaitingRun.runStarted) {
+      // The continued run is live; its agent_end delivers the queue.
+      this.#resumeAwaitingRun = undefined;
+    } else if (awaitingRun.settled) {
+      // A settle seen with the acknowledgement may predate admission, so ask omp before delivering.
       await this.#confirmSettled(awaitingRun);
     }
   }
@@ -621,7 +674,7 @@ export class PromptQueue {
    * @param awaitingRun the resume's run marker
    * @returns resolves once the check is done
    */
-  async #confirmSettled(awaitingRun: { generation: number; settled: boolean }): Promise<void> {
+  async #confirmSettled(awaitingRun: ResumeHandoff): Promise<void> {
     awaitingRun.settled = false;
     const settled = await this.isSettled();
     if (settled && this.#resumeAwaitingRun === awaitingRun && !this.isSteering()) {

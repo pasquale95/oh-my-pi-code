@@ -522,7 +522,9 @@ export class SessionEventRouter {
     }
 
     // Leave follow-up delivery to steering while its replacement prompt is in flight.
-    if (!this.queue.isSteering()) {
+    if (this.queue.isSteering()) {
+      this.queue.noteHeldRunEnd();
+    } else {
       this.queue.flushNext();
     }
 
