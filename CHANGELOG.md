@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-07
+
 ### Added
 
-- Dictate a prompt: turn on `omp.dictation.enabled` and omp's speech-to-text, and with an empty message box the send button becomes a microphone that turns your speech into text in the box ([#304](https://github.com/pasquale95/oh-my-pi-code/issues/304))
+- Initial release: chat with the omp coding agent from a VS Code sidebar, share editor context, and answer its approvals and questions inline.
