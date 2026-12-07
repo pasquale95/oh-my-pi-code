@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
 ### Added
 
 - Sending only `.` or `c` continues the agent, as in the omp terminal, instead of sending them as a message. omp's Continue Shortcuts setting controls which texts do this.
