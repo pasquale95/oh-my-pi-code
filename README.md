@@ -64,13 +64,13 @@ code --install-extension pasquale95.oh-my-pi-code
 
 ### From a release package
 
-When a [GitHub release](https://github.com/pasquale95/oh-my-pi-code/releases/latest) has the packaged extension attached as a `.vsix` file, download it and install it. Replace `VERSION` with the version in the file name:
+Every [GitHub release](https://github.com/pasquale95/oh-my-pi-code/releases/latest) has the packaged extension attached as a `.vsix` file. Download it and install it, replacing `VERSION` with the version in the file name:
 
 ```bash
 code --install-extension ./oh-my-pi-code-VERSION.vsix
 ```
 
-Use `codium` instead of `code` in VSCodium.
+Use `codium` instead of `code` in VSCodium. You can also run **Extensions: Install from VSIX...** from the Command Palette and pick the downloaded file.
 
 ### From source
 

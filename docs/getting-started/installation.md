@@ -10,6 +10,7 @@ Install Oh My Pi Code in VS Code or VSCodium to use the omp coding agent alongsi
 - [Install the extension](#install-the-extension)
   - [From the marketplace](#from-the-marketplace)
   - [From the terminal](#from-the-terminal)
+  - [From a GitHub release](#from-a-github-release)
   - [From source](#from-source)
 - [How the extension finds omp](#how-the-extension-finds-omp)
 - [Install omp](#install-omp)
@@ -41,6 +42,24 @@ Install the published extension for VS Code with the `code` command:
 ```bash
 code --install-extension pasquale95.oh-my-pi-code
 ```
+
+### From a GitHub release
+
+Every [GitHub release](https://github.com/pasquale95/oh-my-pi-code/releases) has the packaged extension attached as `oh-my-pi-code-VERSION.vsix`. Download it and install it, replacing `VERSION` with the version in the file name:
+
+=== "![](../assets/vscode.svg){ .omp-tab-icon } VS Code"
+
+    ```bash
+    code --install-extension ./oh-my-pi-code-VERSION.vsix
+    ```
+
+=== "![](../assets/openvsx.svg){ .omp-tab-icon } VSCodium"
+
+    ```bash
+    codium --install-extension ./oh-my-pi-code-VERSION.vsix
+    ```
+
+You can also run **Extensions: Install from VSIX...** from the Command Palette and pick the downloaded file.
 
 ### From source
 
