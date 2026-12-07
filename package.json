@@ -1,7 +1,7 @@
 {
   "name": "oh-my-pi-code",
   "displayName": "Oh My Pi Code",
-  "description": "Chat with the omp coding agent from a sidebar and answer its questions inline.",
+  "description": "Chat with the oh-my-pi (omp) coding agent from a sidebar and answer its questions inline.",
   "version": "0.1.0",
   "publisher": "pasquale95",
   "license": "MIT",
@@ -82,11 +82,11 @@
   },
   "categories": [
     "AI",
-    "Chat",
-    "Programming Languages"
+    "Chat"
   ],
   "keywords": [
     "omp",
+    "oh-my-pi",
     "oh-my-pi-code",
     "agent",
     "chat",
