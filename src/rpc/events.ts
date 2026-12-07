@@ -96,7 +96,7 @@ const EVENT_HANDLING = {
     optionalString(frame.id) &&
     (frame.agentInvoked === undefined || typeof frame.agentInvoked === "boolean"),
   // The session finished all pending work.
-  session_settled: null,
+  session_settled: () => true,
   // A CLI extension reported an error.
   extension_error: (frame) => typeof frame.error === "string",
   // The CLI asks for a dialog, shows a notification or updates the UI.

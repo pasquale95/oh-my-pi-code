@@ -4,6 +4,15 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Sending only `.` or `c` continues the agent, as in the omp terminal, instead of sending them as a message. omp's Continue Shortcuts setting controls which texts do this.
+
+### Fixed
+
+- In questions laid out as a table with one choice per row, each option now shows its own label instead of the column header.
+- Queued messages are no longer stuck after steering the running turn fails.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added

@@ -26,7 +26,7 @@ If the setting `omp.autoStart` is off, `omp` does not start when the window open
 
 ## omp is too old
 
-The extension needs `omp` 19.4.3 or later. With an older version the connection fails with a message that names the version it found and how to update.
+The extension needs `omp` 19.4.8 or later. With an older version the connection fails with a message that names the version it found and how to update.
 
 1. Run `omp --version` in a terminal to see your version.
 2. Update a compiled install with `omp update --stable`.

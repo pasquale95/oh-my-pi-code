@@ -65,7 +65,7 @@ The chat lives in the sidebar and talks to `omp` running in the background.
 The extension needs an editor and a working `omp`.
 
 - VS Code 1.90 or later, or VSCodium 1.90 or later.
-- The [`omp` CLI](https://omp.sh/docs/quickstart) 19.4.3 or later, with a model and provider already configured.
+- The [`omp` CLI](https://omp.sh/docs/quickstart) 19.4.8 or later, with a model and provider already configured.
 
 ## Install
 

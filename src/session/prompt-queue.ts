@@ -88,6 +88,8 @@ export class PromptQueue {
   #steering = new Set<{ echoId?: string }>();
   // Queue deliveries waiting to learn whether a local command started an agent turn.
   #pendingPromptResults = new Map<string, PendingPromptResult>();
+  // Generation of a resume whose continuation has not started a run; omp can admit it and then skip the run.
+  #resumeAwaitingRun: number | undefined;
 
   /**
    * Creates a prompt queue bound to the current connection.
@@ -100,6 +102,8 @@ export class PromptQueue {
    * @param emit publishes queue and streaming deltas
    * @param outbound publishes one-off webview messages
    * @param commands returns the slash commands omp advertises
+   * @param resume asks omp to continue the agent without a new message
+   * @param continueShortcuts returns the texts omp treats as its continue shortcut
    */
   constructor(
     // Sends prompt commands to the CLI.
@@ -120,6 +124,10 @@ export class PromptQueue {
     private readonly outbound: (message: ConversationMessage) => void,
     // Returns the slash commands omp currently advertises.
     private readonly commands: () => readonly RpcAvailableSlashCommand[],
+    // Continues the agent without a new message, interrupting a running turn.
+    private readonly resume: () => Promise<void>,
+    // Returns the texts that, sent alone, continue the agent instead of prompting.
+    private readonly continueShortcuts: () => readonly string[],
   ) {}
 
   /**
@@ -169,6 +177,15 @@ export class PromptQueue {
         this.outbound({ kind: "promptSettled", echoId: intent.echoId });
       }
       throw new Error("OMP connection is not ready for prompts");
+    }
+
+    // omp's continue shortcut resumes the agent and shows no user message.
+    if (!intent.images?.length && this.continueShortcuts().includes(intent.text)) {
+      if (intent.echoId) {
+        this.outbound({ kind: "promptSettled", echoId: intent.echoId });
+      }
+      await this.#resumeAgent();
+      return;
     }
 
     // omp runs a builtin command at once, next to the running turn, so it
@@ -514,6 +531,9 @@ export class PromptQueue {
         );
       } catch (error) {
         this.#pendingPromptResults.delete(id);
+        // The abort's agent_end was held for this steer, so a failed steer delivers the queue itself.
+        this.#steering.delete(steer);
+        this.#advanceAfterLocalDelivery(generation);
         throw error;
       }
 
@@ -523,6 +543,55 @@ export class PromptQueue {
     } finally {
       // Retire only this steer so concurrent handoffs remain tracked.
       this.#steering.delete(steer);
+    }
+  }
+
+  /**
+   * Notes that an agent run started, so a pending resume's own agent_end will
+   * deliver the queue.
+   */
+  noteRunStarted(): void {
+    this.#resumeAwaitingRun = undefined;
+  }
+
+  /**
+   * Delivers the queue when omp settled after an admitted resume that never
+   * started a run: no agent_end follows such a resume.
+   */
+  noteSettled(): void {
+    const generation = this.#resumeAwaitingRun;
+    if (generation === undefined || this.isSteering()) {
+      return;
+    }
+    this.#resumeAwaitingRun = undefined;
+    this.#advanceAfterLocalDelivery(generation);
+  }
+
+  /**
+   * Continues the agent through omp's resume. omp aborts a running turn first,
+   * and that turn's agent_end must not flush queued follow-ups into the
+   * continuation, so the steering window stays open until omp admits it.
+   * omp may admit the continuation and then skip its run, so the session
+   * settling before any run starts delivers the queue instead.
+   *
+   * @returns resolves once omp has started the continuation
+   */
+  async #resumeAgent(): Promise<void> {
+    const generation = this.#generation;
+    const handoff = {};
+    this.#steering.add(handoff);
+    try {
+      // Armed before sending: the continuation's agent_start can precede the acknowledgement.
+      this.#resumeAwaitingRun = generation;
+      await this.resume();
+    } catch (error) {
+      // A failed resume starts no turn, so no later agent_end delivers the queue.
+      this.#resumeAwaitingRun = undefined;
+      this.#steering.delete(handoff);
+      this.#advanceAfterLocalDelivery(generation);
+      throw error;
+    } finally {
+      this.#steering.delete(handoff);
     }
   }
 
