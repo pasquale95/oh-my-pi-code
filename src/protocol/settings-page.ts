@@ -62,6 +62,8 @@ export interface SettingsPageEntry {
 export interface SettingsPageMessage {
   // Complete state of the settings page.
   readonly kind: "settingsPage";
+  // Version of the extension.
+  readonly version: string;
   // Every extension setting in display order.
   readonly entries: readonly SettingsPageEntry[];
 }

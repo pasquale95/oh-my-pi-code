@@ -93,17 +93,26 @@ function entries(overrides: Record<string, Partial<SettingsPageEntry>> = {}): Se
 }
 
 /** Renders the page and collects what it sends to the host. */
-function setup(list = entries()) {
+function setup(list = entries(), version = "1.2.3") {
   const intents: SettingsPageIntent[] = [];
   const view = render(
-    <SettingsPage entries={list} sendIntent={(intent) => intents.push(intent)} />,
+    <SettingsPage version={version} entries={list} sendIntent={(intent) => intents.push(intent)} />,
   );
 
   return { view, intents };
 }
 
+test("omits the version label when no version is given", () => {
+  // Arrange & Act: render the page with an empty version string.
+  const { view } = setup(entries(), "");
+
+  // Assert: no version label or stray prefix appears beside the logo.
+  expect(view.container.querySelector(".omp-settings-version")).toBeNull();
+});
+
 test("shows the groups of the first page and switches page from the rail", () => {
   const { view } = setup();
+  expect(view.getByText("v1.2.3")).toBeTruthy();
   expect(view.getByRole("heading", { level: 1 }).textContent).toBe("General");
   expect(view.getByRole("heading", { level: 2 }).textContent).toBe("CLI launch");
   expect(view.queryByText("Density")).toBeNull();

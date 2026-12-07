@@ -28,6 +28,8 @@ import { renderWebviewHtml } from "./webview-html";
 
 /** The part of the extension manifest the settings page reads. */
 interface SettingsManifest {
+  // Version of the extension, shown on the page.
+  readonly version?: string;
   // Manifest contributions; VS Code localizes them before activation.
   readonly contributes?: {
     readonly configuration?: {
@@ -148,7 +150,11 @@ export class VscodeSettingsPageAdapter implements Disposable {
 
       return answeredEdit === undefined ? localized : { ...localized, answeredEdit };
     });
-    const message: SettingsPageMessage = { kind: "settingsPage", entries };
+    const message: SettingsPageMessage = {
+      kind: "settingsPage",
+      version: this.manifest.version ?? "",
+      entries,
+    };
     void this.#panel.webview.postMessage(message);
   }
 

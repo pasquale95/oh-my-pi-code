@@ -19,14 +19,17 @@ const PAGE_ICONS: Record<string, string> = {
  * of the selected page on the right. It draws what the host sends and keeps
  * only the selected page as its own state.
  *
+ * @param version the extension version shown beside the logo
  * @param entries every extension setting in display order
  * @param sendIntent sends a change or a command to the host
  * @returns the settings page
  */
 export function SettingsPage({
+  version,
   entries,
   sendIntent,
 }: {
+  version: string;
   entries: readonly SettingsPageEntry[];
   sendIntent: (intent: SettingsPageIntent) => void;
 }): ReactNode {
@@ -47,6 +50,7 @@ export function SettingsPage({
       <nav className="omp-settings-rail" aria-label={l10n.t("Settings pages")}>
         <span className="omp-settings-mark">
           <OmpMark size={18} />
+          {version ? <span className="omp-settings-version">v{version}</span> : null}
         </span>
         {pages.map((name) => (
           <button

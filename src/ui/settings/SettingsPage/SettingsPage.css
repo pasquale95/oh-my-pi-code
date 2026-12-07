@@ -32,8 +32,21 @@
 
 .omp-settings-mark {
   display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
   padding: var(--omp-s2) 10px var(--omp-s4);
+}
+
+/* The logo is dimmed slightly; the version beside it stays quiet. */
+.omp-settings-mark svg {
+  flex-shrink: 0;
   opacity: 0.85;
+}
+
+.omp-settings-version {
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  white-space: nowrap;
 }
 
 /* Rail items are quiet until hovered; the open page is a neutral filled pill. */
@@ -124,6 +137,7 @@
   }
 
   .omp-settings-mark {
+    flex-shrink: 0;
     padding: 0 var(--omp-s2);
   }
 
