@@ -20,6 +20,10 @@ function buildQueue(
     commands?: RpcAvailableSlashCommand[];
     shortcuts?: string[];
     resumeFail?: unknown;
+    // Replaces the default answer to each resume, so a test can settle resumes out of order.
+    resumeWith?: () => Promise<void>;
+    // What get_state reports as isSettled when the queue confirms a settle.
+    settled?: boolean;
   } = {},
 ) {
   const sent: (Extract<RpcCommand, { type: "prompt" }> & { id: string })[] = [];
@@ -53,11 +57,15 @@ function buildQueue(
     async () => {
       resumes.push({ steering: queue.isSteering() });
       streaming = false;
+      if (options.resumeWith !== undefined) {
+        return options.resumeWith();
+      }
       if (options.resumeFail !== undefined) {
         throw options.resumeFail;
       }
     },
     () => options.shortcuts ?? [".", "c"],
+    async () => options.settled ?? true,
   );
 
   return {
@@ -239,3 +247,56 @@ test.each([
   expect(resumes).toEqual([]);
   expect(sent.map(({ message }) => message)).toEqual([text]);
 });
+
+test("delivers queued follow-ups when an earlier resume fails after a later one omp never ran", async () => {
+  const replies: PromiseWithResolvers<void>[] = [];
+  const { queue, sent } = buildQueue({
+    isStreaming: true,
+    resumeWith: () => {
+      const reply = Promise.withResolvers<void>();
+      replies.push(reply);
+      return reply.promise;
+    },
+  });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  const first = queue.submit({ kind: "prompt", text: "." });
+  const second = queue.submit({ kind: "prompt", text: "." });
+  await Promise.resolve();
+
+  // The first resume fails while the second still holds the steering window.
+  replies[0]!.reject(new Error("Nothing to resume"));
+  await expect(first).rejects.toThrow("Nothing to resume");
+  expect(sent).toEqual([]);
+
+  // omp admits the second resume, skips its run and settles.
+  replies[1]!.resolve();
+  await second;
+  queue.noteSettled();
+
+  expect(sent.map(({ message }) => message)).toEqual(["queued"]);
+});
+
+test.each([
+  [true, ["queued"]],
+  [false, []],
+] as const)(
+  "confirms a settle that arrived with the resume acknowledgement (settled: %p)",
+  async (settled, delivered) => {
+    const reply = Promise.withResolvers<void>();
+    const { queue, sent } = buildQueue({
+      isStreaming: true,
+      settled,
+      resumeWith: () => reply.promise,
+    });
+    await queue.submit({ kind: "prompt", text: "queued" });
+    const resumed = queue.submit({ kind: "prompt", text: "." });
+    await Promise.resolve();
+
+    // One stdout chunk: the acknowledgement and session_settled dispatch before the resume continues.
+    reply.resolve();
+    queue.noteSettled();
+    await resumed;
+
+    expect(sent.map(({ message }) => message)).toEqual([...delivered]);
+  },
+);

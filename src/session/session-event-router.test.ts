@@ -78,6 +78,7 @@ function buildRouter(
     () => [],
     async () => {},
     () => [],
+    async () => true,
   );
   const subagents = new SubagentStore((delta) => deltas.push(delta));
   const logger = { child: () => ({}) as never, warn: () => {} } as never;

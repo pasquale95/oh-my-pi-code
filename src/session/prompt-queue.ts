@@ -88,8 +88,8 @@ export class PromptQueue {
   #steering = new Set<{ echoId?: string }>();
   // Queue deliveries waiting to learn whether a local command started an agent turn.
   #pendingPromptResults = new Map<string, PendingPromptResult>();
-  // Generation of a resume whose continuation has not started a run; omp can admit it and then skip the run.
-  #resumeAwaitingRun: number | undefined;
+  // The latest resume whose continuation has not started a run; omp can admit it and then skip the run.
+  #resumeAwaitingRun: { generation: number; settled: boolean } | undefined;
 
   /**
    * Creates a prompt queue bound to the current connection.
@@ -104,6 +104,7 @@ export class PromptQueue {
    * @param commands returns the slash commands omp advertises
    * @param resume asks omp to continue the agent without a new message
    * @param continueShortcuts returns the texts omp treats as its continue shortcut
+   * @param isSettled asks omp whether the session is settled now
    */
   constructor(
     // Sends prompt commands to the CLI.
@@ -128,6 +129,8 @@ export class PromptQueue {
     private readonly resume: () => Promise<void>,
     // Returns the texts that, sent alone, continue the agent instead of prompting.
     private readonly continueShortcuts: () => readonly string[],
+    // Asks omp whether the session is settled now, idle with nothing pending.
+    private readonly isSettled: () => Promise<boolean>,
   ) {}
 
   /**
@@ -556,15 +559,21 @@ export class PromptQueue {
 
   /**
    * Delivers the queue when omp settled after an admitted resume that never
-   * started a run: no agent_end follows such a resume.
+   * started a run: no agent_end follows such a resume. A settle that arrives
+   * while the resume still holds the steering window is kept for the resume
+   * to confirm once it ends.
    */
   noteSettled(): void {
-    const generation = this.#resumeAwaitingRun;
-    if (generation === undefined || this.isSteering()) {
+    const resume = this.#resumeAwaitingRun;
+    if (resume === undefined) {
+      return;
+    }
+    if (this.isSteering()) {
+      resume.settled = true;
       return;
     }
     this.#resumeAwaitingRun = undefined;
-    this.#advanceAfterLocalDelivery(generation);
+    this.#advanceAfterLocalDelivery(resume.generation);
   }
 
   /**
@@ -579,19 +588,45 @@ export class PromptQueue {
   async #resumeAgent(): Promise<void> {
     const generation = this.#generation;
     const handoff = {};
+    const awaitingRun = { generation, settled: false };
     this.#steering.add(handoff);
     try {
       // Armed before sending: the continuation's agent_start can precede the acknowledgement.
-      this.#resumeAwaitingRun = generation;
+      this.#resumeAwaitingRun = awaitingRun;
       await this.resume();
     } catch (error) {
       // A failed resume starts no turn, so no later agent_end delivers the queue.
-      this.#resumeAwaitingRun = undefined;
+      // A newer resume keeps its own marker, so its settling can still deliver.
+      if (this.#resumeAwaitingRun === awaitingRun) {
+        this.#resumeAwaitingRun = undefined;
+      }
       this.#steering.delete(handoff);
       this.#advanceAfterLocalDelivery(generation);
       throw error;
     } finally {
       this.#steering.delete(handoff);
+    }
+
+    // A settle seen with the acknowledgement may predate admission, so ask omp before delivering.
+    if (awaitingRun.settled) {
+      await this.#confirmSettled(awaitingRun);
+    }
+  }
+
+  /**
+   * Delivers the queue for a resume whose settle arrived inside its steering
+   * window, once omp confirms the session is still settled and no run started.
+   * An unsettled answer leaves the delivery to the next session_settled.
+   *
+   * @param awaitingRun the resume's run marker
+   * @returns resolves once the check is done
+   */
+  async #confirmSettled(awaitingRun: { generation: number; settled: boolean }): Promise<void> {
+    awaitingRun.settled = false;
+    const settled = await this.isSettled();
+    if (settled && this.#resumeAwaitingRun === awaitingRun && !this.isSteering()) {
+      this.#resumeAwaitingRun = undefined;
+      this.#advanceAfterLocalDelivery(awaitingRun.generation);
     }
   }
 
