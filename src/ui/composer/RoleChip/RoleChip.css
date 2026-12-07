@@ -1,0 +1,79 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Each built-in role draws an outlined chip in its own colour; custom roles stay neutral. */
+.omp-role-chip:is(
+  [data-role="default"],
+  [data-role="smol"],
+  [data-role="slow"],
+  [data-role="vision"],
+  [data-role="plan"],
+  [data-role="commit"],
+  [data-role="tiny"],
+  [data-role="memory"],
+  [data-role="task"],
+  [data-role="advisor"],
+  [data-role="widget"],
+  [data-role="image"],
+  [data-role="web"],
+  [data-role="speech"],
+  [data-role="dictation"],
+  [data-role="judge"]
+) {
+  /* Blending the hue with the theme foreground keeps it readable on light and dark themes. */
+  --omp-role-color: color-mix(in oklch, oklch(0.68 0.16 var(--omp-role-hue)) 80%, var(--omp-fg));
+  color: var(--omp-role-color);
+  border-color: color-mix(in srgb, var(--omp-role-color) 45%, transparent);
+}
+
+/* Hues are spread around the colour wheel so neighbouring roles look apart. */
+.omp-role-chip[data-role="default"] {
+  --omp-role-hue: 145;
+}
+.omp-role-chip[data-role="smol"] {
+  --omp-role-hue: 85;
+}
+.omp-role-chip[data-role="slow"] {
+  --omp-role-hue: 220;
+}
+.omp-role-chip[data-role="vision"] {
+  --omp-role-hue: 25;
+}
+.omp-role-chip[data-role="plan"] {
+  --omp-role-hue: 300;
+}
+.omp-role-chip[data-role="commit"] {
+  --omp-role-hue: 50;
+}
+.omp-role-chip[data-role="tiny"] {
+  --omp-role-hue: 175;
+}
+.omp-role-chip[data-role="memory"] {
+  --omp-role-hue: 270;
+}
+.omp-role-chip[data-role="task"] {
+  --omp-role-hue: 115;
+}
+.omp-role-chip[data-role="advisor"] {
+  --omp-role-hue: 330;
+}
+.omp-role-chip[data-role="widget"] {
+  --omp-role-hue: 200;
+}
+.omp-role-chip[data-role="image"] {
+  --omp-role-hue: 0;
+}
+.omp-role-chip[data-role="web"] {
+  --omp-role-hue: 245;
+}
+.omp-role-chip[data-role="speech"] {
+  --omp-role-hue: 65;
+}
+.omp-role-chip[data-role="dictation"] {
+  --omp-role-hue: 190;
+}
+.omp-role-chip[data-role="judge"] {
+  --omp-role-hue: 315;
+}

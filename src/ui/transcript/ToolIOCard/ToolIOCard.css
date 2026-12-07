@@ -1,0 +1,376 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Reuse omp's tool content and controls, with native theme colors and open headings. */
+.omp-flow-card .tv-card,
+.omp-tool-metadata,
+.omp-tool-summary,
+.omp-tool-output-content {
+  --tv-fg: var(--omp-fg);
+  --tv-muted: var(--omp-description-fg);
+  --tv-faint: var(--omp-description-fg);
+  --tv-accent: var(--omp-link-fg);
+  --tv-ok: var(--omp-ok-fg);
+  --tv-err: var(--omp-error-fg);
+  --tv-warn: var(--omp-warning-fg);
+  --tv-border: var(--omp-border);
+  --tv-inset: var(--omp-code-bg);
+  --tv-raised: var(--omp-widget-bg);
+  --tv-ring: var(--omp-focus-border);
+  --tv-mono: var(--omp-mono);
+}
+
+.omp-flow-card .tv-card {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+/* The extension owns disclosure and the shared IN/OUT frame; omp renders output inside it. */
+.omp-flow-card .tv-head,
+.omp-flow-card .tv-intent,
+.omp-flow-card [data-omp-input] {
+  display: none;
+}
+
+.omp-tool-details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.omp-tool-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.omp-tool-details[open] > summary .omp-thinking-chev {
+  transform: rotate(45deg);
+}
+
+.omp-tool-name {
+  text-transform: capitalize;
+}
+
+/* The intent keeps its space; the chip row beside it gives way first on a narrow view. */
+.omp-tool-intent {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--omp-description-fg);
+  font-weight: normal;
+}
+
+/* A theme-colored wave marks running headings without animating their input or output. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
+  .omp-operation[data-operation="thinking"][data-omp-card-state="running"]
+    > .omp-thinking
+    > summary
+    > .omp-thinking-label,
+  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] > .omp-thinking-label {
+    background-image: linear-gradient(
+      110deg,
+      currentColor 35%,
+      var(--omp-link-fg) 50%,
+      currentColor 65%
+    );
+    background-size: 300% 100%;
+    background-position: 100% 50%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    /* Start on the text so brief calls do not finish before the wave arrives. */
+    animation: omp-tool-shimmer 2s linear -0.8s infinite;
+  }
+}
+
+@keyframes omp-tool-shimmer {
+  to {
+    background-position: 0% 50%;
+  }
+}
+
+/* Skill names use the same code font as tool input and output. */
+.omp-tool-skill-name,
+.omp-tool-input,
+.omp-tool-output {
+  font-family: var(--omp-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.omp-tool-io {
+  margin-top: var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-dock);
+  background: var(--vscode-editor-background);
+}
+
+.omp-tool-input,
+.omp-tool-output {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding: var(--omp-s2) var(--omp-s3);
+}
+
+.omp-tool-input[hidden],
+.omp-tool-output[hidden] {
+  display: none;
+}
+
+.omp-tool-output {
+  border-top: 1px solid var(--omp-border);
+}
+
+/* Skill instructions use the whole card without an input divider or label gutter. */
+.omp-tool-input[hidden] + .omp-tool-output {
+  border-top: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.omp-tool-label {
+  color: var(--omp-description-fg);
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.omp-tool-summary {
+  min-width: 0;
+  padding-right: 24px;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* Compact native summaries keep their chips aligned without expanding arguments. */
+.omp-tool-summary .tv-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+}
+
+.omp-tool-eval-code {
+  margin: 0;
+  font: inherit;
+}
+
+/* The heading keeps its chips on its one line, after the intent and before the chevron. */
+.omp-tool-details > summary {
+  flex-wrap: nowrap;
+}
+
+/* Copied chips are labels only, so clicking them toggles the card like the rest of the heading. */
+.omp-tool-metadata {
+  display: flex;
+  flex: 0 100000 auto;
+  align-self: center;
+  gap: 1ch;
+  min-width: 0;
+  font-family: var(--omp-mono);
+  font-weight: normal;
+  pointer-events: none;
+}
+
+.omp-tool-metadata[hidden] {
+  display: none;
+}
+
+/* Neutral metadata uses the theme's informational accent without overriding result status colors. */
+.omp-flow-card .tv-badge:not([class*="tv-badge--"]):not(:has(> .tv-badge)) {
+  color: color-mix(in oklch, var(--omp-link-fg) 65%, var(--omp-fg));
+  background: color-mix(in oklch, var(--omp-link-fg) 12%, transparent);
+}
+
+/* Chips that do not fit wrap onto a second line, one 16px chip high, which stays hidden. */
+.omp-tool-metadata > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
+  min-width: 0;
+  height: 16px;
+  overflow: hidden;
+}
+
+.omp-tool-metadata [data-clipped] {
+  visibility: hidden;
+}
+
+.omp-tool-metadata[data-overflow]::after {
+  content: "…";
+  color: var(--omp-description-fg);
+  line-height: 16px;
+}
+
+/* Native badge groups can wrap a chip in another chip; only the inner chip paints a surface. */
+.omp-flow-card .tv-badge:has(> .tv-badge) {
+  display: contents;
+}
+
+.omp-tool-summary-main {
+  width: max-content;
+  min-width: 100%;
+  max-height: calc(var(--omp-tool-input-preview-lines, 1) * 1.5em);
+  overflow: hidden;
+}
+
+.omp-tool-summary-main[data-expanded="true"] {
+  max-height: none;
+}
+
+.omp-tool-summary-main > span {
+  display: block;
+}
+
+/* IN and OUT place their actions beside their first line. */
+.omp-tool-io .omp-card-actions {
+  top: calc(var(--omp-s2) + (1.5 * 11.5px - 22px) / 2);
+}
+
+.omp-tool-input:is(:hover, :focus-within) > .omp-card-actions > .omp-icon-button,
+.omp-tool-output:is(:hover, :focus-within) > .omp-card-actions > .omp-icon-button {
+  opacity: 1;
+}
+
+/* Vendored results keep their formatting without introducing another card surface. */
+.omp-flow-card .tv-body,
+.omp-flow-card .tv-partial {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Streamed output grows inside the shared window instead of its own scroll box. */
+.omp-flow-card .tv-partial {
+  max-height: none;
+  overflow: visible;
+}
+
+.omp-flow-card .tv-body .tv-pre,
+.omp-flow-card .tv-body .tv-diff {
+  background: transparent;
+  border-radius: 0;
+}
+
+.omp-flow-card .tv-body .tv-pre {
+  padding: 0;
+}
+
+/* A short window follows live output, then shows the beginning of completed output. */
+.omp-tool-output-content {
+  min-width: 0;
+  padding-right: 24px;
+  overflow-x: auto;
+}
+
+.omp-tool-output-viewport {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--omp-tool-output-preview-height, 1.5em);
+  overflow: hidden;
+}
+
+/* Auto-expanded running output grows to twelve lines, or the preview if it is taller, then scrolls with the newest line. */
+.omp-tool-output-viewport[data-size="auto"] {
+  max-height: max(12lh, var(--omp-tool-output-preview-height, 1.5em));
+}
+
+.omp-tool-output-viewport[data-size="full"] {
+  max-height: none;
+}
+
+/* Growing and shrinking between the preview and the auto-expanded window eases instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-tool-output-viewport {
+    transition: max-height 0.3s ease-out;
+  }
+}
+
+/* Running output pins its newest line at the bottom of the preview window. */
+.omp-flow-card[data-omp-card-state="running"] .omp-tool-output-viewport {
+  flex-direction: column-reverse;
+}
+
+/* Edit paths and diff lines stay intact while the outer surface scrolls horizontally. */
+.omp-flow-card:is([data-tool-name="edit"], [data-tool-name="apply_patch"])
+  .omp-tool-output-viewport {
+  width: max-content;
+  min-width: 100%;
+}
+
+.omp-tool-output-viewport > .omp-tool-markdown,
+.omp-tool-output-viewport > omp-tool-view {
+  flex: 0 0 auto;
+}
+
+/* Unavailable thumbnails keep an explicit status instead of a broken-image icon. */
+.omp-flow-card [data-omp-image-unavailable] .tv-img {
+  display: none;
+}
+
+.omp-flow-card [data-omp-image-unavailable]::after {
+  content: "Image unavailable";
+  display: block;
+  padding: var(--omp-s1) var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  color: var(--omp-description-fg);
+  font: inherit;
+}
+
+.omp-flow-card .tv-expand,
+.omp-flow-card [data-omp-output-metadata] {
+  display: none;
+}
+
+/* The outer viewport, not omp's partial-result limit, controls live output height. */
+.omp-flow-card .tv-partial {
+  max-height: none;
+  overflow: visible;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.omp-flow-card :is(.tv-body > *, .tv-card > *, omp-tool-view) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-operation-dot {
+    animation: none !important;
+  }
+  .omp-flow-card .tv-chev,
+  .omp-thinking-chev {
+    transition: none;
+  }
+}
+
+.omp-tool-markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.omp-tool-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+  margin: 1em 0 0.4em;
+}
+
+.omp-tool-markdown > :first-child {
+  margin-top: 0;
+}
+
+.omp-tool-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+/* Skills are prose; only their code keeps the tool output's monospace font. */
+.omp-tool-markdown {
+  font-family: var(--vscode-font-family, sans-serif);
+}

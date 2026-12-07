@@ -1,0 +1,13 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The area a tab's panes fill. Panes and dividers sit in it by percentage, so the
+   chain of flex heights that gives the transcript its scroll continues inside each pane. */
+.omp-panes {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}

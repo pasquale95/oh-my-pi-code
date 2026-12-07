@@ -1,0 +1,81 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The container's name sits on the header line, quiet, cut at the end when the popover is narrow. */
+.omp-container-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--omp-description-fg);
+  font-family: var(--omp-mono);
+  font-size: var(--omp-control-font-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Long image names keep the label readable instead of pushing it out. */
+.omp-container-popover .omp-stat-value {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.omp-container-mounts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One mount per line: kind icon, path, access tag; a differing origin wraps under the path. */
+.omp-container-mount {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--omp-s2);
+  padding: 3px 0;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}
+
+.omp-container-mount .codicon {
+  font-size: 1em;
+}
+
+.omp-container-mount-path {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--omp-fg);
+  font-family: var(--omp-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omp-container-mount-origin {
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--omp-mono);
+  font-size: 0.95em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Access is a small tag; a writable mount uses the badge colours, because writes reach the host. */
+.omp-container-mount-access {
+  padding: 0 6px;
+  border: 1px solid var(--omp-border);
+  border-radius: 999px;
+  font-family: var(--omp-mono);
+  font-size: 0.85em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.omp-container-mount-access[data-writable] {
+  border-color: transparent;
+  background: var(--omp-badge-bg);
+  color: var(--omp-badge-fg);
+}

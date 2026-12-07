@@ -1,0 +1,121 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Each connector stretches with its operation and leaves 4px clear of both dots. */
+.omp-operation {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 var(--omp-operation-gap, 20px) 24px;
+  line-height: var(--omp-operation-line-height);
+}
+
+/* Prose keeps its natural leading while its dot shares the timeline's rail height. */
+.omp-message-body.omp-operation {
+  min-height: var(--omp-operation-line-height);
+  line-height: calc(var(--vscode-font-size, 13px) * 1.5);
+}
+
+.omp-operation::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: calc(var(--omp-operation-line-height) / 2 + 8px);
+  bottom: calc(8px - var(--omp-operation-line-height) / 2);
+  width: 1px;
+  background: var(--omp-border);
+  pointer-events: none;
+}
+
+/* Rows without operations are not rendered, so the last flow child holds the turn's last operation. */
+.omp-turn-flow > .omp-operation:last-child::after,
+.omp-turn-flow > .omp-message-row:last-child > .omp-operation:last-child::after {
+  display: none;
+}
+
+/* Turn boundaries omit the trailing gap unless activity is reserving the next row. */
+.omp-turn-flow > .omp-operation:last-child,
+.omp-turn-flow > .omp-message-row:last-child > .omp-operation:last-child {
+  padding-bottom: var(--omp-trailing-operation-gap, 0px);
+}
+
+.omp-operation-dot {
+  position: absolute;
+  top: calc(var(--omp-operation-line-height) / 2 - 4px);
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--omp-description-fg);
+}
+
+.omp-operation[data-omp-card-state="success"] > .omp-operation-dot {
+  background: var(--omp-ok-fg);
+}
+
+.omp-operation[data-omp-card-state="error"] > .omp-operation-dot {
+  background: var(--omp-error-fg);
+}
+
+.omp-operation[data-omp-card-state="waiting"] > .omp-operation-dot {
+  background: var(--omp-warning-fg);
+}
+
+.omp-operation[data-omp-card-state="running"] > .omp-operation-dot {
+  background: var(--omp-focus-border);
+}
+
+.omp-operation:is(
+    [data-omp-card-state="running"],
+    [data-omp-card-state="waiting"],
+    [data-omp-card-state="pending"]
+  )
+  > .omp-operation-dot {
+  animation: omp-pulse 1.4s ease-in-out infinite;
+}
+
+.omp-operation[data-operation="thinking"] > .omp-operation-dot {
+  background: var(--omp-description-fg);
+}
+
+.omp-operation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--omp-s2);
+  min-height: var(--omp-operation-line-height);
+  font-weight: 600;
+}
+
+.omp-operation-status {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+/* Operation headings share secondary text, labels, and disclosure chevrons. */
+.omp-thinking {
+  margin: 0;
+  color: var(--omp-description-fg);
+}
+
+.omp-thinking-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Border-drawn chevron, same recipe as the vendored .tv-chev but
+   self-contained: the vendored one draws with var(--tv-faint), which is
+   only defined inside .tv-card — outside it the shorthand goes invalid
+   and the borders vanish. Points right closed, down open. */
+.omp-thinking-chev {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+  transition: transform 0.15s;
+}

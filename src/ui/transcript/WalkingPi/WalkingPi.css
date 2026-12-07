@@ -1,0 +1,108 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Pi keeps its size when its slot is narrower than the drawing. */
+.omp-walking-pi {
+  flex-shrink: 0;
+}
+
+.omp-walking-pi-accent-start {
+  stop-color: var(--omp-accent-start);
+}
+
+.omp-walking-pi-accent-end {
+  stop-color: var(--omp-accent-end);
+}
+
+/* The cyan end fades into light backgrounds, so light and high-contrast themes
+   paint pi in their own focus color instead. */
+.vscode-light :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end),
+.vscode-high-contrast :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
+  stop-color: var(--omp-focus-border);
+}
+
+/* Pi bobs once per step, as each foot pushes off. */
+.omp-walking-pi-body {
+  animation: omp-walking-pi-bob 0.15s ease-in-out infinite alternate;
+}
+
+/* Each leg pivots at the hip; the back leg runs half a stride behind. */
+.omp-walking-pi-leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: omp-walking-pi-step 0.6s infinite;
+}
+
+.omp-walking-pi-leg-back {
+  animation-delay: -0.3s;
+}
+
+/* Dots scroll left at the speed of a planted foot, so pi walks forward. */
+.omp-walking-pi-ground {
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0 3;
+  opacity: 0.6;
+  animation: omp-walking-pi-ground 0.2s linear infinite;
+}
+
+/* Squashing stands pi still on still ground and squeezes it against the floor. */
+.omp-walking-pi[data-squash] .omp-walking-pi-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: omp-walking-pi-squash 0.4s ease-in-out infinite alternate;
+}
+
+.omp-walking-pi[data-squash] .omp-walking-pi-leg,
+.omp-walking-pi[data-squash] .omp-walking-pi-ground {
+  animation: none;
+}
+
+@keyframes omp-walking-pi-bob {
+  to {
+    transform: translateY(0.6px);
+  }
+}
+
+/* A step plants the foot forward and drags it back at ground speed, then lifts
+   it with a shortened leg and swings it forward again. */
+@keyframes omp-walking-pi-step {
+  0% {
+    transform: rotate(-18deg);
+    animation-timing-function: linear;
+  }
+  60% {
+    transform: rotate(18deg);
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: rotate(0deg) scaleY(0.85);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotate(-18deg);
+  }
+}
+
+@keyframes omp-walking-pi-ground {
+  to {
+    stroke-dashoffset: 3;
+  }
+}
+
+@keyframes omp-walking-pi-squash {
+  to {
+    transform: scale(1.15, 0.8);
+  }
+}
+
+/* Reduced motion leaves pi standing still on still ground; the squash rule is
+   listed again because it is more specific than the catch-all. */
+@media (prefers-reduced-motion: reduce) {
+  .omp-walking-pi *,
+  .omp-walking-pi[data-squash] .omp-walking-pi-body {
+    animation: none;
+  }
+}

@@ -1,0 +1,10 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Worker rows share a compact list within the task card. */
+.omp-subagents {
+  display: grid;
+  gap: var(--omp-s1);
+}

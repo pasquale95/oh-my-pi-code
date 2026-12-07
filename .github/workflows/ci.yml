@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The publish workflow runs CI on the tagged commit before releasing.
+  workflow_call:
+
+jobs:
+  ci-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # vsce invokes npm for its prepublish hook, not for dependency installation.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # The omp GitHub dependency is a full repository checkout, so reuse Bun's download cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint and format check
+        run: bun run lint
+
+      - name: Check layers
+        run: bun run check-layers
+
+      - name: Unused code and dependencies
+        run: bun run knip
+
+      - name: Unused CSS selectors
+        run: bun run check-css
+
+      - name: Regenerate manifest settings and diff
+        run: |
+          bun run gen-manifest-settings
+          git diff --exit-code package.json package.nls.json
+
+      - name: Regenerate the localization catalog and diff
+        run: |
+          bun run l10n:export
+          git diff --exit-code l10n/bundle.l10n.json
+
+      - name: Package and enforce runtime contents
+        run: |
+          bun run package --out /tmp/oh-my-pi-code.vsix
+          bun run check-package
+
+  ci-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # vsce invokes npm for its prepublish hook, not for dependency installation.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # The omp GitHub dependency is a full repository checkout, so reuse Bun's download cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Unit + component tests (tiers 1-2)
+        run: bun run test

@@ -1,0 +1,44 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-queue-row {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s1);
+  font-size: var(--omp-font-size, 13px);
+}
+
+.omp-queue-row .codicon {
+  flex: 0 0 auto;
+  color: var(--omp-description-fg);
+}
+
+.omp-queue-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--omp-input-fg);
+}
+
+.omp-queue-steer {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 var(--omp-s1);
+  border: none;
+  border-radius: var(--omp-r-pill);
+  background: transparent;
+  color: var(--omp-description-fg);
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.omp-queue-steer:hover {
+  background: var(--omp-list-hover-bg);
+  color: var(--omp-list-active-fg);
+}

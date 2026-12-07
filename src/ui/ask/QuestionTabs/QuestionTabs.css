@@ -1,0 +1,54 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s1);
+  padding: var(--omp-s1) var(--omp-s2);
+  border-bottom: 1px solid var(--omp-border);
+  padding-block: var(--omp-s1);
+}
+
+.omp-ask-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  gap: var(--omp-s1);
+}
+
+.omp-ask-tabs button {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--omp-s1);
+  padding: var(--omp-s1) var(--omp-s2);
+  border-radius: var(--omp-r-sm) var(--omp-r-sm) 0 0;
+  font: inherit;
+  color: var(--omp-description-fg);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+}
+
+/* Focus tints the tab instead of drawing a box around it; the underline keeps marking the selected tab. */
+.omp-ask-tabs button:focus-visible {
+  outline: none;
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-ask-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--vscode-focusBorder);
+}
+
+.omp-ask-tabs button[data-answered="true"] {
+  color: var(--omp-ok-fg);
+}
+
+.omp-ask-tabs button[data-error="true"] {
+  color: var(--omp-error-fg);
+}

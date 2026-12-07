@@ -1,0 +1,43 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Built-in agent profiles get a filled chip, so they read apart from the outlined
+   role chip; custom profiles stay neutral. */
+.omp-profile-chip:is(
+  [data-agent="task"],
+  [data-agent="sonic"],
+  [data-agent="scout"],
+  [data-agent="reviewer"],
+  [data-agent="security-reviewer"],
+  [data-agent="seance"]
+) {
+  --omp-profile-color: color-mix(
+    in oklch,
+    oklch(0.68 0.16 var(--omp-profile-hue)) 80%,
+    var(--omp-fg)
+  );
+  color: var(--omp-profile-color);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--omp-profile-color) 18%, transparent);
+}
+
+.omp-profile-chip[data-agent="task"] {
+  --omp-profile-hue: 260;
+}
+.omp-profile-chip[data-agent="sonic"] {
+  --omp-profile-hue: 70;
+}
+.omp-profile-chip[data-agent="scout"] {
+  --omp-profile-hue: 160;
+}
+.omp-profile-chip[data-agent="reviewer"] {
+  --omp-profile-hue: 30;
+}
+.omp-profile-chip[data-agent="security-reviewer"] {
+  --omp-profile-hue: 5;
+}
+.omp-profile-chip[data-agent="seance"] {
+  --omp-profile-hue: 310;
+}

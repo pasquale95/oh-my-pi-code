@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import type { ReactNode } from "react";
+import type { HostSnapshot } from "../../../protocol/host-state";
+import type { RpcSessionState } from "../../../protocol/omp";
+import type { HostStore } from "../../state/store";
+import { useHostSelector } from "../../state/use-host-selector";
+import { ContextRing, type ContextUsage } from "../ContextRing/ContextRing";
+import { ContextStatsPopover } from "../ContextStatsPopover/ContextStatsPopover";
+import { SessionTotals } from "../SessionTotals/SessionTotals";
+import { SubagentTotals } from "../SubagentTotals/SubagentTotals";
+
+/**
+ * What the context control shows, as plain values, so streamed tokens and
+ * other workers' progress do not render it again. The main session is kept as
+ * its state object, which changes only when omp reports new state; a subagent
+ * supplies separate figures.
+ */
+interface ContextSelection {
+  // Whether a subagent is on screen.
+  readonly isSubagent: boolean;
+  // The main session's state, whose usage the ring shows.
+  readonly session: RpcSessionState | undefined;
+  // Live context figures the CLI reported for the subagent.
+  readonly contextTokens: number | undefined;
+  readonly contextWindow: number | undefined;
+  // Total tokens of the subagent's last saved reply, used when no live figure exists.
+  readonly savedTokens: number | undefined;
+  // Run totals the CLI reported for the subagent.
+  readonly tokens: number | undefined;
+  readonly requests: number | undefined;
+  readonly cost: number | undefined;
+  readonly durationMs: number | undefined;
+}
+
+/**
+ * Selects the context figures of the conversation on screen.
+ *
+ * @param snapshot the rendered host snapshot
+ * @returns the main session's usage, or the open subagent's figures
+ */
+function selectContext(snapshot: HostSnapshot | undefined): ContextSelection {
+  const view = snapshot?.subagentView;
+  const id = view?.path.at(-1);
+  const worker =
+    id === undefined ? undefined : snapshot?.subagents.find((subagent) => subagent.id === id);
+  const lastAssistant = view?.entries.findLast(
+    (entry) => entry.type === "message" && entry.message.role === "assistant",
+  );
+
+  return {
+    isSubagent: view !== undefined,
+    session: view ? undefined : snapshot?.sessionState,
+    contextTokens: worker?.contextTokens,
+    contextWindow: worker?.contextWindow,
+    savedTokens:
+      lastAssistant?.type === "message" && lastAssistant.message.role === "assistant"
+        ? lastAssistant.message.usage.totalTokens
+        : undefined,
+    tokens: worker?.tokens,
+    requests: worker?.requests,
+    cost: worker?.cost,
+    durationMs: worker?.durationMs,
+  };
+}
+
+/**
+ * Reads a subagent's context usage from its live figure or its last saved reply.
+ *
+ * @param selection the selected subagent figures
+ * @returns usage, or undefined when no window or token count was supplied
+ */
+function subagentUsage(selection: ContextSelection): ContextUsage | undefined {
+  const tokens = selection.contextTokens ?? selection.savedTokens;
+  const contextWindow = selection.contextWindow;
+  if (tokens === undefined || !contextWindow) {
+    return undefined;
+  }
+
+  return { tokens, contextWindow, percent: (tokens / contextWindow) * 100 };
+}
+
+/**
+ * Keeps context-window usage of the conversation on screen and its statistics
+ * popover together: the main session's, or the open subagent's with its own
+ * run totals.
+ *
+ * @param store the store supplying the figures and session totals
+ * @param isOpen whether the dock's shared popover state selects context statistics
+ * @param onToggle toggles statistics while closing any other dock popover
+ * @param onClose dismisses the statistics popover on Escape
+ * @returns the context ring and its optional statistics popover without a layout wrapper
+ */
+export function ContextControl({
+  store,
+  isOpen,
+  onToggle,
+  onClose,
+}: {
+  store: HostStore;
+  isOpen: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}): ReactNode {
+  // Keep the trigger and its data-loading view under one control boundary.
+  const selection = useHostSelector(store, selectContext);
+  const usage = selection.isSubagent ? subagentUsage(selection) : selection.session?.contextUsage;
+  const { tokens, requests, cost, durationMs } = selection;
+
+  return (
+    <>
+      <ContextRing usage={usage} isOpen={isOpen} onToggle={onToggle} />
+      {isOpen ? (
+        <ContextStatsPopover usage={usage} onClose={onClose}>
+          {selection.isSubagent ? (
+            <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
+          ) : (
+            <SessionTotals store={store} />
+          )}
+        </ContextStatsPopover>
+      ) : null}
+    </>
+  );
+}

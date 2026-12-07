@@ -1,0 +1,30 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.omp-context-chips .omp-chip-remove,
+.omp-active-file .omp-chip-remove {
+  flex: 0 0 auto;
+  opacity: 1;
+}
+
+.omp-chip-remove:hover {
+  opacity: 1;
+  background: var(--omp-list-hover-bg);
+}

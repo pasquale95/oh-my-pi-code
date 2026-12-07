@@ -1,0 +1,30 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-generic-textarea {
+  width: 100%;
+  background: var(--omp-input-bg);
+  color: var(--omp-input-fg);
+  border: 1px solid var(--omp-input-border);
+  border-radius: var(--omp-r-sm);
+  padding: var(--omp-s2);
+  font-family: inherit;
+  font-size: inherit;
+  resize: vertical;
+  min-height: 88px;
+}
+
+.omp-generic-textarea:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+/* The hint takes the free space beside Submit and wraps rather than pushing the button away. */
+.omp-generic-hint {
+  flex: 1 1 140px;
+  margin: 0;
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+}

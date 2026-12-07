@@ -1,0 +1,38 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-card {
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-dock);
+  background: var(--vscode-editor-background);
+  gap: 0;
+  margin: 0 var(--omp-chat-gutter, 16px) var(--omp-s2);
+  padding: 0;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+}
+
+.omp-ask-card > div {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Native choice controls follow the active VS Code theme. */
+.vscode-dark .omp-ask-card,
+.vscode-high-contrast .omp-ask-card {
+  color-scheme: dark;
+}
+
+.omp-ask-card :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+/* Shared instructions sit above every question, inset like the question itself. */
+.omp-ask-intro {
+  padding: var(--omp-s2) var(--omp-s2) 0;
+}

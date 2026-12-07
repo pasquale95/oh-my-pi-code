@@ -1,0 +1,95 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Composer dock ────────────────────────────────────────────────────── */
+
+/* One dock, not a stack of strips: chips, the input, and the control row
+   live inside a single bordered surface so the sidebar reads as two zones
+   (scrollback / dock) instead of four. */
+.omp-composer {
+  flex: 0 0 auto;
+  position: relative;
+  margin: 0 var(--omp-s2) var(--omp-s2);
+  padding: var(--omp-s2);
+  display: flex;
+  flex-direction: column;
+  background: var(--omp-bg);
+  border: 1px solid var(--omp-input-border);
+  border-radius: var(--omp-r-dock);
+  background: var(--omp-input-bg);
+  transition: box-shadow 150ms ease-out;
+}
+
+/* Focus draws a sharp accent ring with a faded halo around it, so the dock
+   glows. A finished subagent takes no input, so focusing it is not highlighted. */
+.omp-composer:not([data-idle]):focus-within {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 1px var(--omp-accent-start),
+    0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
+}
+
+/* High contrast keeps a real border in the theme's focus color, because forced
+   colors drop every shadow and a halo blurs the outline these themes rely on. */
+.vscode-high-contrast .omp-composer:not([data-idle]):focus-within {
+  border-color: var(--omp-focus-border);
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .omp-composer:not([data-idle]):focus-within {
+    border-color: Highlight;
+  }
+}
+
+/* While omp records a dictation, the halo breathes, so the user sees the microphone is open. */
+.omp-composer[data-dictating] {
+  border-color: transparent;
+  animation: omp-dictation-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes omp-dictation-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px var(--omp-accent-start),
+      0 0 4px 0 color-mix(in srgb, var(--omp-accent-start) 30%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px var(--omp-accent-start),
+      0 0 14px 3px color-mix(in srgb, var(--omp-accent-start) 55%, transparent);
+  }
+}
+
+/* High contrast and forced colors drop shadows, so a recording keeps a solid border instead. */
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating] {
+  border-color: var(--omp-focus-border);
+  animation: none;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .omp-composer[data-dictating] {
+    border-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-composer {
+    transition: none;
+  }
+
+  /* Without motion the halo stays lit instead of breathing. */
+  .omp-composer[data-dictating] {
+    animation: none;
+  }
+
+  .omp-composer[data-dictating] {
+    box-shadow:
+      0 0 0 1px var(--omp-accent-start),
+      0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
+  }
+}

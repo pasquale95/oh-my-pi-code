@@ -1,0 +1,23 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Keep the disclosure aligned with the other tool headings. */
+.omp-todo-snapshot .omp-thinking-chev {
+  margin-left: auto;
+}
+
+/* Todo snapshots share the tool surface while keeping task prose in the UI font. */
+.omp-todo-phases {
+  padding: var(--omp-s3);
+  font-size: var(--omp-tool-font-size);
+  line-height: 1.5;
+}
+
+.omp-todo-message {
+  padding: var(--omp-s2) var(--omp-s3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}

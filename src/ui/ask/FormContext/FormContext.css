@@ -1,0 +1,60 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-form-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-s1);
+  white-space: pre-line;
+}
+
+.omp-ask-form-context p,
+.omp-ask-form-context ul,
+.omp-ask-form-context ol {
+  margin: 0;
+}
+
+/* Bullets stay inside the text column instead of the browser's wide default indent. */
+.omp-ask-form-context ul,
+.omp-ask-form-context ol {
+  padding-left: 1.25em;
+}
+
+.omp-ask-form-context p[data-heading="true"] {
+  font-weight: 600;
+}
+
+.omp-ask-form-context pre {
+  margin: 0;
+  padding: var(--omp-s2);
+  background: var(--omp-code-bg);
+  border-radius: var(--omp-r-sm);
+  font-family: var(--omp-mono);
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.omp-ask-form-context table {
+  border-collapse: collapse;
+}
+
+.omp-ask-form-context th,
+.omp-ask-form-context td {
+  border: 1px solid var(--omp-border);
+  padding: var(--omp-s1) var(--omp-s2);
+  text-align: left;
+}
+
+.omp-ask-form-context img {
+  max-width: 100%;
+}
+
+/* Highlighted text follows the theme's find-match colour, so it reads in light and dark themes. */
+.omp-form-mark {
+  background: var(--vscode-editor-findMatchHighlightBackground, transparent);
+  color: inherit;
+  border-radius: var(--omp-r-sm);
+}

@@ -1,0 +1,95 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Session picker opened from the header: search on top, scrollable list below. */
+.omp-session-popover {
+  display: flex;
+  flex-direction: column;
+}
+
+.omp-session-popover-list {
+  min-height: 2em;
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+}
+
+/* The row, not only its main button, carries the selection, so its actions read as part of it. */
+.omp-session-row {
+  position: relative;
+  border-radius: var(--omp-r-sm);
+}
+
+.omp-session-row:has(> [data-selected="true"]) {
+  --omp-description-fg: var(--omp-list-active-fg);
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+/* Each session reads as two lines: title and time, then the first user line with the actions
+   under the time. The right column is wide enough for the actions, which overlay it. The
+   lines sit close together and rows further apart, so each session reads as one group. */
+.omp-session-popover .omp-popover-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, auto);
+  grid-template-rows: auto minmax(20px, auto);
+  justify-items: end;
+  align-items: center;
+  gap: 0 var(--omp-s3);
+  padding-block: var(--omp-s2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.omp-session-popover .omp-popover-row[data-selected="true"] {
+  background: transparent;
+}
+
+/* Titles stay on one line so every row has the same height and rhythm. */
+.omp-session-popover .omp-popover-label {
+  justify-self: stretch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The time and the first user line are secondary, so they are smaller and muted. */
+.omp-session-popover .omp-popover-value,
+.omp-session-preview {
+  font-size: 0.9em;
+}
+
+/* The first user line fills the left column and is cut with an ellipsis when too long. */
+.omp-session-preview {
+  grid-column: 1;
+  justify-self: stretch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--omp-description-fg);
+}
+
+/* The actions sit on the second line, right-aligned with the time, and stay quieter until their
+   row is hovered, selected or holds focus, without dropping below 3:1 contrast. */
+.omp-session-actions {
+  position: absolute;
+  right: var(--omp-s2);
+  bottom: var(--omp-s2);
+  display: flex;
+  gap: var(--omp-s1);
+  opacity: 0.7;
+}
+
+/* Slightly shorter buttons let the second line stay as tight as plain text. */
+.omp-session-actions > .omp-icon-button {
+  height: 20px;
+}
+
+.omp-session-row:is(:hover, :focus-within, :has(> [data-selected="true"])) > .omp-session-actions {
+  opacity: 1;
+}

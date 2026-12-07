@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import { expect, test } from "bun:test";
+import { fakeLogger } from "../../test/fakes/logger";
+import { btwTopic } from "../../test/fixtures/host-state";
+import { decodeOmpEvent } from "./events";
+
+const turn = { question: "More?", answer: "Yes", status: "complete", createdAt: 2, updatedAt: 3 };
+
+test("a side-question delta needs a topic id and text", () => {
+  const logger = fakeLogger();
+
+  expect(decodeOmpEvent({ type: "btw_delta", recordId: "t", delta: "x" }, logger)).toBeDefined();
+  expect(decodeOmpEvent({ type: "btw_delta", recordId: "t" }, logger)).toBeUndefined();
+  expect(decodeOmpEvent({ type: "btw_delta", recordId: 1, delta: "x" }, logger)).toBeUndefined();
+});
+
+test("a side-question record accepts every status and follow-up turns", () => {
+  const logger = fakeLogger();
+
+  for (const status of ["running", "complete", "cancelled", "error", "interrupted"]) {
+    const record = { ...btwTopic({ error: "boom" }), status, followUps: [turn] };
+    expect(decodeOmpEvent({ type: "btw_record", record }, logger)).toBeDefined();
+  }
+});
+
+test("a malformed side-question record is dropped", () => {
+  const logger = fakeLogger();
+  const bad = [
+    { ...btwTopic(), status: "paused" },
+    { ...btwTopic(), id: undefined },
+    { ...btwTopic(), createdAt: "now" },
+    { ...btwTopic(), question: undefined },
+    { ...btwTopic(), followUps: "none" },
+    { ...btwTopic(), followUps: [{ ...turn, answer: 1 }] },
+  ];
+
+  for (const record of bad) {
+    expect(decodeOmpEvent({ type: "btw_record", record }, logger)).toBeUndefined();
+  }
+  expect(decodeOmpEvent({ type: "btw_record" }, logger)).toBeUndefined();
+});
+
+test("a notice may name its source, which must be text", () => {
+  const logger = fakeLogger();
+  const notice = { type: "notice", level: "error", message: "Could not save" };
+
+  expect(decodeOmpEvent({ ...notice, source: "btw-history" }, logger)).toBeDefined();
+  expect(decodeOmpEvent(notice, logger)).toBeDefined();
+  expect(decodeOmpEvent({ ...notice, source: 1 }, logger)).toBeUndefined();
+});
+
+test("dictation frames need a capture id and their text, and a state omp writes", () => {
+  const logger = fakeLogger();
+
+  // Well-formed frames pass.
+  expect(
+    decodeOmpEvent({ type: "dictation_state", captureId: "c", state: "recording" }, logger),
+  ).toBeDefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_transcript", captureId: "c", text: "hi" }, logger),
+  ).toBeDefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_end", captureId: "c", text: "", error: "boom" }, logger),
+  ).toBeDefined();
+
+  // A frame the store could misread is dropped.
+  expect(
+    decodeOmpEvent({ type: "dictation_state", captureId: "c", state: "idle" }, logger),
+  ).toBeUndefined();
+  expect(decodeOmpEvent({ type: "dictation_transcript", captureId: "c" }, logger)).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_end", captureId: 1, text: "hi" }, logger),
+  ).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_end", captureId: "c", text: "hi", error: 1 }, logger),
+  ).toBeUndefined();
+});

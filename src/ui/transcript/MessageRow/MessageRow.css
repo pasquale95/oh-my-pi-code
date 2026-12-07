@@ -1,0 +1,265 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Message rows ─────────────────────────────────────────────────────── */
+
+.omp-message-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Notices and reminders share the tool rail and bordered surface without looking like replies. */
+.omp-notice-body {
+  padding: var(--omp-s2) var(--omp-s3);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Compaction, notices and reminders leave the same breathing room as a
+   completed answer's action row: none has a meta row of its own. The rail
+   stretches through that extra padding so the next dot stays linked. */
+.omp-message-row[data-role="compaction"],
+.omp-message-row[data-role="notice"],
+.omp-message-row[data-role="developer"] {
+  padding-bottom: 22px;
+}
+
+.omp-message-row[data-role="compaction"] .omp-operation::after,
+.omp-message-row[data-role="notice"] .omp-operation::after,
+.omp-message-row[data-role="developer"] .omp-operation::after {
+  bottom: calc(8px - var(--omp-operation-line-height) / 2 - 22px);
+}
+
+.omp-message-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omp-s1);
+  font-size: 0.85em;
+  color: var(--omp-description-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Controls stay quiet until the row is hovered or holds keyboard focus; the
+   action group is one level deeper than the meta row, so both levels match. */
+.omp-message-meta > .omp-icon-button,
+.omp-message-actions > .omp-icon-button,
+.omp-answer-actions > time {
+  opacity: 0;
+}
+
+.omp-message-row:hover .omp-message-meta > :is(.omp-icon-button, time),
+.omp-message-row:hover .omp-message-actions > .omp-icon-button,
+.omp-message-row:has(:focus-visible) .omp-message-meta > :is(.omp-icon-button, time),
+.omp-message-row:has(:focus-visible) .omp-message-actions > .omp-icon-button {
+  opacity: 1;
+}
+
+/* MarkdownBlock wraps its HTML in an anonymous div, so block-level
+   children of these bodies sit one level down — the edge-margin reset
+   must target them at any depth, or the last paragraph's 0.6em bottom
+   margin survives and the text rides low in its box. */
+.omp-message-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child,
+.omp-bubble-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child,
+.omp-thinking-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child {
+  margin-top: 0;
+}
+
+.omp-message-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child,
+.omp-bubble-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child,
+.omp-thinking-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child {
+  margin-bottom: 0;
+}
+
+/* Markdown tables: full-width, hairline borders, subtly tinted header.
+   Hairline via 0.5px — sub-pixel reads as a whisper, not a grid. */
+.omp-message-body table,
+.omp-bubble-body table,
+.omp-thinking-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.4em 0;
+}
+
+.omp-message-body :is(th, td),
+.omp-bubble-body :is(th, td),
+.omp-thinking-body :is(th, td) {
+  border: 0.5px solid var(--omp-border);
+  padding: 4px 10px;
+  text-align: left;
+}
+
+.omp-message-body thead th,
+.omp-bubble-body thead th,
+.omp-thinking-body thead th {
+  background: color-mix(in srgb, var(--omp-widget-bg) 55%, transparent);
+  font-weight: 600;
+}
+
+.omp-message-body p {
+  margin: 0 0 0.6em;
+}
+
+.omp-message-body pre {
+  margin: var(--omp-s2) 0;
+  padding: var(--omp-s2);
+  overflow-x: auto;
+  background: var(--omp-code-block-bg);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+}
+
+.omp-message-body code {
+  font-family: var(--omp-mono);
+  font-size: 1em;
+}
+
+.omp-message-body :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--omp-code-bg);
+}
+
+.omp-message-body a {
+  color: var(--omp-link-fg);
+}
+
+.omp-message-body ul,
+.omp-message-body ol {
+  margin: 0 0 0.6em;
+  padding-left: 1.3em;
+}
+
+/* Thinking bodies carry the same markdown typography as message bodies
+   (the selectors above are .omp-message-body-scoped). */
+
+.omp-thinking-body p {
+  margin: 0 0 0.6em;
+}
+
+/* Code blocks in reasoning match message code blocks; without overflow-x
+   their unwrapped lines escape the box horizontally. */
+.omp-thinking-body pre {
+  margin: var(--omp-s2) 0;
+  padding: var(--omp-s2);
+  overflow-x: auto;
+  background: var(--omp-code-block-bg);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+}
+
+.omp-thinking-body code {
+  font-family: var(--omp-mono);
+  font-size: 1em;
+}
+
+.omp-thinking-body :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--omp-code-bg);
+}
+
+/* Diagram images isolate SVG styles and scale within every Markdown surface. */
+omp-mermaid {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  margin: 0.6em 0;
+  overflow-x: auto;
+}
+
+omp-mermaid > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+/* The source stays one hover away instead of occupying the transcript. */
+omp-mermaid > .omp-mermaid-copy {
+  position: absolute;
+  top: var(--omp-s1);
+  right: var(--omp-s1);
+  border: 1px solid var(--omp-border);
+  background: var(--vscode-editor-background);
+  opacity: 0;
+}
+
+omp-mermaid:is(:hover, :focus-within) > .omp-mermaid-copy {
+  opacity: 1;
+}
+
+/* Pointing at the button swaps its opaque background for the shared icon-button hover. */
+omp-mermaid > .omp-mermaid-copy:hover:not(:disabled) {
+  background: var(--omp-list-hover-bg);
+}
+
+/* The copy control sits in its own column at the block's top right, so it never covers code,
+   even when a long line scrolls. The wrapper owns the block's vertical spacing, so edge-margin
+   resets see it instead of its inner pre. A diagram that shows source (pending or failed) uses
+   the same layout; over an image the control stays an overlay. */
+omp-code,
+omp-mermaid:has(> pre) {
+  display: flex;
+  align-items: flex-start;
+  margin: var(--omp-s2) 0;
+}
+
+/* Where code blocks draw a box, the wrapper draws it, so the control sits inside it. */
+.omp-message-body omp-code,
+.omp-thinking-body omp-code,
+.omp-message-body omp-mermaid:has(> pre),
+.omp-thinking-body omp-mermaid:has(> pre) {
+  background: var(--omp-code-block-bg);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+}
+
+/* A zero minimum width and a horizontal scroll keep long lines out of the control's column
+   on every surface, boxed or not. */
+omp-code > pre,
+omp-mermaid:has(> pre) > pre,
+.omp-message-body omp-code > pre,
+.omp-thinking-body omp-code > pre,
+.omp-message-body omp-mermaid:has(> pre) > pre,
+.omp-thinking-body omp-mermaid:has(> pre) > pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-x: auto;
+  background: none;
+  border: none;
+}
+
+omp-code > .omp-code-copy,
+omp-mermaid:has(> pre) > .omp-mermaid-copy {
+  position: static;
+  flex: none;
+  margin: var(--omp-s1) var(--omp-s1) 0 0;
+  border: 1px solid var(--omp-border);
+  background: var(--vscode-editor-background);
+  opacity: 0;
+}
+
+omp-code:is(:hover, :focus-within) > .omp-code-copy {
+  opacity: 1;
+}
+
+/* Pointing at the button swaps its opaque background for the shared icon-button hover. */
+omp-code > .omp-code-copy:hover:not(:disabled) {
+  background: var(--omp-list-hover-bg);
+}
+
+/* Mermaid needs measurable text while rendering, including inside closed disclosures. */
+.omp-mermaid-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}

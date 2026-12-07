@@ -1,0 +1,18 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-error-fg {
+  color: var(--omp-error-fg);
+}
+
+/* Steer-takeover note — replaces omp's "Interrupted by user" on a turn a
+   steer took over: normal text color with the steer glyph, not an error. */
+.omp-steering-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.9em;
+  color: var(--omp-description-fg);
+}

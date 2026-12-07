@@ -1,0 +1,23 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A warning strip above the composer: a short sentence and the action that resolves it. */
+.omp-banner {
+  flex: 0 0 auto;
+  margin: 0 var(--omp-s2) var(--omp-s2);
+  padding: var(--omp-s2);
+  border: 1px solid var(--vscode-inputValidation-warningBorder, var(--omp-border));
+  border-radius: var(--omp-r-sm);
+  background: var(--vscode-inputValidation-warningBackground, var(--omp-bg));
+  color: var(--vscode-inputValidation-warningForeground, var(--omp-fg));
+}
+
+.omp-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omp-s2);
+}

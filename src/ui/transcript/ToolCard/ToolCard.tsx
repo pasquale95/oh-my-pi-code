@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import * as l10n from "@vscode/l10n";
+import { memo, useMemo, type ReactNode } from "react";
+import type { SubagentSnapshot } from "../../../protocol/host-state";
+import { isRecord } from "../../../protocol/json";
+import { parseTodoPhases } from "../../../protocol/todo";
+import { AskRecap } from "../../ask/AskRecap/AskRecap";
+import { Icon } from "../../components/Icon/Icon";
+import type { ModelCatalog } from "../../composer/hooks/use-model-name";
+import { TaskCard } from "../TaskCard/TaskCard";
+import { TodoCard } from "../TodoCard/TodoCard";
+import { ToolIOCard } from "../ToolIOCard/ToolIOCard";
+import {
+  isAwaitingApproval,
+  isToolCallDenied,
+  toolCardState,
+  toolCardStatus,
+} from "../helpers/tool-card-state";
+import { toolIntent, toolPresentation } from "../helpers/tool-presentation";
+import { toText } from "../helpers/tool-text";
+
+/**
+ * Renders one step of the agent's work: the tool it ran, the input it
+ * was given and the output it produced — a file it read, a command it
+ * ran, a todo list it keeps. While the tool runs the card shows live
+ * partial output; when the agent needs your permission first, the
+ * approval question appears inside the card.
+ *
+ * @param toolCallId the call's identity and parent key for linked workers
+ * @param name the tool's name as invoked
+ * @param args the tool's input arguments
+ * @param partialResult partial output streamed so far, while running
+ * @param result the tool's final result, or undefined while still running
+ * @param isError whether the result represents an error
+ * @param attention whether to flag the card as needing attention
+ * @param approval the pending approval controls rendered inside the card
+ * @param subagents workers attached to this tool call
+ * @param executionState authoritative activity for a call without a result
+ * @param onOpenToolOutput opens the tool output snapshot in the editor
+ * @param catalog names the models of Task workers
+ * @returns the timeline operation with its tool presentation and approval controls
+ */
+export const ToolCard = memo(function ToolCard({
+  toolCallId,
+  name,
+  args,
+  partialResult,
+  result,
+  isError,
+  attention,
+  approval,
+  subagents = [],
+  executionState = "running",
+  onOpenToolOutput,
+  catalog,
+}: {
+  toolCallId: string;
+  name: string;
+  args: unknown;
+  partialResult?: unknown;
+  result?: unknown;
+  isError?: boolean;
+  attention?: boolean;
+  approval?: ReactNode;
+  subagents?: readonly SubagentSnapshot[];
+  executionState?: "running" | "pending" | "interrupted";
+  onOpenToolOutput?: (toolCallId: string) => void;
+  catalog?: ModelCatalog;
+}): ReactNode {
+  // Prepare the shared lifecycle state before choosing a specialized body.
+  const awaitingApproval = isAwaitingApproval(approval, result);
+  const normalizedResult = useMemo(
+    () => (result === undefined ? undefined : toToolResult(result, isError)),
+    [result, isError],
+  );
+  const taskSubagents =
+    name === "task" ? subagents.filter((subagent) => subagent.parentToolCallId === toolCallId) : [];
+  const state = toolCardState(
+    name,
+    result,
+    isError,
+    attention,
+    awaitingApproval,
+    taskSubagents,
+    executionState,
+  );
+  const status = toolCardStatus(state, name);
+  const presentation = toolPresentation(name, args, isError);
+  const intent = toolIntent(args, name);
+  const todoPhases =
+    name === "todo" && !isError && isRecord(result) ? parseTodoPhases(result.details) : undefined;
+  const denied = isToolCallDenied(normalizedResult?.content, normalizedResult?.isError, name);
+
+  // Dispatch the one specialized body while keeping the lifecycle shell shared.
+  let body: ReactNode = null;
+  switch (name) {
+    case "ask":
+      if (result === undefined) {
+        body = (
+          <div className="omp-operation-heading">
+            <span>{l10n.t("Questions")}</span>
+            <span className="omp-operation-status">{status}</span>
+          </div>
+        );
+      } else {
+        body = <AskRecap args={args} result={result} isError={isError} />;
+      }
+      break;
+    case "todo":
+      if (awaitingApproval) {
+        break;
+      }
+      if (todoPhases !== undefined) {
+        body = <TodoCard phases={todoPhases} />;
+        break;
+      }
+
+      body = (
+        <div className="omp-todo-snapshot">
+          <details className="omp-tool-details" open={!isError}>
+            <summary className="omp-operation-heading">
+              <span className="omp-tool-name">Todo</span>
+              <span className="omp-tool-intent">{intent}</span>
+              <span className="omp-thinking-chev" aria-hidden />
+              <span className="omp-operation-status">{status}</span>
+            </summary>
+            {result !== undefined ? (
+              <pre className="omp-tool-io omp-todo-message">
+                {toText(normalizedResult?.content) || l10n.t("No Todo checklist was returned.")}
+              </pre>
+            ) : null}
+          </details>
+        </div>
+      );
+      break;
+    case "task":
+      if (!awaitingApproval) {
+        body = (
+          <>
+            <TaskCard args={args} subagents={taskSubagents} status={state} catalog={catalog} />
+            {isError ? (
+              <pre className="omp-tool-io omp-todo-message">
+                {toText(normalizedResult?.content)}
+              </pre>
+            ) : null}
+          </>
+        );
+      }
+      break;
+    default: {
+      let toolIoIntent: ReactNode = intent;
+      if (presentation.skillName !== undefined) {
+        toolIoIntent = <span className="omp-tool-skill-name">{presentation.skillName}</span>;
+      } else if (name === "wait") {
+        toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
+      }
+      const onOpenOutput =
+        onOpenToolOutput === undefined ? undefined : () => onOpenToolOutput(toolCallId);
+      body = (
+        <ToolIOCard
+          name={name}
+          args={args}
+          result={normalizedResult}
+          partialResult={partialResult}
+          running={result === undefined && executionState === "running" && !awaitingApproval}
+          hidden={awaitingApproval}
+          displayName={presentation.displayName}
+          defaultOpen={presentation.defaultOpen}
+          markdownOutput={presentation.markdownOutput}
+          intent={toolIoIntent}
+          onOpenOutput={onOpenOutput}
+        />
+      );
+    }
+  }
+
+  return (
+    <div
+      className="omp-flow-card omp-operation"
+      data-omp-card-state={state}
+      data-tool-call-id={toolCallId}
+      data-tool-name={name}
+    >
+      <span
+        className="omp-operation-dot"
+        role="img"
+        aria-label={l10n.t("{0}: {1}", presentation.displayName, status)}
+      />
+      {body}
+      {awaitingApproval ? (
+        <div className="omp-tool-approval-header">
+          <Icon name="shield" />
+          <span>{presentation.displayName}</span>
+          <span className="omp-tool-approval-status" role="status">
+            {l10n.t("Awaiting approval")}
+          </span>
+        </div>
+      ) : null}
+      {approval}
+      {denied ? (
+        <div className="omp-tool-approval-status" role="status">
+          {l10n.t("Denied — not executed")}
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+/**
+ * Shapes a wire tool result into the `ToolResult` the vendored views read.
+ * Their helpers iterate `result.content` and read `result.isError` /
+ * `result.details` directly, so a bare string or a bare content array makes
+ * the expanded body throw — which unmounts the element's inner React root
+ * and leaves the card blank.
+ *
+ * @param result the wire result content: a string, content parts, or a full ToolResult
+ * @param isError whether the call errored
+ * @returns a ToolResult-shaped object with a content array
+ */
+function toToolResult(result: unknown, isError: boolean | undefined) {
+  if (typeof result === "string") {
+    return { content: [{ type: "text", text: result }], isError: isError === true };
+  }
+  if (Array.isArray(result)) {
+    return { content: result, isError: isError === true };
+  }
+  if (typeof result === "object" && result !== null) {
+    const content = "content" in result && Array.isArray(result.content) ? result.content : [];
+
+    return { ...result, content, isError: isError === true };
+  }
+
+  return { content: [], isError: isError === true };
+}

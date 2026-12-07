@@ -1,0 +1,29 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The five-line window sits below the heading like a tool's output surface;
+   replies often carry long paths and links, so they wrap and keep link color. */
+[data-role="notice"] .omp-thinking-body {
+  margin-top: var(--omp-s2);
+  overflow-wrap: anywhere;
+}
+
+[data-role="notice"] .omp-thinking-body a {
+  color: var(--omp-link-fg);
+}
+
+/* Warnings and errors color their whole heading, with the icon after the label. */
+[data-notice-tone] .omp-thinking-label > .codicon {
+  margin-left: var(--omp-s2);
+  vertical-align: text-bottom;
+}
+
+[data-notice-tone="warning"] .omp-thinking-label {
+  color: var(--omp-warning-fg);
+}
+
+[data-notice-tone="error"] .omp-thinking-label {
+  color: var(--omp-error-fg);
+}

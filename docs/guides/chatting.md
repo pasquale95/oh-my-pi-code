@@ -1,0 +1,91 @@
+<!-- markdownlint-disable MD045 -->
+
+# Chatting with the agent
+
+Learn how to open the chat, send a message, and change direction while the agent is working.
+
+## Table of contents <!-- omit in toc -->
+
+- [Send a message](#send-a-message)
+- [While the agent is working](#while-the-agent-is-working)
+
+## Send a message
+
+In a trusted workspace, click the **Oh My Pi Code** icon in the Activity Bar to open the chat.
+
+Type in the message box and press ++enter++ to send, or press ++shift+enter++ to add a new line. Use the shortcuts below or run **Focus Chat Input** or **Focus Chat** from the Command Palette.
+
+Try this prompt in an open project:
+
+```text
+Explain what this project does and list its main folders.
+```
+
+![Sending the example prompt and reading the agent's reply](../assets/videos/send-message.mp4)
+
+Scroll up to pause automatic scrolling. Sending a message takes you back to the bottom.
+
+In an empty message box, press ++up++ for earlier messages or ++down++ to move back toward the newest one. This restores the text, not attached files. To copy a message or code block from the chat, hover over it to find the copy button.
+
+If the message box does not appear, see [Troubleshooting](../reference/troubleshooting.md#the-chat-shows-a-setup-screen).
+
+=== "![](../assets/apple.svg){ .omp-tab-icon } macOS"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++cmd+i++ | Focus the message box |
+    | ++cmd+escape++ | Focus the chat view |
+
+=== "![](../assets/windows.svg){ .omp-tab-icon } Windows"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++ctrl+i++ | Focus the message box |
+    | ++ctrl+alt+c++ | Focus the chat view |
+
+=== "![](../assets/linux.svg){ .omp-tab-icon } Linux"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++ctrl+i++ | Focus the message box |
+    | ++ctrl+alt+c++ | Focus the chat view |
+
+## While the agent is working
+
+![Queueing a follow-up while the agent works, then steering the running turn](../assets/videos/queue-steer.mp4)
+
+Queue a follow-up, send it to the agent right away, or stop the current turn.
+
+=== "![](../assets/apple.svg){ .omp-tab-icon } macOS"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++enter++ | Queue the message for after the current turn |
+    | ++cmd+enter++ | Send the message to the running agent now |
+    | ++enter++ in an empty message box | Send the oldest queued message now |
+    | ++shift+enter++ | Insert a new line |
+    | ++esc++ | Stop the current turn |
+
+=== "![](../assets/windows.svg){ .omp-tab-icon } Windows"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++enter++ | Queue the message for after the current turn |
+    | ++ctrl+enter++ | Send the message to the running agent now |
+    | ++enter++ in an empty message box | Send the oldest queued message now |
+    | ++shift+enter++ | Insert a new line |
+    | ++esc++ | Stop the current turn |
+
+=== "![](../assets/linux.svg){ .omp-tab-icon } Linux"
+
+    | Key | What it does |
+    | --- | --- |
+    | ++enter++ | Queue the message for after the current turn |
+    | ++ctrl+enter++ | Send the message to the running agent now |
+    | ++enter++ in an empty message box | Send the oldest queued message now |
+    | ++shift+enter++ | Insert a new line |
+    | ++esc++ | Stop the current turn |
+
+- On a queued message, click **Steer now** to send it right away or **Remove from queue** to discard it. Click **Stop** to end the current turn.
+- Queued messages appear above the message box. If one times out, it is not retried automatically.
+- If a search list is open, ++esc++ closes the list first.

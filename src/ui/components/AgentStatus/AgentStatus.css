@@ -1,0 +1,23 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-agent-status {
+  display: inline-flex;
+  flex: 0 0 16px;
+  justify-content: center;
+  align-items: center;
+  height: 20px;
+  line-height: 1;
+  color: var(--omp-description-fg);
+}
+
+.omp-agent-status[data-status="completed"] {
+  color: var(--omp-ok-fg);
+}
+
+.omp-agent-status[data-status="failed"],
+.omp-agent-status[data-status="aborted"] {
+  color: var(--omp-error-fg);
+}

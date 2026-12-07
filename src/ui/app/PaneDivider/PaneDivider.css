@@ -1,0 +1,64 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A 5px grab strip centred on the line between two panes. The strip overlaps each pane by
+   2px, so a pane's scrollbar stays reachable. The pointer is captured while dragging, so
+   the strip needs no larger hit area. */
+.omp-pane-divider {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.omp-pane-divider:focus-visible {
+  outline: none;
+}
+
+.omp-pane-divider[data-direction="right"] {
+  width: 5px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+
+.omp-pane-divider[data-direction="down"] {
+  height: 5px;
+  transform: translateY(-50%);
+  cursor: row-resize;
+}
+
+/* The visible line is one pixel; pointing at, focusing or dragging the strip thickens it in the focus color. */
+.omp-pane-divider::before {
+  content: "";
+  position: absolute;
+  background: var(--omp-border);
+}
+
+.omp-pane-divider[data-direction="right"]::before {
+  inset: 0 2px;
+}
+
+.omp-pane-divider[data-direction="down"]::before {
+  inset: 2px 0;
+}
+
+.omp-pane-divider:is(:hover, :focus-visible, [data-dragging="true"])::before {
+  background: var(--omp-focus-border);
+}
+
+.omp-pane-divider[data-direction="right"]:is(
+    :hover,
+    :focus-visible,
+    [data-dragging="true"]
+  )::before {
+  inset: 0 1px;
+}
+
+.omp-pane-divider[data-direction="down"]:is(
+    :hover,
+    :focus-visible,
+    [data-dragging="true"]
+  )::before {
+  inset: 1px 0;
+}

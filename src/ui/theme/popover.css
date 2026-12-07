@@ -1,0 +1,116 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Dock popovers (model picker, thinking level) ─────────────────────── */
+
+/* Same floating surface as the palette and hover cards. The dock row is
+   static, so these position against .omp-composer and spawn above the
+   whole composer box. */
+.omp-popover {
+  left: 0;
+  z-index: 3; /* above the palette's 2 */
+  min-width: min(240px, 100%);
+  max-width: min(340px, 100%);
+}
+
+.omp-popover-body:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-popover-row {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-width: 0;
+  padding: var(--omp-s1) var(--omp-s2);
+  border-radius: var(--omp-r-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.omp-popover-row > .codicon,
+.omp-popover-row > svg {
+  flex: 0 0 auto;
+}
+
+.omp-popover-row[data-selected="true"] {
+  --omp-description-fg: var(--omp-list-active-fg);
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+.omp-popover-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.omp-popover-value {
+  color: var(--omp-description-fg);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+/* Composer and header controls share a compact header and the dock's surface radius. */
+.omp-context-popover,
+.omp-thinking-popover,
+.omp-mode-toggle-popover,
+.omp-todo-popover,
+.omp-subagents-popover,
+.omp-skills-popover,
+.omp-container-popover,
+.omp-session-tree-popover,
+.omp-side-question-popover {
+  --omp-floating-padding: var(--omp-s3);
+  border-radius: var(--omp-r-dock);
+  --omp-floating-limit: min(560px, 65vh);
+  scrollbar-width: thin;
+  scrollbar-color: var(--omp-border) transparent;
+}
+
+/* The plan, workers, skills, container and session tree popovers span the whole composer, like the other
+   dock popovers. */
+.omp-todo-popover,
+.omp-subagents-popover,
+.omp-skills-popover,
+.omp-container-popover,
+.omp-session-tree-popover,
+.omp-side-question-popover {
+  left: 0;
+  right: 0;
+  max-width: 100%;
+}
+
+.omp-control-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omp-s3);
+  padding-bottom: var(--omp-s3);
+  margin-bottom: var(--omp-s2);
+  border-bottom: 1px solid var(--omp-border);
+}
+
+.omp-control-title {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  margin: 0;
+  color: var(--omp-fg);
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.omp-control-title .codicon {
+  color: var(--omp-description-fg);
+}
+
+.omp-control-value {
+  color: var(--omp-fg);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+}

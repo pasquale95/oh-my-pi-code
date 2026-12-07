@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, test } from "bun:test";
+import { readySnapshot } from "../../../../test/fixtures/host-state";
+import type { BtwTopic, BtwTurn } from "../../../protocol/omp";
+import type { ConversationIntent } from "../../../protocol/webview-messages";
+import { HostStore } from "../../state/store";
+import { SideQuestionPopover } from "./SideQuestionPopover";
+
+// happy-dom globals are registered via the preloader (see Composer.test.tsx).
+
+function turn(question: string, patch: Partial<BtwTurn> = {}): BtwTurn {
+  return {
+    question,
+    answer: `answer to ${question}`,
+    status: "complete",
+    createdAt: 1,
+    updatedAt: 2,
+    ...patch,
+  };
+}
+
+function topic(patch: Partial<BtwTopic> = {}): BtwTopic {
+  return { ...turn("why is the sky blue?"), id: "t1", leafId: null, ...patch };
+}
+
+// Renders the popover over a store whose open topic is the given one.
+function setup(value: BtwTopic) {
+  const calls = { close: 0 };
+  const sent: ConversationIntent[] = [];
+  const store = new HostStore((intent) => sent.push(intent));
+  store.handleMessage({
+    kind: "snapshot",
+    state: readySnapshot({ btwTopics: [value], btwOpenTopicId: value.id }),
+  });
+  const view = render(
+    <SideQuestionPopover
+      store={store}
+      density="comfortable"
+      onClose={() => {
+        calls.close += 1;
+      }}
+    />,
+  );
+
+  return { calls, sent, store, view };
+}
+
+describe("SideQuestionPopover", () => {
+  test("renders the question and the markdown answer through the transcript components", () => {
+    // Open a topic whose answer is markdown.
+    const { view } = setup(topic({ answer: "It is **Rayleigh** scattering." }));
+
+    // The header names the question, and the answer is rendered by the transcript's markdown.
+    expect(screen.getByRole("heading").textContent).toContain("why is the sky blue?");
+    expect(
+      view.container.querySelector('[data-role="user"] .omp-bubble-body')?.textContent?.trim(),
+    ).toBe("why is the sky blue?");
+    expect(view.container.querySelector('[data-role="assistant"] strong')?.textContent).toBe(
+      "Rayleigh",
+    );
+  });
+
+  test("shows an inject block as plain answer text, tags included", () => {
+    // The answer carries a steering block and mentions the tag in code.
+    const { view } = setup(
+      topic({ answer: "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`" }),
+    );
+
+    // The tags and the text between them are on screen, with no stray escape, and nothing is swallowed.
+    const answer = view.container.querySelector('[data-role="assistant"]');
+    expect(answer?.querySelector("inject")).toBeNull();
+    expect(answer?.textContent).toContain("<inject>run the tests</inject>");
+    expect(answer?.textContent).not.toContain("\\");
+    expect(answer?.querySelector("code")?.textContent).toBe("<inject>");
+  });
+
+  test("lays each turn out as a transcript turn, with one trailing activity row while running", () => {
+    // A finished opening turn followed by a running follow-up.
+    const { view } = setup(
+      topic({ followUps: [turn("and at sunset?", { status: "running", answer: "Be" })] }),
+    );
+
+    // Each turn is an .omp-turn: the question first, then its answer inside the turn flow.
+    const content = view.container.querySelector(
+      ".omp-transcript.omp-density-comfortable > .omp-transcript-content",
+    );
+    const turns = content?.querySelectorAll(":scope > .omp-turn") ?? [];
+    expect(turns).toHaveLength(2);
+    for (const element of turns) {
+      expect(element.querySelector(':scope > [data-role="user"]')).not.toBeNull();
+      expect(
+        element.querySelector(':scope > .omp-turn-flow > [data-role="assistant"]'),
+      ).not.toBeNull();
+    }
+    expect(view.container.querySelector('[data-omp-card-state="running"]')).not.toBeNull();
+
+    // The activity row follows the content once, as in the main transcript, which reserves its gap.
+    expect(content?.hasAttribute("data-activity")).toBe(true);
+    expect(view.container.querySelectorAll(".omp-activity")).toHaveLength(1);
+    expect(content?.nextElementSibling?.classList.contains("omp-activity")).toBe(true);
+
+    // A topic with nothing running shows none.
+    view.unmount();
+    const idle = setup(topic({ followUps: [turn("and at sunset?")] }));
+    expect(idle.view.container.querySelector(".omp-activity")).toBeNull();
+    expect(idle.view.container.querySelector("[data-activity]")).toBeNull();
+  });
+
+  test("a failed turn shows its error text", () => {
+    // The latest turn failed with a reason.
+    const { view } = setup(
+      topic({ followUps: [turn("again", { status: "error", error: "rate limited" })] }),
+    );
+
+    // The transcript's error line shows the reason.
+    const error = view.container.querySelector('[data-omp-card-state="error"]');
+    expect(error?.textContent).toBe("rate limited");
+  });
+
+  test("cancelled and interrupted turns show a status line", () => {
+    // A cancelled opening turn, then an interrupted follow-up.
+    const { view } = setup(
+      topic({ status: "cancelled", followUps: [turn("more", { status: "interrupted" })] }),
+    );
+
+    // Each turn names how it ended, as the last operation of its turn flow.
+    expect(view.container.textContent).toContain("Cancelled");
+    expect(view.container.textContent).toContain("Interrupted");
+    const flows = view.container.querySelectorAll(".omp-turn-flow");
+    expect(flows[0]?.lastElementChild?.textContent).toBe("Cancelled");
+    expect(flows[1]?.lastElementChild?.textContent).toBe("Interrupted");
+  });
+
+  test("Stop shows only while running and stops the open topic", () => {
+    // A finished topic has no Stop.
+    const done = setup(topic());
+    expect(screen.queryByRole("button", { name: "Stop the side question" })).toBeNull();
+    done.view.unmount();
+
+    // A running topic has one, and it stops the answer.
+    const running = setup(topic({ status: "running" }));
+    const stop = screen.getByRole("button", { name: "Stop the side question" });
+    fireEvent.click(stop);
+    expect(running.sent).toEqual([{ kind: "btwCancel", recordId: "t1" }]);
+    expect(running.calls.close).toBe(0);
+  });
+
+  test("the thread follows new text only while the reader is at its bottom", () => {
+    // A running answer streams into a thread taller than its viewport.
+    const { view, store } = setup(topic({ status: "running", answer: "a" }));
+    const thread = view.container.querySelector(".omp-side-question-thread") as HTMLElement;
+    const state = { top: 0 };
+    Object.defineProperty(thread, "scrollHeight", { configurable: true, get: () => 1000 });
+    Object.defineProperty(thread, "clientHeight", { configurable: true, get: () => 100 });
+    Object.defineProperty(thread, "scrollTop", {
+      configurable: true,
+      get: () => state.top,
+      set: (value: number) => {
+        state.top = value;
+      },
+    });
+    const stream = (answer: string) =>
+      act(() =>
+        store.handleMessage({
+          kind: "delta",
+          delta: { kind: "btwTopic", value: topic({ status: "running", answer }) },
+        }),
+      );
+
+    // At the bottom, more text is followed.
+    stream("ab");
+    expect(state.top).toBe(1000);
+
+    // Scrolled up, the next text leaves the reader where they are.
+    state.top = 300;
+    fireEvent.scroll(thread);
+    stream("abc");
+    expect(state.top).toBe(300);
+
+    // Back at the bottom, the thread follows again.
+    state.top = 900;
+    fireEvent.scroll(thread);
+    stream("abcd");
+    expect(state.top).toBe(1000);
+  });
+
+  test("the close button calls onClose and the popover takes no focus", () => {
+    // Focus sits in an outside control while the popover opens.
+    const outside = document.createElement("textarea");
+    document.body.append(outside);
+    outside.focus();
+    const { calls } = setup(topic({ status: "running" }));
+
+    // Focus stays where it was, and × closes.
+    expect(document.activeElement).toBe(outside);
+    fireEvent.click(screen.getByRole("button", { name: "Close side question" }));
+    expect(calls.close).toBe(1);
+    outside.remove();
+  });
+
+  test("an outside press does not close it", () => {
+    // Open the popover, then press somewhere else.
+    const { calls } = setup(topic());
+    fireEvent.pointerDown(document.body);
+
+    // The composer owns dismissal, so nothing closes here.
+    expect(calls.close).toBe(0);
+  });
+});

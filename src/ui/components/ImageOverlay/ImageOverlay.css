@@ -1,0 +1,48 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Native dialog keeps keyboard focus inside the viewer and returns it to the
+   image trigger. Its full viewport surface is the dim, clickable backdrop. */
+.omp-image-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10; /* above the palettes' and hover cards' 3 */
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--omp-shadow) 85%, rgb(0 0 0));
+  cursor: zoom-out;
+}
+
+.omp-image-overlay-img {
+  max-width: 92vw;
+  max-height: 92vh;
+  border-radius: var(--omp-r-sm);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
+  cursor: default;
+}
+
+.omp-image-overlay-close {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  color: var(--omp-fg);
+  background: var(--omp-widget-bg);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}

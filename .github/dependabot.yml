@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Keep the CLI source tag, npm packages, and Bun patch aligned.
+      - dependency-name: "omp"
+      - dependency-name: "@oh-my-pi/*"
+      # Keep the types aligned with the minimum supported VS Code version.
+      - dependency-name: "@types/vscode"
+    groups:
+      bun-updates:
+        patterns: ["*"]
+        update-types: [minor, patch]

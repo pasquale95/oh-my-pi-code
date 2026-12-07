@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-option-other {
+  align-items: center;
+}
+
+.omp-ask-option-other label {
+  cursor: pointer;
+}
+
+.omp-ask-other-input {
+  width: 100%;
+  background: var(--omp-input-bg);
+  color: var(--omp-input-fg);
+  border: 1px solid var(--omp-input-border);
+  border-radius: var(--omp-r-sm);
+  padding: var(--omp-s1) var(--omp-s2);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Focus belongs to the whole Other row, as it does for the other options. */
+.omp-ask-other-input:focus {
+  outline: none;
+}
+
+.omp-ask-card .omp-ask-option-other:has(.omp-ask-other-input:focus) {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}

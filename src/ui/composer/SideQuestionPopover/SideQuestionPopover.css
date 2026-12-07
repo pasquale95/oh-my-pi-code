@@ -1,0 +1,54 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Keep the header above the scrolling thread and share the chat's background. */
+.omp-side-question-popover {
+  display: flex;
+  flex-direction: column;
+  background: var(--omp-bg);
+}
+
+/* A long question stays on one line so the Stop and close buttons never move. */
+.omp-side-question-title {
+  min-width: 0;
+}
+
+.omp-side-question-heading {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omp-side-question-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--omp-s2);
+}
+
+/* Stop reads as an error chip, the tool-card badge recipe with a border, and keeps its icon on the text's centre line. */
+.omp-side-question-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s1);
+  color: var(--omp-error-fg);
+  background: color-mix(in oklch, var(--omp-error-fg) 14%, transparent);
+  border-color: color-mix(in oklch, var(--omp-error-fg) 45%, transparent);
+}
+
+.omp-side-question-stop:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--omp-error-fg) 24%, transparent);
+}
+
+/* Keep the activity glyph's overhang inside the thread's scroll box. */
+.omp-side-question-thread {
+  /* In a very short pane the outer panel can scroll to a thread that still shows text. */
+  min-height: calc(
+    var(--omp-operation-line-height) + var(--omp-s4) + var(--omp-s2) + var(--omp-s3)
+  );
+  padding-inline: var(--omp-s2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--omp-border) transparent;
+}

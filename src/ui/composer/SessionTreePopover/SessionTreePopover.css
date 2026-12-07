@@ -1,0 +1,165 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Branch and tree picker above the composer: header, search, then a list sized like the skills list. */
+.omp-session-tree-popover {
+  display: flex;
+  flex-direction: column;
+}
+
+.omp-session-tree-list {
+  min-height: 2em;
+  max-height: min(45vh, 420px);
+  margin-top: var(--omp-s1);
+  overflow-y: auto;
+  font-size: var(--omp-tool-font-size);
+}
+
+/* Rows touch, so the graph's lines run unbroken from row to row. The pointer selects the row it
+   moves over, so rows have no separate hover state. The text starts after the row's own dot. */
+.omp-session-tree-row {
+  --omp-tree-col: 14px;
+  --omp-tree-curve: 6px;
+  --omp-tree-surface: var(--omp-widget-bg);
+  position: relative;
+  width: 100%;
+  padding-left: calc(var(--omp-tree-col) + var(--omp-s2));
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.omp-session-tree-row[data-column="1"] {
+  padding-left: calc(2 * var(--omp-tree-col) + var(--omp-s2));
+}
+
+.omp-session-tree-row[data-column="2"] {
+  padding-left: calc(3 * var(--omp-tree-col) + var(--omp-s2));
+}
+
+/* The row the keyboard is on carries the list selection, as in the other pickers. */
+.omp-session-tree-row[data-selected="true"] {
+  --omp-description-fg: var(--omp-list-active-fg);
+  --omp-tree-surface: var(--omp-list-active-bg);
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+.omp-session-tree-row[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* The graph fills the row behind its text; each piece is placed in its column. */
+.omp-session-tree-graph {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.omp-session-tree-graph > [data-column="0"] {
+  --omp-tree-x: calc(var(--omp-tree-col) / 2);
+}
+
+.omp-session-tree-graph > [data-column="1"] {
+  --omp-tree-x: calc(var(--omp-tree-col) * 1.5);
+}
+
+.omp-session-tree-graph > [data-column="2"] {
+  --omp-tree-x: calc(var(--omp-tree-col) * 2.5);
+}
+
+/* A line piece crosses the upper half, the lower half, or the whole row, in the timeline's 1px. */
+.omp-session-tree-rail {
+  position: absolute;
+  top: 50%;
+  bottom: 50%;
+  left: calc(var(--omp-tree-x) - 0.5px);
+  width: 1px;
+  background: var(--omp-border);
+}
+
+.omp-session-tree-rail[data-up="true"] {
+  top: 0;
+}
+
+.omp-session-tree-rail[data-down="true"] {
+  bottom: 0;
+}
+
+/* A line that turns into a branch and goes no further stops where its curve begins. */
+.omp-session-tree-rail[data-elbow="true"][data-down="false"] {
+  bottom: calc(50% + var(--omp-tree-curve));
+}
+
+/* The curve leaves the line and ends at the branch's dot, one column in. */
+.omp-session-tree-elbow {
+  position: absolute;
+  top: calc(50% - var(--omp-tree-curve));
+  left: calc(var(--omp-tree-x) - 0.5px);
+  width: calc(var(--omp-tree-col) - 4px);
+  height: var(--omp-tree-curve);
+  border-bottom: 1px solid var(--omp-border);
+  border-left: 1px solid var(--omp-border);
+  border-bottom-left-radius: var(--omp-tree-curve);
+}
+
+/* The same nodes as the transcript timeline: filled on the current branch, hollow elsewhere. A
+   hollow dot is filled with the surface, so the line behind it does not show through. */
+.omp-session-tree-dot {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: calc(var(--omp-tree-x) - 4px);
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--omp-description-fg);
+  border-radius: 50%;
+  background: var(--omp-tree-surface);
+}
+
+.omp-session-tree-row[data-active-path="true"] .omp-session-tree-dot {
+  border-color: var(--omp-focus-border);
+  background: var(--omp-focus-border);
+}
+
+/* The current position is ringed, so it stands apart from the rest of its branch. */
+.omp-session-tree-row[data-here="true"] .omp-session-tree-dot {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: 2px;
+}
+
+/* On the selection the dot and its ring follow the selection colour, so they stay visible. */
+.omp-session-tree-row[data-selected="true"] .omp-session-tree-dot {
+  border-color: currentColor;
+  outline-color: currentColor;
+}
+
+.omp-session-tree-row[data-selected="true"][data-active-path="true"] .omp-session-tree-dot {
+  background: currentColor;
+}
+
+/* Messages stay on one line so every row has the same height. */
+.omp-session-tree-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Folded branches read as secondary until they are unfolded or selected. */
+.omp-session-tree-row[data-kind="branch"][aria-expanded="false"] .omp-session-tree-text {
+  color: var(--omp-description-fg);
+}
+
+.omp-session-tree-chip {
+  flex: 0 0 auto;
+  padding: 0 var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+}

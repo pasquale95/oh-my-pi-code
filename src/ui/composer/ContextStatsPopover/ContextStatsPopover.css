@@ -1,0 +1,73 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Context usage and session totals remain distinct within one surface. */
+.omp-context-popover {
+  left: 0;
+  right: 0;
+  max-width: none;
+}
+
+.omp-context-bar {
+  height: 4px;
+  margin: var(--omp-s4) 0 var(--omp-s2);
+  border-radius: var(--omp-r-pill);
+  background: color-mix(in srgb, var(--omp-fg) 16%, var(--omp-widget-bg));
+  overflow: hidden;
+}
+
+.omp-context-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--omp-accent-gradient);
+}
+
+.omp-context-bar[data-hot="true"] .omp-context-bar-fill {
+  background: var(--omp-warning-fg);
+}
+
+.omp-stat-section {
+  padding: var(--omp-s1) 0;
+}
+
+.omp-stat-section + .omp-stat-section {
+  margin-top: var(--omp-s2);
+  padding-top: var(--omp-s3);
+  border-top: 1px solid var(--omp-border);
+}
+
+.omp-stat-heading {
+  margin: 0 0 var(--omp-s2);
+  color: var(--omp-fg);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.omp-stat-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--omp-s2);
+  padding: 5px 0;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}
+
+.omp-stat-row .codicon {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 1em;
+}
+
+.omp-stat-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.omp-stat-value {
+  flex: 0 0 auto;
+  color: var(--omp-fg);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

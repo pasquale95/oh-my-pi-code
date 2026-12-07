@@ -1,0 +1,24 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A topic row is a full-width button; only an unselected row drops its background, so the shared popover selection applies. */
+.omp-side-question-row {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.omp-side-question-row:not([data-selected="true"]) {
+  background: transparent;
+}
+
+/* The highlighted row already shows where the keyboard is, so the dialog and its list draw no
+   focus outline of their own. */
+.omp-side-question-picker:focus-visible,
+.omp-side-question-list:focus-visible {
+  outline: none;
+}

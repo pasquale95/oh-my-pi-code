@@ -1,0 +1,100 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Fields take the editor's input colours. Paths and arguments are code, so
+   they are set in the editor's font; a count is right-aligned. */
+.omp-setting-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--omp-input-border);
+  border-radius: var(--omp-r-sm);
+  background: var(--omp-input-bg);
+  color: var(--omp-input-fg);
+  font: inherit;
+}
+
+.omp-setting-input::placeholder {
+  color: var(--vscode-input-placeholderForeground, var(--omp-description-fg));
+}
+
+.omp-setting-input[data-kind="text"] {
+  width: min(300px, 100%);
+  font-family: var(--omp-mono);
+  font-size: 0.95em;
+}
+
+.omp-setting-input[data-kind="number"] {
+  width: 84px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+.omp-setting-input[data-kind="number"]::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+/* A dropdown draws its arrow as an icon, inset like the text on the other side. */
+.omp-setting-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.omp-setting-input[data-kind="choice"] {
+  appearance: none;
+  padding-right: 28px;
+}
+
+.omp-setting-select .codicon {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+
+.omp-setting-input[data-kind="choice"]:disabled + .codicon {
+  opacity: 0.5;
+}
+
+/* Segmented choices of other controls, such as the subagents filter; the real
+   radio input covers its segment, so the keyboard gets the native behaviour. */
+.omp-segmented {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.omp-segment {
+  position: relative;
+}
+
+.omp-segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.omp-segment span {
+  display: block;
+  padding: 3px 12px;
+  border-radius: var(--omp-r-pill);
+  color: var(--omp-description-fg);
+}
+
+.omp-segment:hover span {
+  color: var(--omp-fg);
+}
+
+.omp-segment input:checked + span {
+  background: color-mix(in srgb, var(--omp-fg) 12%, transparent);
+  color: var(--omp-fg);
+}
+
+.omp-segment input:focus-visible + span {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: 1px;
+}

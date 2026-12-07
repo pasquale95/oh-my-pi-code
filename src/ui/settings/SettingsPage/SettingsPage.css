@@ -1,0 +1,142 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The settings page sits in the editor area, so it takes the editor's surface
+   instead of the sidebar's. The rail keeps its place; only the content scrolls. */
+.omp-settings {
+  --omp-bg: var(--vscode-editor-background);
+  --omp-fg: var(--vscode-editor-foreground, var(--vscode-foreground));
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  background: var(--omp-bg);
+  color: var(--omp-fg);
+  caret-color: var(--omp-accent-start);
+}
+
+.omp-settings ::selection {
+  background: var(--vscode-editor-selectionBackground, var(--omp-list-active-bg));
+}
+
+.omp-settings-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: var(--omp-s4) var(--omp-s3);
+  border-right: 1px solid var(--omp-border);
+}
+
+.omp-settings-mark {
+  display: flex;
+  padding: var(--omp-s2) 10px var(--omp-s4);
+  opacity: 0.85;
+}
+
+/* Rail items are quiet until hovered; the open page is a neutral filled pill. */
+.omp-settings-rail-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--omp-r-dock);
+  background: transparent;
+  color: var(--omp-description-fg);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.omp-settings-rail-item:hover {
+  background: var(--omp-list-hover-bg);
+  color: var(--omp-fg);
+}
+
+.omp-settings-rail-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--omp-fg) 10%, transparent);
+  color: var(--omp-fg);
+}
+
+/* The agent's settings live outside this page, so their entry sits apart at the bottom. */
+.omp-settings-rail-external {
+  margin-top: auto;
+}
+
+.omp-settings-rail-arrow {
+  display: flex;
+  margin-left: auto;
+  opacity: 0.7;
+}
+
+.omp-settings-content {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 44px clamp(20px, 4vw, 48px) 72px;
+}
+
+.omp-settings-column {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.omp-settings-content h1 {
+  margin: 0;
+  font-size: 1.9em;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/* A group heading stands closer to its own card than to the one above it. */
+.omp-settings-content h2 {
+  margin: 32px 0 10px;
+  font-size: 1.1em;
+  font-weight: 500;
+}
+
+/* One border carries the card; rows inside are separated by inset hairlines. */
+.omp-settings-card {
+  padding: 2px 18px;
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-bubble);
+  background: var(--omp-widget-bg);
+}
+
+/* In a narrow split the rail becomes a row of tabs above the content. */
+@media (max-width: 640px) {
+  .omp-settings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .omp-settings-rail {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--omp-s2) var(--omp-s3);
+    border-right: 0;
+    border-bottom: 1px solid var(--omp-border);
+    overflow-x: auto;
+  }
+
+  .omp-settings-mark {
+    padding: 0 var(--omp-s2);
+  }
+
+  .omp-settings-rail-item {
+    width: auto;
+  }
+
+  .omp-settings-rail-external {
+    margin-top: 0;
+    margin-left: auto;
+  }
+
+  .omp-settings-content {
+    padding-top: var(--omp-s4);
+  }
+}

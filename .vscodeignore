@@ -1,0 +1,13 @@
+# Ship only the bundled runtime, static assets, and extension metadata.
+**
+# Source maps stay in dist for local debugging but are not shipped.
+!dist/**/!(*.map)
+!resources/**
+# VS Code reads the translation catalog and the manifest translations from the
+# packaged extension, so both travel with it.
+!l10n/**
+!package.nls*.json
+!package.json
+!README.md
+!LICENSE
+!CHANGELOG.md

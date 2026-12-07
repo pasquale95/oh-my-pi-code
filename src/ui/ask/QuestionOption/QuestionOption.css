@@ -1,0 +1,57 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-option-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 0;
+}
+
+.omp-ask-option input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--omp-focus-border);
+  flex-shrink: 0;
+}
+
+/* Choice focus belongs to the option row, not a square around the native glyph. */
+.omp-ask-card .omp-ask-option > input:focus {
+  outline: none;
+}
+
+.omp-ask-card .omp-ask-option:has(> input:focus-visible) {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+.omp-ask-option[data-selected="true"] {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-ask-option-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--omp-s2);
+  font-weight: 600;
+}
+
+.omp-ask-recommended-badge {
+  font-size: 0.75em;
+  font-weight: 400;
+  color: var(--omp-description-fg);
+}
+
+.omp-ask-option-description {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  line-height: 1.25;
+}
+
+.omp-ask-card .omp-ask-option {
+  padding: var(--omp-s1);
+}

@@ -1,0 +1,116 @@
+---
+site_name: Oh My Pi Code
+site_description: The omp coding agent inside VS Code
+site_url: https://pasquale95.github.io/oh-my-pi-code/
+repo_url: https://github.com/pasquale95/oh-my-pi-code
+repo_name: pasquale95/oh-my-pi-code
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+
+# Broken anchors fail the strict build too, not only broken page links.
+validation:
+  anchors: warn
+
+# Architecture and contributor docs stay in the repository for maintainers; the site is for users.
+exclude_docs: |
+  architecture/
+  contributing/
+
+theme:
+  name: material
+  logo: assets/logo.png
+  favicon: assets/logo.png
+  # Fonts are self-hosted in extra.css instead of loaded from Google Fonts.
+  font: false
+  palette:
+    # Dark first: it matches the extension's marketplace banner.
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    # Whole navigation in the left sidebar on every page, top-level groups expanded.
+    - navigation.sections
+    # Section index pages (a folder's index.md opens with the section).
+    - navigation.indexes
+    # "Back to top" button when scrolling up.
+    - navigation.top
+    # Search suggestions and highlighted matches.
+    - search.suggest
+    - search.highlight
+    # Copy button on code blocks.
+    - content.code.copy
+    # Same tab label switches every tab group on the page (macOS / Windows and Linux).
+    - content.tabs.link
+
+extra_css:
+  - assets/extra.css
+
+markdown_extensions:
+  - tables
+  - admonition
+  - pymdownx.details
+  - attr_list
+  - md_in_html
+  # Trigger characters of the message box get their own key names.
+  - pymdownx.keys:
+      key_map:
+        slash: /
+        at: "@"
+        dollar: $
+        hash: "#"
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+  # Renders GitHub callouts (> [!NOTE]) as admonitions, so one source works on GitHub and the site.
+  # The empty mapping is the default config; the editor's Material schema rejects the bare plugin name.
+  - callouts: {}
+  # Opens an image in a full-size overlay on click, so text in recordings stays readable. Editor logos in tab labels stay inline.
+  - glightbox:
+      skip_classes:
+        - omp-tab-icon
+
+hooks:
+  - scripts/mkdocs/hooks.py
+
+nav:
+  - Home: index.md
+  - Installation: getting-started/installation.md
+  - Guides:
+      - Chatting with the agent: guides/chatting.md
+      - Chat input menus: guides/chat-input-menus.md
+      - Editor context: guides/editor-context.md
+      - Tabs and split panes: guides/tabs-and-panes.md
+      - Sessions: guides/sessions.md
+      - Approvals and questions: guides/approvals-and-questions.md
+      - Models and thinking: guides/models-and-thinking.md
+      - Subagents: guides/subagents.md
+      - Side questions: guides/side-questions.md
+      - Dictation: guides/dictation.md
+      - Container mode: guides/container-mode.md
+  - Reference:
+      - Keyboard shortcuts: reference/keyboard-shortcuts.md
+      - Slash commands: reference/slash-commands.md
+      - Command Palette: reference/command-palette.md
+      - Settings: reference/settings.md
+      - Troubleshooting: reference/troubleshooting.md

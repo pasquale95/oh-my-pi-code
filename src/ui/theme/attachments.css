@@ -1,0 +1,94 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Attached-file cards in a user bubble — Claude-style: quiet gray
+   rectangle, vertically and horizontally centered label; hover highlights
+   only the border, the background never changes. */
+.omp-attach-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  background: var(--omp-code-bg, var(--omp-widget-bg));
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.omp-attach-card:hover {
+  /* Brighten the theme's own widget border toward the foreground instead
+     of mixing the foreground directly — full-fg mixes read as pure white. */
+  border-color: color-mix(in srgb, var(--omp-border) 70%, var(--omp-fg) 30%);
+}
+
+.omp-attach-card-name,
+.omp-active-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* File icons are shared by composer completions and transcript attachments. */
+.omp-file-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+/* Attachment strips wrap in both the composer and transcript. */
+.omp-context-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--omp-s1);
+}
+
+.omp-message-body .omp-context-chips {
+  margin-bottom: var(--omp-s1);
+}
+
+/* @-mention chip — composer overlay and transcript bubble share it.
+   Derives from the theme's link color rather than a literal blue. */
+.omp-mention {
+  background: color-mix(in srgb, var(--omp-link-fg) 22%, transparent);
+  color: var(--omp-link-fg);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+.omp-message-row[data-role="user"] .omp-mention[data-mention] {
+  cursor: pointer;
+}
+
+/* Raw HTML shown as text, in a user message or as a reply's placeholder tag; keep its line breaks and indentation. */
+.omp-raw-html {
+  white-space: pre-wrap;
+}
+
+/* Editor-context tag, rendered inline in a user bubble (display-only —
+   the wire text still carries the <ide_*> tag the agent parses). */
+.omp-ide-selection {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--omp-s1);
+  max-width: 100%;
+}
+
+.omp-ide-snippet {
+  font-family: var(--omp-mono);
+  font-size: 0.9em;
+  background: var(--omp-code-bg);
+  border-radius: 3px;
+  padding: 0 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.omp-ide-note {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}

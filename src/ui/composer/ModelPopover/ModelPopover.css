@@ -1,0 +1,94 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Model picker: search on top, scrollable grouped list below. */
+.omp-model-popover {
+  left: 0;
+  right: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.omp-popover-search {
+  flex: none;
+  width: 100%;
+  padding: var(--omp-s2);
+  border: none;
+  border-bottom: 1px solid var(--omp-border);
+  background: transparent;
+  color: var(--omp-input-fg);
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.omp-popover-search:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-model-popover-list {
+  min-height: 2em;
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+  padding-top: var(--omp-s2);
+  /* Rows scrolled into view keep the same inset as the list's padding. */
+  scroll-padding-top: var(--omp-s2);
+}
+
+.omp-popover-group {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  min-width: 0;
+  gap: var(--omp-s1);
+  padding: var(--omp-s1) var(--omp-s2);
+  margin-bottom: 1px;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: var(--vscode-sideBarSectionHeader-background, var(--omp-list-hover-bg));
+  color: var(--omp-description-fg);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+
+.omp-popover-group:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+/* Border-drawn chevron, same recipe as .omp-thinking-chev: right when
+   collapsed, down when the group is open. */
+.omp-popover-chev {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-left: auto; /* pinned right, like the thinking/tool cards */
+  margin-right: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+  transition: transform 0.15s;
+}
+
+.omp-popover-chev[data-open="true"] {
+  transform: rotate(45deg);
+}
+
+.omp-popover-empty {
+  padding: var(--omp-s2);
+  color: var(--omp-description-fg);
+}
+
+.omp-rate {
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

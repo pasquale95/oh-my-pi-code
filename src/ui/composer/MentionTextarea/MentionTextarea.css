@@ -1,0 +1,73 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-input-wrap {
+  position: relative;
+}
+
+/* Reserve equal wrapping widths even when native scrollbars occupy layout space. */
+.omp-input-highlight,
+.omp-composer-input {
+  scrollbar-gutter: stable;
+}
+
+/* The highlight overlay paints behind the textarea; the textarea's own
+   text is transparent, so the two layers must share metrics exactly:
+   same font, same line-height, same padding, pre-wrap wrapping. */
+.omp-input-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--omp-input-fg);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  /* Matches the textarea's UA wrap behavior exactly — any metric drift
+     between the two layers shows up as a caret offset after a mention. */
+  overflow-wrap: break-word;
+}
+
+.omp-composer-input {
+  /* Remove the baseline gap so the overlay shares the textarea's scroll bounds. */
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  max-height: 240px;
+  resize: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--omp-input-fg);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.5;
+}
+
+.omp-composer-input:focus {
+  outline: none;
+}
+
+.omp-composer-input::placeholder {
+  color: var(--omp-description-fg);
+}
+
+/* In the composer overlay the chip's horizontal padding must not widen
+   the painted line — the transparent textarea underneath lays the text
+   out without it, so negative margins cancel the padding and the caret
+   stays aligned. */
+.omp-input-highlight .omp-mention {
+  margin: 0 -2px;
+}
+
+/* The argument shape after a command is a suggestion, not part of the draft. It stays on
+   one line, cut at the edge, because the textarea's height does not make room for it. */
+.omp-input-ghost {
+  color: var(--omp-description-fg);
+  white-space: nowrap;
+}

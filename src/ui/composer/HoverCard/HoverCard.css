@@ -1,0 +1,64 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Hover cards ──────────────────────────────────────────────────────── */
+
+/* Use the composer as the containing block, so readouts stay inside the panel. */
+.omp-hover-anchor {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.omp-control-group .omp-hover-anchor {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.omp-hover-card {
+  z-index: 3; /* above the palette's 2 */
+  width: max-content;
+  max-width: min(420px, 100%);
+  /* A readout that overlaps the dock must not intercept a click on its control. */
+  pointer-events: none;
+}
+
+.omp-hover-card-left {
+  left: 0;
+}
+
+.omp-hover-card-right {
+  right: 0;
+}
+
+/* Definition-list grid: dim label left, bright value right, tabular
+   numerals so figures stop jittering while they stream. */
+.omp-hover-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--omp-s3);
+  padding: 1px 0;
+  font-size: 0.9em;
+}
+
+.omp-hover-label {
+  color: var(--omp-description-fg);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.omp-hover-value {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.omp-hover-footer {
+  margin-top: var(--omp-s1);
+  padding-top: var(--omp-s1);
+  border-top: 1px solid var(--omp-border);
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+}

@@ -1,0 +1,25 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-tool-approval-header {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-width: 0;
+}
+
+.omp-tool-approval-header > .codicon {
+  flex: 0 0 auto;
+}
+
+.omp-tool-approval-status {
+  min-width: 0;
+  color: var(--omp-description-fg);
+  overflow-wrap: anywhere;
+}
+
+.omp-tool-approval-status[data-status="denied"] {
+  color: var(--omp-error-fg);
+}

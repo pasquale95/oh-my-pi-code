@@ -1,0 +1,28 @@
+name: Dependency submission
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - bun.lock
+      - package.json
+      - .github/workflows/dependency-submission.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Submit locked versions, including transitive dependencies that GitHub cannot read from Bun.
+      - uses: charpeni/bun-lock-submission@a03085a531255ea928590ac0d76d53383a026bdf # v1
+        with:
+          lockfiles: bun.lock
+          layout: workspaces

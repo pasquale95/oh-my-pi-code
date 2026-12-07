@@ -1,0 +1,128 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The card sits between its two arrows, which stay outside it. */
+.omp-tips-carousel {
+  box-sizing: border-box;
+  /* A fixed width, not a share of the shrink-to-fit parent, so the arrows never move between tips. */
+  width: 420px;
+  max-width: 100%;
+  margin-top: var(--omp-s3);
+  display: flex;
+  /* The card never changes height, so centering the arrows on it keeps them still. */
+  align-items: center;
+  gap: var(--omp-s1);
+}
+
+.omp-tips-carousel :focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+/* Tip card: the ask card's surface, so it reads as a quiet panel above the sidebar. */
+.omp-tips {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--omp-s2) var(--omp-s3) var(--omp-s3);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "badge label close"
+    "text text text";
+  align-items: center;
+  column-gap: var(--omp-s2);
+  row-gap: var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-dock);
+  background: var(--vscode-editor-background);
+  color: var(--omp-fg);
+  text-align: left;
+}
+
+/* The kind icon: one accent, tinted from the link color so every theme keeps contrast. */
+.omp-tip-badge {
+  grid-area: badge;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--omp-r-sm);
+  background: color-mix(in srgb, var(--omp-link-fg) 16%, transparent);
+  color: var(--omp-link-fg);
+}
+
+.omp-tip-label {
+  grid-area: label;
+  font-weight: 600;
+}
+
+.omp-tip-texts {
+  grid-area: text;
+  display: grid;
+}
+
+.omp-tip-text {
+  grid-area: 1 / 1;
+  margin: 0;
+  line-height: 1.6;
+  text-wrap: pretty;
+  visibility: hidden;
+}
+
+.omp-tip-text[data-active] {
+  visibility: visible;
+  animation: omp-tip-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.omp-tips-close {
+  grid-area: close;
+}
+
+/* A control a tip names is drawn like the button it points at. */
+.omp-tip-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin: 0 1px;
+  vertical-align: middle;
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  background: var(--omp-code-bg);
+  color: var(--omp-fg);
+}
+
+/* The monospace font lacks the modifier symbols, so each falls back to a different font and baseline. */
+.omp-tips kbd {
+  font-family: var(--vscode-font-family);
+}
+
+.omp-tips kbd .codicon {
+  font-size: 12px;
+  vertical-align: text-bottom;
+}
+
+.omp-tip-code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--omp-code-bg);
+  font-family: var(--omp-mono);
+  font-size: 0.9em;
+}
+
+@keyframes omp-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-tip-text[data-active] {
+    animation: none;
+  }
+}

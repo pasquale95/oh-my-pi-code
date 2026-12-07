@@ -1,0 +1,30 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-thinking > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  list-style: none;
+  min-height: var(--omp-operation-line-height);
+}
+
+/* Pointer clicks stay borderless; the shared focus-visible rule marks keyboard focus. */
+.omp-thinking > summary:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.omp-thinking > summary::-webkit-details-marker {
+  display: none;
+}
+
+.omp-thinking[open] > summary {
+  margin-bottom: var(--omp-s2);
+}
+
+.omp-thinking[open] > summary .omp-thinking-chev {
+  transform: rotate(45deg);
+}

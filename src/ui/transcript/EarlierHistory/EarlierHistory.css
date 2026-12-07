@@ -1,0 +1,64 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A timeline node, not a card. */
+.omp-earlier-history {
+  display: flex;
+  align-items: baseline;
+  gap: var(--omp-s2);
+  color: var(--omp-description-fg);
+  font-size: 0.92em;
+}
+
+/* Between turns it joins the first kept message, so it replaces the turn gap with its own. */
+.omp-transcript-content > .omp-earlier-history {
+  --omp-earlier-gap: 8px;
+  margin-bottom: calc(var(--omp-earlier-gap) - var(--omp-turn-gap));
+  padding-bottom: 0;
+}
+
+/* Hidden history is a hollow node; shown history is an ordinary one. */
+.omp-earlier-history[data-expanded="false"] > .omp-operation-dot {
+  box-sizing: border-box;
+  border: 1px solid var(--omp-description-fg);
+  background: transparent;
+}
+
+/*
+ * The connector runs to the first kept message: to the top of its prompt, or, when the turn
+ * opens with a timeline row, to 4px above that row's dot, one flow margin further down.
+ */
+.omp-transcript-content > .omp-earlier-history::after {
+  bottom: calc(-1 * var(--omp-earlier-gap));
+}
+
+.omp-transcript-content
+  > .omp-earlier-history:has(+ .omp-turn > .omp-turn-flow:first-child)::after {
+  bottom: calc(8px - var(--omp-operation-line-height) / 2 - var(--omp-earlier-gap) - var(--omp-s4));
+}
+
+.omp-earlier-history[data-expanded="false"]::after {
+  width: 0;
+  border-left: 1px dashed var(--omp-border);
+  background: transparent;
+}
+
+.omp-earlier-history-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--omp-link-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.omp-earlier-history-toggle:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.omp-earlier-history-toggle:disabled {
+  color: var(--omp-description-fg);
+  cursor: default;
+}

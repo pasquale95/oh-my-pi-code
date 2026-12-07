@@ -1,0 +1,14 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Queued follow-up strip — Claude/Codex's pending-message bar above the
+   input. Reuses the context-chip strip's edge-to-edge hairline grammar. */
+.omp-composer .omp-queue-strip {
+  margin: calc(-1 * var(--omp-s2)) calc(-1 * var(--omp-s2)) var(--omp-s2);
+  padding: var(--omp-s1) var(--omp-s2);
+  border-bottom: 0.5px solid var(--omp-border);
+  display: flex;
+  flex-direction: column;
+}

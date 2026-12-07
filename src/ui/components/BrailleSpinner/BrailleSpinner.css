@@ -1,0 +1,73 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* One dot at a time goes dark, stepping through the braille cell every 150ms. */
+.omp-braille-spinner {
+  display: block;
+}
+
+.omp-braille-spinner-accent-start {
+  stop-color: var(--omp-accent-start);
+}
+
+.omp-braille-spinner-accent-end {
+  stop-color: var(--omp-accent-end);
+}
+
+/* The cyan end fades into light backgrounds, so light and high-contrast themes
+   paint the dots in their own focus color instead. */
+.vscode-light :is(.omp-braille-spinner-accent-start, .omp-braille-spinner-accent-end),
+.vscode-high-contrast :is(.omp-braille-spinner-accent-start, .omp-braille-spinner-accent-end) {
+  stop-color: var(--omp-focus-border);
+}
+
+.omp-braille-spinner circle {
+  animation: omp-braille-spinner-gap 1.2s step-end infinite;
+}
+
+.omp-braille-spinner circle:nth-child(2) {
+  animation-delay: -1050ms;
+}
+
+.omp-braille-spinner circle:nth-child(3) {
+  animation-delay: -900ms;
+}
+
+.omp-braille-spinner circle:nth-child(4) {
+  animation-delay: -750ms;
+}
+
+.omp-braille-spinner circle:nth-child(5) {
+  animation-delay: -600ms;
+}
+
+.omp-braille-spinner circle:nth-child(6) {
+  animation-delay: -450ms;
+}
+
+.omp-braille-spinner circle:nth-child(7) {
+  animation-delay: -300ms;
+}
+
+.omp-braille-spinner circle:nth-child(8) {
+  animation-delay: -150ms;
+}
+
+@keyframes omp-braille-spinner-gap {
+  0% {
+    opacity: 0;
+  }
+  12.5%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Reduced motion shows the full cell without a moving gap. */
+@media (prefers-reduced-motion: reduce) {
+  .omp-braille-spinner circle {
+    animation: none;
+  }
+}

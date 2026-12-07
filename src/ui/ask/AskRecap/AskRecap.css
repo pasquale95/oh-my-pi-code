@@ -1,0 +1,71 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Recap of an answered question set, collapsed into the transcript. */
+.vscode-dark .omp-ask-recap,
+.vscode-high-contrast .omp-ask-recap {
+  color-scheme: dark;
+}
+
+.omp-ask-recap summary:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+.omp-ask-recap {
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.omp-ask-recap summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--omp-s1);
+  max-width: 100%;
+  cursor: pointer;
+  list-style: none;
+  line-height: 1.5;
+}
+.omp-ask-recap summary::-webkit-details-marker {
+  display: none;
+}
+.omp-ask-recap-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  font-weight: 600;
+}
+.omp-ask-recap-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--omp-s1);
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}
+.omp-ask-recap-meta .codicon {
+  font-size: 12px;
+}
+.omp-ask-recap[open] .omp-ask-recap-meta .codicon {
+  transform: rotate(180deg);
+}
+.omp-ask-recap-panel {
+  margin: var(--omp-s3) 0 0;
+  padding: var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  background: var(--vscode-editor-background);
+  overflow-wrap: anywhere;
+}
+.omp-ask-recap-question + .omp-ask-recap-question {
+  margin-top: var(--omp-s4);
+}
+.omp-ask-recap-question h4 {
+  margin: 0 0 var(--omp-s2);
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.5;
+}

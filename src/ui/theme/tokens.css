@@ -1,0 +1,81 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* VS Code owns surfaces, type, and semantic colors. The conversation rail
+   carries progression; the pi mark and dock accents carry the brand. */
+:root {
+  --omp-gradient: linear-gradient(90deg, #ed4abf 0%, #9b4dff 50%, #5ad8e6 100%);
+  --omp-accent-start: #9b4dff;
+  --omp-accent-end: #5ad8e6;
+  --omp-accent-gradient: linear-gradient(90deg, var(--omp-accent-start), var(--omp-accent-end));
+
+  --omp-bg: var(--vscode-sideBar-background);
+  --omp-fg: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  --omp-border: var(
+    --vscode-widget-border,
+    var(
+      --vscode-editorWidget-border,
+      var(--vscode-panel-border, var(--vscode-descriptionForeground))
+    )
+  );
+  --omp-input-bg: var(--vscode-input-background);
+  --omp-input-fg: var(--vscode-input-foreground);
+  --omp-input-border: var(--vscode-input-border, var(--omp-border));
+  --omp-focus-border: var(--vscode-focusBorder);
+  --omp-error-fg: var(--vscode-errorForeground);
+  --omp-warning-fg: var(--vscode-editorWarning-foreground, #cca700);
+  --omp-ok-fg: var(--vscode-testing-iconPassed, #3fb950);
+  --omp-description-fg: var(--vscode-descriptionForeground);
+  --omp-link-fg: var(--vscode-textLink-foreground);
+  --omp-list-hover-bg: var(--vscode-list-hoverBackground);
+  --omp-list-active-bg: var(--vscode-list-activeSelectionBackground);
+  --omp-list-active-fg: var(--vscode-list-activeSelectionForeground);
+  --omp-badge-bg: var(--vscode-badge-background);
+  --omp-badge-fg: var(--vscode-badge-foreground);
+  --omp-widget-bg: var(--vscode-editorWidget-background, var(--omp-input-bg));
+  --omp-code-bg: var(--vscode-textCodeBlock-background, var(--omp-input-bg));
+  --omp-code-block-bg: var(--vscode-editor-background, var(--omp-code-bg));
+  /* Syntax colors for when the editor theme's token colors cannot be read. VS Code
+     gives webviews no token colors, so these borrow nearby colors that follow the theme. */
+  --omp-syntax-comment: var(--vscode-descriptionForeground, var(--omp-fg));
+  --omp-syntax-keyword: var(
+    --vscode-debugTokenExpression-name,
+    var(--vscode-symbolIcon-keywordForeground, var(--omp-fg))
+  );
+  --omp-syntax-string: var(
+    --vscode-debugTokenExpression-string,
+    var(--vscode-symbolIcon-stringForeground, var(--omp-fg))
+  );
+  --omp-syntax-number: var(
+    --vscode-debugTokenExpression-number,
+    var(--vscode-symbolIcon-numberForeground, var(--omp-fg))
+  );
+  --omp-syntax-literal: var(
+    --vscode-debugTokenExpression-boolean,
+    var(--vscode-symbolIcon-keywordForeground, var(--omp-fg))
+  );
+  --omp-syntax-function: var(--vscode-symbolIcon-functionForeground, var(--omp-fg));
+  --omp-syntax-type: var(--vscode-symbolIcon-classForeground, var(--omp-fg));
+  --omp-syntax-variable: var(--vscode-symbolIcon-variableForeground, var(--omp-fg));
+  --omp-shadow: var(--vscode-widget-shadow, rgb(0 0 0 / 36%));
+
+  /* Radius encodes hierarchy: the dock is a surface, bubbles are speech,
+     pills are controls. One radius on everything is the SaaS-card tell. */
+  --omp-r-dock: 10px;
+  --omp-r-bubble: 12px;
+  --omp-r-pill: 999px;
+  --omp-r-sm: 5px;
+
+  --omp-s1: 4px;
+  --omp-s2: 8px;
+  --omp-s3: 12px;
+  --omp-s4: 16px;
+  --omp-chat-gutter: clamp(12px, 4vw, 28px);
+
+  --omp-tool-font-size: 11.5px;
+  --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);
+
+  --omp-mono: var(--vscode-editor-font-family, ui-monospace), Menlo, Monaco, monospace;
+}

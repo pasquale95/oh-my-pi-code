@@ -1,0 +1,130 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Dock control row ─────────────────────────────────────────────────── */
+
+.omp-dock-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s1);
+  min-width: 0;
+  border-top: 1px solid var(--omp-border);
+  margin: 0 calc(-1 * var(--omp-s2));
+  padding: var(--omp-s2) var(--omp-s2) 0;
+}
+
+/* A zero basis keeps the free space independent of the status texts it may hold. */
+.omp-dock-spacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The attach button is a bare icon like the context ring, so it costs little width. */
+.omp-attach-button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-description-fg);
+  cursor: pointer;
+}
+
+.omp-attach-button:hover:not(:disabled) {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-attach-button:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-attach-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Every dock button that opens a popover is one chip: a gray surface whose
+   edge lights on hover and stays lit while its popover is open. */
+.omp-dock-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 0 1 auto;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: var(--omp-code-bg, var(--omp-widget-bg));
+  color: var(--omp-fg);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.omp-dock-chip:hover:not(:disabled),
+.omp-dock-chip[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--omp-border) 70%, var(--omp-fg) 30%);
+}
+
+.omp-dock-chip:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-dock-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Model + effort render as one card: the group carries the shared gray
+   surface and rounded border; inside, [provider ‖ model] is the pill half
+   and the level is the effort half, separated by soft full-height
+   hairlines. Hovering either half lights the group's border only. */
+.omp-control-group {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  flex: 0 1 auto;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--omp-code-bg, var(--omp-widget-bg));
+  box-sizing: border-box;
+}
+
+.omp-control-group:hover:not(:has(.omp-pill:disabled, .omp-fixed-pill)) {
+  border-color: color-mix(in srgb, var(--omp-border) 70%, var(--omp-fg) 30%);
+}
+
+/* A soft full-height hairline, not a glyph: sub-pixel wide, quieter than
+   the hover border, six points of air on both sides — so every inner gap
+   in the card is one identical 6px. */
+.omp-pill-divider {
+  width: 0.5px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin: -2px 6px;
+  background: color-mix(in srgb, var(--omp-border) 80%, var(--omp-fg) 20%);
+}
+
+/* Effort half: the divider margins own the inner spacing; no per-half
+   hover background — the group lights its border. */
+.omp-control-group .omp-effort {
+  gap: 0;
+  padding: 4px 6px 4px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.omp-control-group .omp-effort:hover {
+  background: transparent;
+}

@@ -1,0 +1,67 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-subagent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--omp-s2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--omp-s1);
+  border: 0;
+  border-radius: var(--omp-r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.omp-subagent {
+  cursor: pointer;
+}
+
+button.omp-subagent:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+button.omp-subagent:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-subagent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Chip text matches the worker name instead of the dock's smaller chip size. */
+.omp-subagent :is(.omp-profile-chip, .omp-pill) {
+  font-size: inherit;
+}
+
+/* Chips inside an openable row keep its pointer, so the whole row reads as clickable. */
+button.omp-subagent :is(.omp-agent-chip, .omp-fixed-pill, .omp-fixed-effort) {
+  cursor: pointer;
+}
+
+/* The model card takes the status label's old place at the right end of the name line. */
+.omp-subagent > .omp-control-group {
+  margin-left: auto;
+}
+
+/* The running activity sits on its own muted line, aligned with the name. */
+.omp-subagent-activity {
+  flex-basis: 100%;
+  min-width: 0;
+  padding-left: calc(16px + var(--omp-s2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--omp-description-fg);
+}

@@ -1,0 +1,16 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* An empty candidate stays mounted without occupying the reserved row. */
+.omp-active-file--empty {
+  display: none;
+}
+
+/* Candidate files are visible but not in context yet. */
+.omp-active-file--candidate {
+  border-style: dashed;
+  border-color: var(--omp-border);
+  background: transparent;
+}

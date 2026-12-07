@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import { expect, test } from "bun:test";
+import type { HostDelta, SubagentSnapshot } from "../protocol/host-state";
+import { SubagentStore } from "./subagent-store";
+
+test("a settled Task result overrides the earlier progress snapshot", () => {
+  const deltas: HostDelta[] = [];
+  const store = new SubagentStore((delta) => deltas.push(delta));
+  const message = {
+    role: "toolResult",
+    toolName: "task",
+    toolCallId: "call-1",
+    details: {
+      progress: [{ id: "worker", index: 0, agent: "scout", status: "running" }],
+      results: [{ id: "worker", index: 0, agent: "scout", exitCode: 0 }],
+    },
+  };
+
+  store.restoreResult(message);
+
+  expect(store.snapshot()).toEqual([
+    { id: "worker", index: 0, agent: "scout", status: "completed", parentToolCallId: "call-1" },
+  ]);
+  expect(deltas.at(-1)).toEqual({ kind: "subagents", value: store.snapshot() });
+});
+
+test("reconciling with an empty live registry aborts restored running workers", () => {
+  const store = new SubagentStore(() => {});
+  const restored: SubagentSnapshot = { id: "worker", index: 0, agent: "scout", status: "running" };
+  store.replace([restored]);
+
+  store.reconcile([]);
+
+  expect(store.snapshot()).toEqual([{ ...restored, status: "aborted" }]);
+});
+
+test("keeps the run figures the CLI reports, live or saved", () => {
+  // A live progress frame nests the figures; a saved Task result carries them directly.
+  const store = new SubagentStore(() => {});
+  store.applyPayload(
+    {
+      index: 0,
+      agent: "scout",
+      progress: {
+        id: "live",
+        contextTokens: 4000,
+        contextWindow: 100000,
+        resolvedModel: "p/m",
+        resolvedThinkingLevel: "high",
+        cost: "n/a",
+      },
+    },
+    "running",
+  );
+  store.restoreResult({
+    role: "toolResult",
+    toolName: "task",
+    toolCallId: "task-1",
+    details: {
+      results: [
+        {
+          id: "saved",
+          index: 1,
+          agent: "scout",
+          exitCode: 0,
+          tokens: 9000,
+          durationMs: 1200,
+          modelRole: "slow",
+        },
+      ],
+    },
+  });
+
+  // Each worker exposes what it reported; a figure of the wrong type is left out.
+  const [live, saved] = store.snapshot();
+  expect(live).toMatchObject({
+    id: "live",
+    contextTokens: 4000,
+    contextWindow: 100000,
+    model: "p/m",
+    thinkingLevel: "high",
+  });
+  expect(live).not.toHaveProperty("cost");
+  expect(saved).toMatchObject({
+    status: "completed",
+    tokens: 9000,
+    durationMs: 1200,
+    modelRole: "slow",
+  });
+});
+
+test("takes the model from background-job entries when the Task call saved none", () => {
+  // The Task call saves the worker before omp resolves its model; only the job entries carry it.
+  const store = new SubagentStore(() => {});
+  store.restoreResult({
+    role: "toolResult",
+    toolName: "task",
+    toolCallId: "task-1",
+    details: { progress: [{ id: "worker", index: 0, agent: "task", status: "pending" }] },
+  });
+  store.restoreResult({
+    role: "toolResult",
+    toolName: "job",
+    details: {
+      jobs: [
+        {
+          type: "task",
+          id: "worker",
+          status: "completed",
+          resolvedModel: "p/m",
+          resolvedThinkingLevel: "high",
+        },
+      ],
+    },
+  });
+
+  expect(store.snapshot()).toMatchObject([
+    { id: "worker", status: "completed", model: "p/m", thinkingLevel: "high" },
+  ]);
+});

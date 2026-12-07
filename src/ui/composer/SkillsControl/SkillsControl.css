@@ -1,0 +1,66 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-skills-popover {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Skill rows use the worker list's compact size and scroll once many skills load. */
+.omp-skills {
+  display: grid;
+  gap: var(--omp-s1);
+  min-height: 2em;
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+  font-size: var(--omp-tool-font-size);
+}
+
+/* A skill row looks like an openable worker row: flat until hovered or focused. */
+.omp-skill {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--omp-s1);
+  border: 0;
+  border-radius: var(--omp-r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.omp-skill:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-skill:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+/* Skill names use the code font, as the Skill tool card shows them. */
+.omp-skill-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--omp-mono);
+}
+
+/* The open-in-editor hint appears only on the row the pointer or keyboard is on. */
+.omp-skill .codicon {
+  flex: 0 0 auto;
+  color: var(--omp-description-fg);
+  opacity: 0;
+}
+
+.omp-skill:is(:hover, :focus-visible) .codicon {
+  opacity: 1;
+}

@@ -1,0 +1,109 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Entry stylesheet bundled into the webview. Shared theme sheets load into the
+   base layer; component sheets stay unlayered, so a component rule always
+   beats a shared rule whatever the import order or selector specificity.
+   Third-party styles (codicons, tool views) are unlayered too, so components
+   keep overriding them as before. */
+@layer base;
+
+/* Shared sheets, in the order they override each other. */
+@import "./theme/tokens.css" layer(base);
+@import "./theme/base.css" layer(base);
+@import "./theme/banner.css" layer(base);
+@import "./theme/buttons.css" layer(base);
+@import "./theme/forms.css" layer(base);
+@import "./theme/attachments.css" layer(base);
+@import "./theme/floating.css" layer(base);
+@import "./theme/popover.css" layer(base);
+
+/* Component sheets. */
+@import "./app/ProcessExitBanner/ProcessExitBanner.css";
+@import "./app/Header/Header.css";
+@import "./app/SubagentHeader/SubagentHeader.css";
+@import "./app/ConversationTitle/ConversationTitle.css";
+@import "./app/HeaderActions/HeaderActions.css";
+@import "./app/TabStrip/TabStrip.css";
+@import "./app/Tab/Tab.css";
+@import "./app/PaneLayout/PaneLayout.css";
+@import "./app/PaneLeaf/PaneLeaf.css";
+@import "./app/PaneDivider/PaneDivider.css";
+@import "./components/AgentStatus/AgentStatus.css";
+@import "./components/BrailleSpinner/BrailleSpinner.css";
+@import "./transcript/ActivityIndicator/ActivityIndicator.css";
+@import "./transcript/WalkingPi/WalkingPi.css";
+@import "./transcript/Transcript/Transcript.css";
+@import "./transcript/TipCarousel/TipCarousel.css";
+@import "./transcript/MessageRow/MessageRow.css";
+@import "./transcript/UserMessage/UserMessage.css";
+@import "./transcript/operation-rail.css";
+@import "./transcript/ThinkingDisclosure/ThinkingDisclosure.css";
+@import "./transcript/ExpandCollapseButton/ExpandCollapseButton.css";
+@import "./transcript/ThinkingBody/ThinkingBody.css";
+@import "./transcript/ToolIOCard/ToolIOCard.css";
+@import "./transcript/ToolCard/ToolCard.css";
+@import "./transcript/TodoCard/TodoCard.css";
+@import "./transcript/TodoPhases/TodoPhases.css";
+@import "./transcript/TaskCard/TaskCard.css";
+@import "./transcript/TaskWorkerRow/TaskWorkerRow.css";
+@import "./composer/SubagentsControl/SubagentsControl.css";
+@import "./composer/SkillsControl/SkillsControl.css";
+@import "./composer/ContainerControl/ContainerControl.css";
+@import "./transcript/AdvisorEvent/AdvisorEvent.css";
+@import "./transcript/CompactionEvent/CompactionEvent.css";
+@import "./transcript/NoticeEvent/NoticeEvent.css";
+@import "./transcript/EarlierHistory/EarlierHistory.css";
+@import "./requests/RequestList/RequestList.css";
+@import "./requests/RequestCard/RequestCard.css";
+@import "./transcript/ToolCard/tool-approval.css";
+@import "./transcript/ApprovalList/ApprovalList.css";
+@import "./transcript/ApprovalCard/ApprovalCard.css";
+@import "./ask/AskForm/AskForm.css";
+@import "./ask/QuestionTabs/QuestionTabs.css";
+@import "./ask/QuestionPanel/QuestionPanel.css";
+@import "./ask/FormContext/FormContext.css";
+@import "./ask/QuestionOption/QuestionOption.css";
+@import "./ask/CustomAnswer/CustomAnswer.css";
+@import "./ask/AskFooter/AskFooter.css";
+@import "./ask/AskRecap/AskRecap.css";
+@import "./requests/TextRequest/TextRequest.css";
+@import "./composer/Composer/Composer.css";
+@import "./composer/StatusLine/StatusLine.css";
+@import "./composer/QueuedPrompts/QueuedPrompts.css";
+@import "./composer/QueuedPromptItem/QueuedPromptItem.css";
+@import "./composer/ComposerAttachments/ComposerAttachments.css";
+@import "./components/ImageCard/ImageCard.css";
+@import "./components/ImageOverlay/ImageOverlay.css";
+@import "./composer/ChipAction/ChipAction.css";
+@import "./composer/MentionTextarea/MentionTextarea.css";
+@import "./composer/CompletionPalette/CompletionPalette.css";
+@import "./composer/FixedModel/FixedModel.css";
+@import "./composer/RoleChip/RoleChip.css";
+@import "./composer/ProfileChip/ProfileChip.css";
+@import "./composer/DockBar/DockBar.css";
+@import "./composer/DictationBars/DictationBars.css";
+@import "./composer/ModelControl/ModelControl.css";
+@import "./composer/ModelChipLabel/ModelChipLabel.css";
+@import "./composer/ThinkingControl/ThinkingControl.css";
+@import "./composer/CompletionPaletteOption/CompletionPaletteOption.css";
+@import "./composer/FileAttachment/FileAttachment.css";
+@import "./composer/ActiveFileCandidate/ActiveFileCandidate.css";
+@import "./composer/HoverCard/HoverCard.css";
+@import "./composer/ThinkingPopover/ThinkingPopover.css";
+@import "./composer/ContextStatsPopover/ContextStatsPopover.css";
+@import "./app/SessionPopover/SessionPopover.css";
+@import "./composer/SessionTreePopover/SessionTreePopover.css";
+@import "./composer/SideQuestionPopover/SideQuestionPopover.css";
+@import "./composer/SideQuestionPicker/SideQuestionPicker.css";
+@import "./composer/ModesControl/ModesControl.css";
+@import "./composer/ModeTogglePopover/ModeTogglePopover.css";
+@import "./composer/ModelPopover/ModelPopover.css";
+@import "./composer/ContextRing/ContextRing.css";
+@import "./settings/SettingsPage/SettingsPage.css";
+@import "./settings/SettingRow/SettingRow.css";
+@import "./settings/SettingControl/SettingControl.css";
+@import "./settings/SettingList/SettingList.css";
+@import "./settings/DensityPreview/DensityPreview.css";

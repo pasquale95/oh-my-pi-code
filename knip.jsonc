@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // The extension host, the two webview bundles and the repository scripts.
+  "entry": ["src/extension.ts", "src/ui/main.tsx", "src/ui/settings.tsx", "scripts/js/*.mjs"],
+  "ignore": [
+    // Sample files opened by hand in the Extension Development Host.
+    "testworkspace/**",
+    // Types for tool-views.mjs, resolved by TypeScript next to the script, not imported by path.
+    "scripts/js/tool-views.d.mts"
+  ],
+  "ignoreDependencies": [
+    // The omp source checkout that bundles tool-views.js, read by file path.
+    "omp",
+    // Imported by the omp source inside tool-views.js, resolved from this repository.
+    "katex",
+    // Font and stylesheet copied into the webview by the build.
+    "@vscode/codicons",
+    // File icons and their manifest copied into the webview by the build.
+    "material-icon-theme"
+  ]
+}

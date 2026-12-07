@@ -1,0 +1,58 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Provider half of the pill: mark + provider id, quiet so the model name
+   stays the headline. min-width 0 lets it yield only when the dock itself
+   has no remaining room. */
+.omp-provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--omp-description-fg);
+}
+
+.omp-provider-name,
+.omp-pill-label {
+  font-size: 1em;
+}
+
+.omp-provider-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.omp-provider svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.omp-vendor-mark {
+  /* Centered against the label; the gap is a margin because the pill has
+     no flex gap — inner spacing is owned by the divider margins. */
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: 6px;
+}
+
+.omp-vendor-mark svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.omp-pill-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}

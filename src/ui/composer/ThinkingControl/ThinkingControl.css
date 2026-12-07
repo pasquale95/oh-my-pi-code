@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+/* Effort readout: quiet text + meter next to the model pill; it opens
+   the thinking popover like a pill would. Shares the attached-file card
+   grammar: soft gray rounded rect, hover highlights only the border. */
+.omp-effort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--omp-code-bg, var(--omp-widget-bg));
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.omp-effort-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omp-effort:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--omp-border) 70%, var(--omp-fg) 30%);
+}
+
+.omp-effort:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

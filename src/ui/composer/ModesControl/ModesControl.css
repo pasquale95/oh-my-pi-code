@@ -1,0 +1,13 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+/* The active mode toggles' label in their dock chip. A single active toggle
+   shows its icon plus label; two or more collapse to icons only (the fixed
+   toggle catalog is small, so icons alone stay identifiable without crowding
+   the dock). */
+.omp-mode-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

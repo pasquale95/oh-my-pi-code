@@ -1,0 +1,80 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Activity trails the last transcript row and scrolls with the chat, so it
+   is only visible at the bottom of the transcript. */
+.omp-activity {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--omp-s2);
+  min-width: 0;
+  margin-top: calc(-1 * var(--omp-turn-gap));
+  color: var(--omp-description-fg);
+  font-weight: 600;
+  line-height: var(--omp-operation-line-height);
+}
+
+/* A visible activity row reserves the same gap as the next operation. */
+.omp-transcript-content[data-activity] > .omp-turn:last-child {
+  --omp-trailing-operation-gap: var(--omp-operation-gap, 20px);
+}
+
+/* Right after a prompt the turn flow is still hidden, so the row takes over the
+   flow's top margin to land where the first operation will appear. */
+.omp-transcript-content:has(> .omp-turn:last-child > .omp-turn-flow:empty) ~ .omp-activity {
+  margin-top: calc(var(--omp-s4) - var(--omp-turn-gap));
+}
+
+.omp-activity-playful {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s4);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Pi centres on the rail-dot column and spills over the narrow slot, while the
+   word starts at the operation text column, so the first operation replaces the
+   row in place. */
+.omp-activity-glyph {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 8px;
+  width: 8px;
+}
+
+/* Play state is not inherited, so the pause flag reaches every walking part. */
+.omp-activity-glyph[data-paused] * {
+  animation-play-state: paused;
+}
+
+.omp-activity-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.omp-activity-cursor {
+  color: var(--omp-bg);
+  background: var(--omp-accent-end);
+}
+
+.omp-activity-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Animated text is decorative; a stable working or compaction label remains accessible. */
+.omp-activity-label-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+}

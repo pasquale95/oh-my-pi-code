@@ -1,0 +1,19 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The sample is a transcript at rest inside a settings row: it takes its
+   natural height under the text and the control, and cannot be scrolled or used. */
+.omp-density-preview.omp-transcript {
+  flex: none;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  padding: var(--omp-s3) var(--omp-s4);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  background: var(--omp-bg);
+  font-size: 0.92em;
+  pointer-events: none;
+  user-select: none;
+}

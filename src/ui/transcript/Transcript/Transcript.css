@@ -1,0 +1,96 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── Transcript ───────────────────────────────────────────────────────── */
+
+.omp-transcript {
+  flex: 1;
+  min-height: 0;
+  --omp-turn-gap: var(--omp-s3);
+  --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  /* Keep bottom-following rows in place when activity ends. */
+  padding: var(--omp-s4) var(--omp-chat-gutter) calc(var(--omp-s2) + var(--omp-s3));
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-turn-gap);
+}
+
+.omp-transcript.omp-density-compact {
+  --omp-operation-gap: var(--omp-s3);
+  --omp-turn-gap: var(--omp-s2);
+  padding-top: var(--omp-s2);
+}
+
+.omp-transcript-content {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--omp-turn-gap);
+  min-width: 0;
+}
+
+/* Turn boundaries leave breathing room without breaking an assistant rail. */
+.omp-turn {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.omp-turn-flow {
+  min-width: 0;
+  margin-top: var(--omp-s4);
+}
+
+.omp-turn-flow:empty,
+.omp-turn:empty {
+  display: none;
+}
+
+/* Empty state: the brand mark at rest, one line of direction, and the two
+   keys that actually start work. An empty screen is an invitation to act. */
+.omp-empty {
+  margin: auto;
+  padding: var(--omp-s4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--omp-s2);
+  text-align: center;
+  color: var(--omp-description-fg);
+}
+
+.omp-empty-mark {
+  color: var(--omp-fg);
+  opacity: 0.85;
+}
+
+.omp-empty-lede {
+  color: var(--omp-fg);
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.omp-empty-hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--omp-s1) var(--omp-s3);
+  font-size: 0.9em;
+}
+
+kbd {
+  font-family: var(--omp-mono);
+  font-size: 0.9em;
+  padding: 0 4px;
+  border: 1px solid var(--omp-border);
+  border-radius: 3px;
+  background: var(--omp-code-bg);
+}
+
+.omp-loading {
+  margin: auto;
+  color: var(--omp-description-fg);
+}

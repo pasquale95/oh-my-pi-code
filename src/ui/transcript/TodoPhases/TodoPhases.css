@@ -1,0 +1,65 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Phases stack with a rule between them; each header pairs the name with its count. */
+.omp-todo-phase + .omp-todo-phase {
+  margin-top: var(--omp-s3);
+  padding-top: var(--omp-s3);
+  border-top: 1px solid var(--omp-border);
+}
+
+.omp-todo-phase-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--omp-s2);
+  margin-bottom: var(--omp-s2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.omp-todo-phase-count {
+  flex-shrink: 0;
+  color: var(--omp-description-fg);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.omp-todo-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.omp-todo-task {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--omp-s2);
+}
+
+.omp-todo-task > .codicon {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.omp-todo-task-content {
+  overflow-wrap: anywhere;
+}
+
+.omp-todo-task[data-status="completed"] > .codicon {
+  color: var(--omp-ok-fg);
+}
+
+.omp-todo-task[data-status="abandoned"] > .codicon {
+  color: var(--omp-description-fg);
+}
+
+.omp-todo-task[data-status="in_progress"] > .codicon {
+  color: var(--omp-focus-border);
+}

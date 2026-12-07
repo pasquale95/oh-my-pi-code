@@ -1,0 +1,26 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Choice lists and free-text inputs for ask questions and generic requests. */
+.omp-ask-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+  gap: var(--omp-s2);
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: var(--omp-r-sm);
+  padding: var(--omp-s2);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.omp-ask-option:hover {
+  background: var(--omp-list-hover-bg);
+}

@@ -1,0 +1,21 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* User messages: full-width bordered box, padded to the card rhythm. */
+.omp-message-row[data-role="user"] .omp-message-body {
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  padding: var(--omp-s2) var(--omp-s3);
+}
+
+/* Actions group at one end so copy always comes first and any later control
+   follows it, instead of each control claiming a slot of its own. The time
+   stays the last child, which keeps it at the row's far end. */
+.omp-message-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s1);
+}

@@ -1,0 +1,72 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-ask-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-s2);
+  border-radius: var(--omp-r-sm);
+  border: 0;
+  padding: var(--omp-s2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: transparent;
+}
+
+.omp-ask-question-text {
+  font-weight: 600;
+}
+
+.omp-ask-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.omp-ask-question fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.omp-ask-question legend {
+  padding: 0;
+  line-height: 1.5;
+}
+
+.omp-ask-hint {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  margin: var(--omp-s1) 0 var(--omp-s2);
+}
+
+/* The hint shares its row with the Clear answer action. */
+.omp-ask-hint-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omp-s2);
+  margin: var(--omp-s1) 0 var(--omp-s2);
+}
+
+.omp-ask-hint-row .omp-ask-hint {
+  margin: 0;
+}
+
+.omp-ask-clear {
+  padding: 0 var(--omp-s2);
+  font-size: 0.9em;
+}
+
+.omp-ask-error {
+  color: var(--omp-error-fg);
+  margin: var(--omp-s1) 0 0;
+}
+
+/* A typed answer shows focus on its own border, unlike the Other row's inline field. */
+.omp-ask-card .omp-ask-text-answer:focus {
+  border-color: var(--omp-focus-border);
+}

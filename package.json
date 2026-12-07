@@ -1,0 +1,650 @@
+{
+  "name": "oh-my-pi-code",
+  "displayName": "Oh My Pi Code",
+  "description": "Chat with the omp coding agent from a sidebar and answer its questions inline.",
+  "version": "0.1.0",
+  "publisher": "pasquale95",
+  "license": "MIT",
+  "homepage": "https://pasquale95.github.io/oh-my-pi-code/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pasquale95/oh-my-pi-code.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pasquale95/oh-my-pi-code/issues"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "lint": "prettier --check . && eslint .",
+    "check-layers": "node scripts/js/check-layers.mjs",
+    "check-css": "bun scripts/js/check-css.mjs",
+    "knip": "knip",
+    "check-package": "bun scripts/js/check-package.mjs",
+    "lint:md": "markdownlint-cli2 \"*.md\" \"docs/**/*.md\"",
+    "docs:serve": "python3 -m venv .venv-docs && .venv-docs/bin/pip install -q -r requirements-docs.txt && .venv-docs/bin/mkdocs serve",
+    "docs:build": "python3 -m venv .venv-docs && .venv-docs/bin/pip install -q -r requirements-docs.txt && .venv-docs/bin/mkdocs build",
+    "gen-manifest-settings": "bun scripts/js/gen-manifest-settings.mjs",
+    "l10n:export": "vscode-l10n-dev export --outDir ./l10n ./src",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "test": "(bun test --path-ignore-patterns '**/*.test.tsx' || (bun run test:component; false)) && bun run test:component",
+    "test:component": "bun test --preload ./test/happydom-preload.ts .test.tsx",
+    "package": "vsce package --no-dependencies",
+    "local:install": "bun run package --out oh-my-pi-code-local.vsix && code --install-extension oh-my-pi-code-local.vsix --force",
+    "vscode:prepublish": "bun run build"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@lobehub/icons": "^5.23.1",
+    "@oh-my-pi/pi-agent-core": "19.4.3",
+    "@oh-my-pi/pi-coding-agent": "19.4.3",
+    "@oh-my-pi/pi-utils": "19.4.3",
+    "@oh-my-pi/pi-wire": "19.4.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.4.5",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^20.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/codicons": "^0.0.46-24",
+    "@vscode/l10n": "^0.0.18",
+    "@vscode/l10n-dev": "^0.0.35",
+    "@vscode/vsce": "^4.1.1",
+    "dompurify": "^3.5.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-jsdoc": "^65.6.3",
+    "happy-dom": "^21.0.4",
+    "jsdom": "^31.0.1",
+    "jsonc-parser": "3.3.1",
+    "katex": "^0.19.1",
+    "knip": "^6.50.0",
+    "markdownlint-cli2": "^0.24.2",
+    "material-icon-theme": "^5.40.0",
+    "mermaid": "^12.4.1",
+    "omp": "github:can1357/oh-my-pi#v19.4.3",
+    "prettier": "^3.10.1",
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "purgecss": "^9.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "4.6.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.74.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "omp",
+    "oh-my-pi-code",
+    "agent",
+    "chat",
+    "ai"
+  ],
+  "icon": "resources/icon.png",
+  "galleryBanner": {
+    "color": "#1a1033",
+    "theme": "dark"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": false
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "omp",
+          "title": "%viewsContainer.omp.title%",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "omp": [
+        {
+          "type": "webview",
+          "id": "omp.chat",
+          "name": "%view.omp.chat.name%",
+          "icon": "$(comment-discussion)"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "omp.chat.focus",
+        "title": "%command.omp.chat.focus.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.focusChatInput",
+        "title": "%command.omp.focusChatInput.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.addFileToChat",
+        "title": "%command.omp.addFileToChat.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.addSelectionToChat",
+        "title": "%command.omp.addSelectionToChat.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.addToChat",
+        "title": "%command.omp.addToChat.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.requestWorkspaceTrust",
+        "title": "%command.omp.requestWorkspaceTrust.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.newTab",
+        "title": "%command.omp.newTab.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.closeTab",
+        "title": "%command.omp.closeTab.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.splitRight",
+        "title": "%command.omp.splitRight.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.splitDown",
+        "title": "%command.omp.splitDown.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.closePane",
+        "title": "%command.omp.closePane.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.focusPaneLeft",
+        "title": "%command.omp.focusPaneLeft.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.focusPaneRight",
+        "title": "%command.omp.focusPaneRight.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.focusPaneUp",
+        "title": "%command.omp.focusPaneUp.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.focusPaneDown",
+        "title": "%command.omp.focusPaneDown.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.nextTab",
+        "title": "%command.omp.nextTab.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.previousTab",
+        "title": "%command.omp.previousTab.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.newSession",
+        "title": "%command.omp.newSession.title%",
+        "category": "%category.main%",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "omp.forkSession",
+        "title": "%command.omp.forkSession.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.clearContext",
+        "title": "%command.omp.clearContext.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.deleteSession",
+        "title": "%command.omp.deleteSession.title%",
+        "category": "%category.main%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "omp.pickModel",
+        "title": "%command.omp.pickModel.title%",
+        "category": "%category.main%",
+        "icon": "$(hubot)"
+      },
+      {
+        "command": "omp.pickThinkingLevel",
+        "title": "%command.omp.pickThinkingLevel.title%",
+        "category": "%category.main%",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "omp.increaseThinkingLevel",
+        "title": "%command.omp.increaseThinkingLevel.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.decreaseThinkingLevel",
+        "title": "%command.omp.decreaseThinkingLevel.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.toggleAutoThinking",
+        "title": "%command.omp.toggleAutoThinking.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.toggleDictation",
+        "title": "%command.omp.toggleDictation.title%",
+        "category": "%category.main%"
+      },
+      {
+        "command": "omp.abort",
+        "title": "%command.omp.abort.title%",
+        "category": "%category.main%",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "omp.compact",
+        "title": "%command.omp.compact.title%",
+        "category": "%category.main%",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "omp.handoff",
+        "title": "%command.omp.handoff.title%",
+        "category": "%category.main%",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "omp.restartCli",
+        "title": "%command.omp.restartCli.title%",
+        "category": "%category.main%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "omp.showLogs",
+        "title": "%command.omp.showLogs.title%",
+        "category": "%category.main%",
+        "icon": "$(output)"
+      },
+      {
+        "command": "omp.showHotkeys",
+        "title": "%command.omp.showHotkeys.title%",
+        "category": "%category.main%",
+        "icon": "$(keyboard)"
+      },
+      {
+        "command": "omp.runInTerminal",
+        "title": "%command.omp.runInTerminal.title%",
+        "category": "%category.main%",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "omp.openSettings",
+        "title": "%command.omp.openSettings.title%",
+        "category": "%category.main%",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "omp.openOmpSettings",
+        "title": "%command.omp.openOmpSettings.title%",
+        "category": "%category.main%"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "omp.chat.focus",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "win": "ctrl+alt+c",
+        "linux": "ctrl+alt+c"
+      },
+      {
+        "command": "omp.addToChat",
+        "key": "cmd+l",
+        "mac": "cmd+l",
+        "win": "ctrl+l",
+        "linux": "ctrl+l",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "omp.newSession",
+        "key": "cmd+l",
+        "mac": "cmd+l",
+        "win": "ctrl+l",
+        "linux": "ctrl+l",
+        "when": "omp.chatInputFocus"
+      },
+      {
+        "command": "omp.increaseThinkingLevel",
+        "key": "ctrl+shift+right",
+        "when": "omp.chatInputFocus"
+      },
+      {
+        "command": "omp.decreaseThinkingLevel",
+        "key": "ctrl+shift+left",
+        "when": "omp.chatInputFocus"
+      },
+      {
+        "command": "omp.toggleAutoThinking",
+        "key": "ctrl+shift+up",
+        "when": "omp.chatInputFocus"
+      },
+      {
+        "command": "omp.toggleDictation",
+        "key": "ctrl+alt+v",
+        "mac": "cmd+alt+v",
+        "when": "config.omp.dictation.enabled && omp.chatFocus && omp.chatInputFocus"
+      },
+      {
+        "command": "omp.focusChatInput",
+        "key": "cmd+i",
+        "mac": "cmd+i",
+        "win": "ctrl+i",
+        "linux": "ctrl+i",
+        "when": "editorTextFocus || activeAuxiliary == 'workbench.view.extension.omp'"
+      },
+      {
+        "command": "omp.newTab",
+        "key": "ctrl+t",
+        "mac": "cmd+t",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.closePane",
+        "key": "ctrl+w",
+        "mac": "cmd+w",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.splitRight",
+        "key": "ctrl+d",
+        "mac": "cmd+d",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.splitDown",
+        "key": "ctrl+shift+d",
+        "mac": "cmd+shift+d",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.focusPaneLeft",
+        "key": "ctrl+alt+left",
+        "mac": "cmd+left",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.focusPaneRight",
+        "key": "ctrl+alt+right",
+        "mac": "cmd+right",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.focusPaneUp",
+        "key": "ctrl+alt+up",
+        "mac": "cmd+up",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.focusPaneDown",
+        "key": "ctrl+alt+down",
+        "mac": "cmd+down",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.nextTab",
+        "key": "ctrl+tab",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      },
+      {
+        "command": "omp.previousTab",
+        "key": "ctrl+shift+tab",
+        "when": "omp.chatFocus && isWorkspaceTrusted"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "omp.addSelectionToChat",
+          "when": "editorHasSelection",
+          "group": "omp"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "omp.additionalArgs": {
+          "type": "array",
+          "default": [],
+          "description": "%setting.omp.additionalArgs.description%",
+          "scope": "machine",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omp.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.autoStart.description%",
+          "scope": "resource"
+        },
+        "omp.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "%setting.omp.cliPath.description%",
+          "scope": "application"
+        },
+        "omp.container.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.container.enabled.description%",
+          "scope": "machine"
+        },
+        "omp.container.globalMounts": {
+          "type": "array",
+          "default": [
+            "~/.agents"
+          ],
+          "description": "%setting.omp.container.globalMounts.description%",
+          "scope": "machine",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omp.container.image": {
+          "type": "string",
+          "default": "",
+          "description": "%setting.omp.container.image.description%",
+          "scope": "machine"
+        },
+        "omp.container.projectMounts": {
+          "type": "array",
+          "default": [],
+          "description": "%setting.omp.container.projectMounts.description%",
+          "scope": "resource",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omp.container.runtime": {
+          "type": "string",
+          "default": "docker",
+          "description": "%setting.omp.container.runtime.description%",
+          "scope": "machine"
+        },
+        "omp.container.selinuxRelabel": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.container.selinuxRelabel.description%",
+          "scope": "machine"
+        },
+        "omp.container.useHostCredentials": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.container.useHostCredentials.description%",
+          "scope": "machine"
+        },
+        "omp.container.userMapping": {
+          "type": "string",
+          "default": "none",
+          "description": "%setting.omp.container.userMapping.description%",
+          "scope": "machine",
+          "enum": [
+            "none",
+            "user",
+            "keep-id"
+          ]
+        },
+        "omp.dictation.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.dictation.enabled.description%",
+          "scope": "application"
+        },
+        "omp.language": {
+          "type": "string",
+          "default": "auto",
+          "description": "%setting.omp.language.description%",
+          "scope": "application",
+          "enum": [
+            "auto",
+            "en",
+            "it",
+            "de",
+            "es",
+            "fr",
+            "ja",
+            "pt-br",
+            "ru",
+            "zh-cn"
+          ]
+        },
+        "omp.mentions.maxResults": {
+          "type": "number",
+          "default": 500,
+          "description": "%setting.omp.mentions.maxResults.description%",
+          "scope": "application"
+        },
+        "omp.notifications.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.notifications.enabled.description%",
+          "scope": "application"
+        },
+        "omp.statusLine.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.statusLine.enabled.description%",
+          "scope": "application"
+        },
+        "omp.tips.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.tips.enabled.description%",
+          "scope": "application"
+        },
+        "omp.transcript.autoExpandToolOutput": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.transcript.autoExpandToolOutput.description%",
+          "scope": "application"
+        },
+        "omp.transcript.collapseCompactedHistory": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.transcript.collapseCompactedHistory.description%",
+          "scope": "application"
+        },
+        "omp.transcript.collapseLongThinking": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.transcript.collapseLongThinking.description%",
+          "scope": "application"
+        },
+        "omp.transcript.collapseThinking": {
+          "type": "boolean",
+          "default": false,
+          "description": "%setting.omp.transcript.collapseThinking.description%",
+          "scope": "application"
+        },
+        "omp.transcript.collapseToolInput": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.transcript.collapseToolInput.description%",
+          "scope": "application"
+        },
+        "omp.transcript.collapseToolOutput": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.omp.transcript.collapseToolOutput.description%",
+          "scope": "application"
+        },
+        "omp.transcript.density": {
+          "type": "string",
+          "default": "comfortable",
+          "description": "%setting.omp.transcript.density.description%",
+          "scope": "application",
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        },
+        "omp.transcript.thinkingPreviewLines": {
+          "type": "number",
+          "default": 5,
+          "description": "%setting.omp.transcript.thinkingPreviewLines.description%",
+          "scope": "application"
+        },
+        "omp.transcript.toolInputPreviewLines": {
+          "type": "number",
+          "default": 1,
+          "description": "%setting.omp.transcript.toolInputPreviewLines.description%",
+          "scope": "application"
+        },
+        "omp.transcript.toolOutputPreviewLines": {
+          "type": "number",
+          "default": 1,
+          "description": "%setting.omp.transcript.toolOutputPreviewLines.description%",
+          "scope": "application"
+        }
+      }
+    }
+  },
+  "patchedDependencies": {
+    "@oh-my-pi/pi-utils@19.4.3": "patches/@oh-my-pi%2Fpi-utils@19.4.3.patch",
+    "@oh-my-pi/pi-coding-agent@19.4.3": "patches/@oh-my-pi%2Fpi-coding-agent@19.4.3.patch"
+  }
+}

@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+
+import { expect, test } from "bun:test";
+import type { HostDelta } from "../protocol/host-state";
+import type { RpcAvailableSlashCommand, RpcSessionState } from "../protocol/omp";
+import { SessionCommands } from "./session-commands";
+
+/**
+ * Builds a command owner over a scripted CLI connection.
+ *
+ * @param responses canned replies keyed by command type
+ * @returns the owner and the deltas it published
+ */
+function buildCommands(responses: Record<string, unknown> = {}) {
+  const deltas: HostDelta[] = [];
+  const commands = new SessionCommands(
+    {
+      send: async (command: { type: string }) => responses[command.type] ?? {},
+    } as never,
+    () => false,
+    (delta) => deltas.push(delta),
+    async () => {},
+  );
+
+  return { commands, deltas };
+}
+
+test("switching to a model clears the previous model's unavailable toggles", () => {
+  const { commands, deltas } = buildCommands();
+  commands.apply({
+    sessionId: "s",
+    fastModeEnabled: false,
+    model: { id: "old" },
+  } as RpcSessionState);
+  commands.applyModeOutput("Fast mode is unavailable for the current model.");
+  deltas.length = 0;
+
+  commands.apply({
+    sessionId: "s",
+    fastModeEnabled: false,
+    model: { id: "new" },
+  } as RpcSessionState);
+
+  expect(commands.unavailableModeToggles).toEqual([]);
+  expect(deltas).toContainEqual({ kind: "unavailableModeToggles", value: [] });
+});
+
+test("re-reading state for the same model keeps its unavailable toggles", () => {
+  const { commands } = buildCommands();
+  commands.apply({
+    sessionId: "s",
+    fastModeEnabled: false,
+    model: { id: "only" },
+  } as RpcSessionState);
+  commands.applyModeOutput("Computer use is unavailable in this session.");
+
+  commands.apply({
+    sessionId: "s",
+    fastModeEnabled: false,
+    model: { id: "only" },
+  } as RpcSessionState);
+
+  expect(commands.unavailableModeToggles).toEqual(["computer"]);
+});
+
+test("unrelated command output leaves the mode indicators unchanged", () => {
+  const { commands } = buildCommands();
+
+  commands.applyModeOutput("Advisor enabled.");
+  commands.applyModeOutput("Nothing to see here.");
+  expect(commands.activeModeToggles).toEqual(["advisor"]);
+});
+
+test("advertising commands publishes the new catalog", () => {
+  const { commands, deltas } = buildCommands();
+  const catalog: RpcAvailableSlashCommand[] = [
+    { name: "rename", source: "builtin", input: { hint: "[title]" } } as RpcAvailableSlashCommand,
+  ];
+
+  commands.setAvailableCommands(catalog);
+
+  expect(commands.availableCommands).toEqual(catalog);
+  expect(deltas).toEqual([{ kind: "availableCommands", value: catalog }]);
+});
+
+test("an interrupted session keeps its identity but drops every source of work", () => {
+  const { commands, deltas } = buildCommands();
+  commands.apply({ sessionId: "s", sessionFile: "/s.jsonl", isStreaming: true } as RpcSessionState);
+  deltas.length = 0;
+
+  commands.markInterrupted();
+
+  expect(commands.sessionState).toMatchObject({
+    sessionId: "s",
+    sessionFile: "/s.jsonl",
+    isStreaming: false,
+    isSettled: true,
+  });
+});
+
+test("a state for another session retires an in-flight automatic-title claim", () => {
+  const { commands } = buildCommands();
+  commands.apply({ sessionId: "A", fastModeEnabled: false } as RpcSessionState);
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+
+  // A switch fetches fresh state for B; A's claim cannot survive it.
+  commands.apply({ sessionId: "B", fastModeEnabled: false } as RpcSessionState);
+
+  // Returning to A must allow a second attempt, since its first never landed.
+  commands.apply({ sessionId: "A", fastModeEnabled: false } as RpcSessionState);
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+});
+
+test("a state that already carries a name retires the claim for the same session", () => {
+  const { commands } = buildCommands();
+  commands.apply({ sessionId: "A", fastModeEnabled: false } as RpcSessionState);
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+
+  commands.apply({
+    sessionId: "A",
+    sessionName: "Named by the CLI",
+    fastModeEnabled: false,
+  } as RpcSessionState);
+
+  // A named session stops asking, so the retired claim cannot be re-claimed here.
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+});
+
+test("an unrelated state refresh keeps the claim for the same unnamed session", () => {
+  const { commands } = buildCommands();
+  commands.apply({ sessionId: "A", fastModeEnabled: false } as RpcSessionState);
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+
+  commands.apply({ sessionId: "A", fastModeEnabled: true } as RpcSessionState);
+
+  expect(commands.tryClaimAutoTitle("A")).toBe(false);
+});
+
+test("interrupting a session retires the claim because its request can never settle", () => {
+  const { commands } = buildCommands();
+  commands.apply({ sessionId: "A", fastModeEnabled: false } as RpcSessionState);
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+
+  commands.markInterrupted();
+
+  expect(commands.tryClaimAutoTitle("A")).toBe(true);
+});
+
+test("a session spends at most three automatic-title attempts", () => {
+  const { commands } = buildCommands();
+
+  // Each interrupted request retires the claim, leaving the allowance to decide.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    expect(commands.tryClaimAutoTitle("A")).toBe(true);
+    commands.markInterrupted();
+  }
+
+  expect(commands.tryClaimAutoTitle("A")).toBe(false);
+  expect(commands.tryClaimAutoTitle("B")).toBe(true);
+});

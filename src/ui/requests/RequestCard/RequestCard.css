@@ -1,0 +1,67 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Generic requests reuse the composer popovers' surface: dock radius, a header, divided rows. */
+.omp-generic-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-s2);
+  padding: var(--omp-s3);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-dock);
+  background: var(--omp-widget-bg);
+}
+
+/* The card's gap already spaces the header from its body. */
+.omp-generic-card > .omp-control-header {
+  margin-bottom: 0;
+}
+
+.omp-generic-detail {
+  color: var(--omp-description-fg);
+  margin: 0;
+}
+
+.omp-generic-options {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A choice answers the request on click, so the chevron marks it as an action. */
+.omp-generic-choice {
+  width: 100%;
+  justify-content: space-between;
+  padding: var(--omp-s2);
+}
+
+.omp-generic-choice + .omp-generic-choice {
+  border-top-color: color-mix(in srgb, var(--omp-border) 55%, transparent);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.omp-generic-choice .codicon {
+  flex: 0 0 auto;
+  color: var(--omp-description-fg);
+}
+
+.omp-generic-choice:hover .codicon,
+.omp-generic-choice:focus-visible .codicon {
+  color: var(--omp-fg);
+}
+
+.omp-generic-choice:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+/* Actions share one row, the primary action last. */
+.omp-generic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--omp-s2);
+}

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+out/
+*.vsix
+.vscode-test/
+coverage/
+
+# Docs are hand-authored prose with embedded code samples; Prettier
+# reformatting would fight the markdown linter and mangle deliberate layout.
+*.md
+
+# Copied at build time from the pinned omp npm dist — not our source.
+src/ui/transcript/rendering/vendor/
+
+# Written by the localization extractor, which decides its own layout.
+l10n/
+.venv-docs/
+site/

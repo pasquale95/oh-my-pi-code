@@ -1,0 +1,120 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  # Run the full CI gate on the tagged commit before anything is published.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # Build the VSIX once; every channel below ships this exact file, so a failed
+  # channel can be re-run on its own without rebuilding.
+  package:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      vsix: ${{ steps.ext_version.outputs.vsix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # vsce invokes npm for its prepublish hook, not for dependency installation.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # The omp GitHub dependency is a full repository checkout, so reuse Bun's download cache.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Read the version and fail when the pushed tag does not match it.
+      - name: Verify tag matches package.json version
+        id: ext_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "${VERSION}" ]; then
+            echo "ERROR: git tag '${GITHUB_REF_NAME}' does not match package.json version '${VERSION}'."
+            exit 1
+          fi
+          echo "vsix=oh-my-pi-code-${VERSION}.vsix" >> "$GITHUB_OUTPUT"
+
+      - name: Package extension and check its contents
+        run: |
+          bun run package --out "${{ steps.ext_version.outputs.vsix }}"
+          bun run check-package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: ${{ steps.ext_version.outputs.vsix }}
+          if-no-files-found: error
+
+  github-release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - name: Upload VSIX to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: ${{ needs.package.outputs.vsix }}
+          fail_on_unmatched_files: true
+
+  marketplace:
+    needs: package
+    runs-on: ubuntu-latest
+    # Only tag pushes may deploy to this environment, and the Marketplace
+    # Trusted Publishing policy only accepts tokens from it.
+    environment: marketplace-publish
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Marketplace Trusted Publishing: vsce exchanges the job's GitHub OIDC token
+      # for a short-lived Marketplace credential, so no token is stored.
+      - name: Publish to VS Code Marketplace
+        run: npx --yes @vscode/vsce publish --oidc --packagePath "${{ needs.package.outputs.vsix }}"
+
+  openvsx:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx publish "${{ needs.package.outputs.vsix }}"

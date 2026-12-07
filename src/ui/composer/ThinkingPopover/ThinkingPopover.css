@@ -1,0 +1,172 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The effort control keeps native range interaction over an aligned rail. */
+.omp-thinking-popover {
+  left: 0;
+  right: 0;
+  max-width: none;
+  padding: var(--omp-s2);
+  container-type: inline-size;
+}
+
+.omp-thinking-popover .omp-control-header {
+  padding-bottom: var(--omp-s1);
+  margin-bottom: var(--omp-s1);
+}
+
+.omp-thinking-auto-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.omp-thinking-scale {
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+}
+
+/* The manual level in use is named in the accent color under its dot. */
+.omp-thinking-scale > span[data-current] {
+  color: var(--omp-accent-start);
+  font-weight: 600;
+}
+
+/* The lane is an outlined pill; the thumb rides inside it with a small gap. */
+.omp-thinking-slider {
+  position: relative;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-pill);
+}
+
+.omp-thinking-slider[data-disabled="true"] {
+  opacity: 0.45;
+}
+
+/*
+ * The gradient spans the lane with a dot-sized gap to its border, and is
+ * clipped to end at the thumb, so the color shifts from blue to purple as the
+ * effort grows.
+ */
+.omp-thinking-slider-fill {
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--omp-accent-end), var(--omp-accent-start));
+  pointer-events: none;
+}
+
+/* Inset equals half the native thumb width, so visuals match input positions. */
+.omp-thinking-slider-dots,
+.omp-thinking-slider-thumb-lane {
+  position: absolute;
+  left: 17px;
+  right: 17px;
+  top: 50%;
+  pointer-events: none;
+}
+
+.omp-thinking-slider-dots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: translateY(-50%);
+}
+
+.omp-thinking-slider-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--omp-fg) 40%, transparent);
+}
+
+.omp-thinking-slider-thumb {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 3px solid var(--omp-accent-start);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px var(--omp-shadow);
+  transform: translate(-50%, -50%);
+}
+
+/* Off greys the thumb out to show that thinking is disabled. */
+.omp-thinking-slider-thumb[data-off] {
+  border-color: var(--omp-description-fg);
+  background: color-mix(in srgb, var(--omp-fg) 45%, var(--omp-widget-bg));
+}
+
+.omp-thinking-slider-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Native thumb geometry matches the visible rail's endpoint inset. */
+.omp-thinking-slider-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+}
+
+.omp-thinking-slider-input::-moz-range-thumb {
+  width: 34px;
+  height: 34px;
+  border: none;
+}
+
+.omp-thinking-slider-input:disabled {
+  cursor: default;
+}
+
+.omp-thinking-slider:has(.omp-thinking-slider-input:focus-visible) {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: 2px;
+}
+
+/* Each label is centered under its dot, using the dots' inset plus the lane border. */
+.omp-thinking-scale {
+  position: relative;
+  height: 1.5em;
+  margin: var(--omp-s1) 18px 0;
+}
+
+.omp-thinking-scale > span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The end labels may shift inward by at most the scale's inset, so a long word never leaves the lane. */
+.omp-thinking-scale > span:first-child {
+  transform: translateX(max(-50%, -18px));
+}
+
+.omp-thinking-scale > span:last-child {
+  transform: translateX(min(-50%, calc(18px - 100%)));
+}
+
+/*
+ * A narrow popover names only the selected level, so labels cannot collide.
+ * shortcut: width threshold, not measured overlap; measure labels if models gain many more levels.
+ */
+@container (max-width: 360px) {
+  .omp-thinking-scale > span:not([data-current]) {
+    visibility: hidden;
+  }
+}

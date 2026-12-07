@@ -1,0 +1,29 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* When attachments are pinned above the textarea, Claude draws a
+   full-width hairline between the strip and the input — the negative
+   margins reach across the composer's own padding so the line is edge
+   to edge, matching the dock row's divider grammar. */
+.omp-composer .omp-context-chips,
+.omp-composer .omp-active-file-row {
+  margin: calc(-1 * var(--omp-s2)) calc(-1 * var(--omp-s2)) 0;
+  padding: var(--omp-s1) var(--omp-s2);
+  border-bottom: 0.5px solid var(--omp-border);
+}
+
+/* One reserved row holds attached files, pasted images and the active-file
+   candidate; file switches update it in place and it wraps when full. */
+.omp-active-file-row {
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: calc(28px + 2 * var(--omp-s1));
+  overflow: hidden;
+}
+
+/* Collapse only when no open text-file tab, active file or attachment needs this row. */
+.omp-active-file-row[hidden] {
+  display: none;
+}

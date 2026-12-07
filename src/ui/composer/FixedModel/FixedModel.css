@@ -1,0 +1,17 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A fixed model keeps the picker card's spacing: the model half closes with its
+   own padding only when no thinking half follows. */
+.omp-control-group .omp-fixed-pill,
+.omp-control-group .omp-fixed-effort {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+.omp-control-group .omp-fixed-pill:last-child {
+  padding-right: 6px;
+}

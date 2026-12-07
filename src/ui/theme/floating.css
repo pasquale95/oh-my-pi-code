@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* ── @ / slash completion popover ─────────────────────────────────────── */
+
+/* Floating layers share one native surface and leave controls free to wrap. */
+.omp-palette,
+.omp-hover-card,
+.omp-popover {
+  /* Keep some content visible even when the pane is too short for the usual gaps. */
+  --omp-floating-room-size: var(--omp-floating-room, 100vh);
+  --omp-floating-gap: min(var(--omp-s3), calc(var(--omp-floating-room-size) / 4));
+  --omp-floating-inset: min(var(--omp-s2), calc(var(--omp-floating-room-size) / 4));
+  position: absolute;
+  bottom: calc(var(--omp-floating-offset, 100%) + var(--omp-floating-gap));
+  min-width: 0;
+  max-height: min(
+    var(--omp-floating-limit, 100vh),
+    calc(var(--omp-floating-room-size) - var(--omp-floating-gap) - var(--omp-floating-inset))
+  );
+  padding: var(--omp-floating-padding, var(--omp-s2));
+  padding-block: min(
+    var(--omp-floating-padding, var(--omp-s2)),
+    calc(var(--omp-floating-room-size) / 10)
+  );
+  background: var(--omp-widget-bg);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+  box-shadow: 0 4px 12px var(--omp-shadow);
+  color: var(--omp-fg);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

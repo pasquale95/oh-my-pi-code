@@ -1,0 +1,46 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Advisor notes stay compact on the existing timeline until the reader opens them. */
+.omp-advisor > summary {
+  min-width: 0;
+  flex-wrap: nowrap;
+  /* Baseline alignment tilts the heading against the dot; the row centers instead. */
+  align-items: center;
+}
+
+/* The chevron keeps tool-card placement: the severity icon sits beside the name. */
+.omp-advisor > summary > .omp-thinking-chev {
+  margin-left: auto;
+}
+
+.omp-advisor-count,
+.omp-advisor-source {
+  color: var(--omp-description-fg);
+  font-weight: normal;
+}
+
+.omp-advisor-count {
+  flex-shrink: 0;
+}
+
+.omp-advisor-note + .omp-advisor-note {
+  margin-top: var(--omp-s3);
+}
+
+.omp-advisor-source {
+  margin-bottom: var(--omp-s1);
+  font-size: 0.9em;
+}
+
+/* Concerns and blockers color the name and icon like warning and error notices;
+   the chevron keeps the normal heading color. */
+[data-advisor-severity="concern"] > details > summary > :is(.omp-tool-name, .codicon) {
+  color: var(--omp-warning-fg);
+}
+
+[data-advisor-severity="blocker"] > details > summary > :is(.omp-tool-name, .codicon) {
+  color: var(--omp-error-fg);
+}

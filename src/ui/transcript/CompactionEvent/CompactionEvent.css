@@ -1,0 +1,10 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A summary's own headings stay at body size so they never outrank the card's title. */
+.omp-compaction-body :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1em;
+  margin: 1em 0 0.4em;
+}

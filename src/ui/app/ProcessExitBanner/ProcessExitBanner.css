@@ -1,0 +1,52 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-process-exit summary {
+  margin-top: var(--omp-s1);
+  cursor: pointer;
+}
+
+.omp-process-exit pre {
+  max-height: min(160px, 25vh);
+  overflow: auto;
+  margin: var(--omp-s1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+}
+
+/* Setup screen: replaces the chat while omp has never connected, so it
+   sits centred like the empty state and offers the way out. */
+.omp-connection-setup {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--omp-s2);
+  padding: var(--omp-s4);
+  text-align: center;
+  color: var(--omp-description-fg);
+}
+
+.omp-connection-setup-mark {
+  color: var(--omp-fg);
+  opacity: 0.85;
+}
+
+.omp-connection-setup-lede {
+  color: var(--omp-fg);
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.omp-connection-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--omp-s2);
+  margin-top: var(--omp-s1);
+}

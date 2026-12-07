@@ -1,0 +1,18 @@
+diff --git a/src/dirs.ts b/src/dirs.ts
+index 8b0ee5f07707092d0989d50608121e69b94aa0e8..ea81a55ca6afa9ba48f01e1e650431fe9df67092 100644
+--- a/src/dirs.ts
++++ b/src/dirs.ts
+@@ -15,10 +15,12 @@ import * as fs from "node:fs";
+ import * as os from "node:os";
+ import * as path from "node:path";
+ import { expandWindowsLongPath } from "@oh-my-pi/pi-natives/path";
+-import { engines, version } from "../package.json" with { type: "json" };
++import packageJson from "../package.json" with { type: "json" };
+ import { isEnoent, isEnotdir } from "./fs-error";
+ import { isBunTestRuntime } from "./test-runtime";
+ 
++const { engines, version } = packageJson;
++
+ /** App name (e.g. "omp") */
+ export const APP_NAME: string = "omp";
+ 

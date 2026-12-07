@@ -1,0 +1,31 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Attached-image cards share the attachment card grammar. The thumbnail is the
+   pasted image itself; its trailing remove button always reserves its space. */
+.omp-attach-image {
+  gap: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.omp-attach-image-unavailable {
+  cursor: default;
+}
+
+.omp-attach-image-thumb {
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+.omp-attach-image-dims {
+  color: var(--omp-description-fg);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+}

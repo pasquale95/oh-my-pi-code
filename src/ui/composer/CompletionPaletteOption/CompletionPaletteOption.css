@@ -1,0 +1,64 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-width: 0;
+  padding: var(--omp-s1) var(--omp-s2);
+  border-radius: var(--omp-r-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.omp-palette-primary {
+  min-width: 0;
+  flex: 0 0 auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Names without supporting text can use the whole row, shrinking only when necessary. */
+.omp-palette-primary:last-child {
+  flex-shrink: 1;
+  max-width: none;
+}
+
+/* The argument shape reads as part of the name, dimmed, and yields to it when space runs out. */
+.omp-palette-hint {
+  min-width: 0;
+  flex: 0 2 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--omp-description-fg);
+}
+
+.omp-palette-secondary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}
+
+.omp-palette-item[aria-selected="true"],
+.omp-palette-item:hover {
+  --omp-description-fg: var(--omp-list-active-fg);
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+.omp-palette-item .codicon {
+  flex: 0 0 auto;
+  color: var(--omp-description-fg);
+}
+
+/* Open issues and pull requests show GitHub's green open state; drafts stay dimmed. */
+.omp-palette-item[data-open="true"] .codicon {
+  color: var(--omp-ok-fg);
+}

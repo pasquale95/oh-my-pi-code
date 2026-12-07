@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* One conversation's place in the pane area. It is a flex column like the page root, so the
+   conversation inside fills it, and it clips what a narrow pane cannot show. VS Code rounds the
+   floating view that holds the webview, and the focus frame follows that curve. */
+.omp-pane {
+  --omp-view-radius: var(--vscode-cornerRadius-large, 8px);
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* With two or more panes the focused one wears a thin focus-colored frame. The frame is an
+   overlay that ignores the pointer, because the pane's own backgrounds would hide a border. */
+.omp-pane[data-focused="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--omp-focus-border);
+  border-radius: var(--omp-pane-corners);
+  pointer-events: none;
+}
+
+/* With a tab strip above, the pane area's top edge is inside the view, not at its corners. */
+.omp-tabstrip ~ .omp-panes .omp-pane[data-focused="true"]::after {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}

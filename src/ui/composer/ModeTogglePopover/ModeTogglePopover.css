@@ -1,0 +1,134 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Independent modes read as one settings list, with state carried by switches. */
+.omp-mode-toggle-popover {
+  left: 0;
+  right: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.omp-mode-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--omp-s3);
+  padding: var(--omp-s3) var(--omp-s1);
+  border-radius: var(--omp-r-sm);
+}
+
+.omp-mode-toggle-row:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-mode-toggle-row + .omp-mode-toggle-row {
+  border-top: 1px solid color-mix(in srgb, var(--omp-border) 55%, transparent);
+}
+
+.omp-mode-toggle-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: var(--omp-r-sm);
+  background: var(--omp-code-bg);
+  color: var(--omp-description-fg);
+}
+
+.omp-mode-toggle-row[data-on] .omp-mode-toggle-icon {
+  color: var(--omp-fg);
+  background: color-mix(in srgb, var(--omp-accent-start) 18%, var(--omp-widget-bg));
+}
+.omp-mode-toggle-row[data-unavailable] {
+  color: var(--omp-description-fg);
+}
+
+.omp-mode-toggle-row[data-unavailable]:hover {
+  background: transparent;
+}
+
+.omp-mode-toggle-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.omp-mode-toggle-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--omp-fg);
+  font-weight: 500;
+}
+
+.omp-mode-toggle-description {
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+/* Shared switches retain the same shape and focus treatment in both cards. */
+.omp-ios-switch {
+  flex: 0 0 auto;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--omp-fg) 25%, var(--omp-widget-bg));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--omp-fg) 12%, var(--omp-widget-bg));
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.omp-ios-switch[data-on] {
+  background: var(--omp-accent-start);
+  border-color: transparent;
+}
+
+.omp-ios-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--omp-fg);
+  transition: transform 0.15s ease;
+}
+
+.omp-ios-switch[data-on] .omp-ios-switch-thumb {
+  transform: translateX(14px);
+}
+
+.omp-ios-switch:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.omp-ios-switch:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: 3px;
+}
+
+.omp-ios-switch:disabled {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-ios-switch,
+  .omp-ios-switch-thumb {
+    transition: none;
+  }
+}
+
+.omp-ios-switch:disabled {
+  cursor: not-allowed;
+}

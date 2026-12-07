@@ -1,0 +1,48 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Reasoning stays secondary: the gray card holds a clipped window of a few
+   lines and a hover expand control, mirroring the OUT section's preview. */
+.omp-thinking-body {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0 var(--omp-s3);
+  border: var(--omp-s3) solid transparent;
+  border-inline-width: 0;
+  border-radius: var(--omp-r-sm);
+  outline: 1px solid var(--omp-border);
+  outline-offset: -1px;
+  background: var(--omp-code-bg);
+  font-family: var(--vscode-font-family, sans-serif);
+  font-size: calc(var(--vscode-font-size, 13px) * 0.92);
+  line-height: 1.5;
+}
+
+/* The window clips without a scrollbar; expansion lifts the cap entirely. */
+.omp-thinking-viewport {
+  min-width: 0;
+  max-height: calc(var(--omp-thinking-preview-lines, 5) * 1.5em + 2 * var(--omp-s3));
+  overflow: hidden;
+}
+
+.omp-thinking-viewport[data-expanded="true"] {
+  max-height: none;
+  overflow: visible;
+}
+
+/* The expand control floats at the top right of the card, beside the first line. */
+.omp-thinking-body > .omp-card-actions {
+  top: calc((1.5em - 22px) / 2);
+}
+
+.omp-thinking-body:is(:hover, :focus-within) > .omp-card-actions > .omp-icon-button {
+  opacity: 1;
+}
+
+/* Only actively generated reasoning pins the newest lines at the bottom. */
+[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-viewport {
+  display: flex;
+  flex-direction: column-reverse;
+}

@@ -1,0 +1,457 @@
+/* Self-hosted Schibsted Grotesk and JetBrains Mono (OFL), so the site loads no third-party fonts. */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+/* Brand tokens: the icon runs blue to pink; one cool accent carries links and active states. */
+:root {
+  --omp-ink: #130c26;
+  --omp-brand-line: linear-gradient(90deg, #1e48c8, #7b2fbe 55%, #e0287f);
+  --md-text-font: "Schibsted Grotesk";
+  --md-code-font: "JetBrains Mono";
+  --md-primary-fg-color: var(--omp-ink);
+  --md-primary-fg-color--light: #2a1f4d;
+  --md-primary-fg-color--dark: #0c0718;
+  --md-primary-bg-color: #f3f1fa;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-fg-color: #1b1630;
+  --md-default-fg-color--light: #4d4766;
+  --md-accent-fg-color: #2f44c4;
+  --md-typeset-a-color: #2f44c4;
+  --md-code-bg-color: #f3f1fa;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 258;
+  --md-default-bg-color: var(--omp-ink);
+  --md-default-fg-color: #e9e6f5;
+  --md-default-fg-color--light: #b4aed0;
+  --md-default-fg-color--lighter: #8e87ad;
+  --md-accent-fg-color: #a3b1ff;
+  --md-typeset-a-color: #a3b1ff;
+  --md-code-bg-color: #1d1438;
+  --md-footer-bg-color: #0c0718;
+  --md-footer-bg-color--dark: #08040f;
+  --md-footer-fg-color--lighter: #9a95ad;
+}
+
+/* Tables read at body size rather than the theme's smaller default, and fill the content width so every table lines up. */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
+  display: table;
+  width: 100%;
+}
+
+.md-typeset__table {
+  width: 100%;
+}
+
+/* Header: ink surface with the brand gradient as a single hairline. */
+.md-header {
+  background: var(--omp-ink);
+  box-shadow: none;
+}
+
+.md-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--omp-brand-line);
+}
+
+.md-header__button.md-logo img {
+  height: 1.8rem;
+}
+
+/* Type rhythm: tighter display headings, readable measure, more space above than below. */
+.md-typeset {
+  font-size: 0.76rem;
+  line-height: 1.65;
+}
+
+.md-typeset h1 {
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.8em;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset h2 {
+  font-weight: 650;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 1.8em 0 0.5em;
+}
+
+.md-typeset p,
+.md-typeset ul,
+.md-typeset ol {
+  max-width: 70ch;
+}
+
+/* Recordings and screenshots fill the content width, like code blocks and tables, instead of stopping at the prose measure. */
+.md-typeset p:has(img[src*="assets/images/"], video) {
+  max-width: none;
+}
+
+.md-typeset img[src*="assets/images/"],
+.md-typeset video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.md-typeset a {
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset kbd {
+  font-family: var(--md-code-font);
+}
+
+/* A key chord never breaks across lines. */
+.md-typeset .keys {
+  white-space: nowrap;
+}
+
+/* Browser surfaces follow the palette. */
+::selection {
+  background: color-mix(in srgb, var(--md-accent-fg-color) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+/* Sidebar: section titles quieter than links, active page in the accent. */
+.md-sidebar .md-nav__link {
+  font-size: 0.65rem;
+}
+
+.md-nav--primary .md-nav__item--section > .md-nav__link {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--md-default-fg-color);
+}
+
+.md-nav__link--active {
+  font-weight: 600;
+}
+
+/* Buttons: one radius system (8px controls, 14px panels). */
+.md-typeset .md-button {
+  border-radius: 8px;
+  padding: 0.55em 1.3em;
+  font-weight: 600;
+  border-width: 1px;
+  transition:
+    transform 120ms ease-out,
+    background-color 160ms ease-out;
+}
+
+/* Primary keeps its colors on hover and focus; the theme would otherwise switch to white text. */
+.md-typeset .md-button--primary,
+.md-typeset .md-button--primary:hover,
+.md-typeset .md-button--primary:focus {
+  background: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+  color: var(--omp-ink);
+}
+
+[data-md-color-scheme="default"] .md-typeset .md-button--primary,
+[data-md-color-scheme="default"] .md-typeset .md-button--primary:hover,
+[data-md-color-scheme="default"] .md-typeset .md-button--primary:focus {
+  color: #fff;
+}
+
+/* Secondary buttons: outlined in the accent so they stay readable on both schemes. */
+.md-typeset .md-button:not(.md-button--primary) {
+  color: var(--md-accent-fg-color);
+  border-color: color-mix(in srgb, var(--md-accent-fg-color) 55%, transparent);
+}
+
+.md-typeset .md-button:not(.md-button--primary):hover {
+  color: var(--md-accent-fg-color);
+  background: color-mix(in srgb, var(--md-accent-fg-color) 12%, transparent);
+  border-color: var(--md-accent-fg-color);
+}
+
+.md-typeset .md-button:active {
+  transform: translateY(1px);
+}
+
+/* Home: the page title is the display headline; only the home page has this heading id. */
+.md-typeset h1#oh-my-pi-code {
+  font-size: 2.1rem;
+  line-height: 1.05;
+  margin-bottom: 0.4rem;
+}
+
+/* Home hero: the copy on top, the product recording below at full content width so its text stays readable. */
+.omp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  margin: 1.6rem 0 1rem;
+}
+
+.md-typeset .omp-hero__lead {
+  font-size: 1.1rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  margin: 0 0 0.8rem;
+  color: var(--md-default-fg-color);
+}
+
+.omp-hero__text > p:not(.omp-hero__lead) {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.8rem;
+}
+
+.omp-hero__text .md-button {
+  margin: 0.6rem 0.5rem 0 0;
+}
+
+.omp-hero__media {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.25),
+    0 28px 56px -20px rgb(0 0 0 / 0.55);
+}
+
+/* Let the homepage copy share the full width instead of the default prose measure. */
+h1#oh-my-pi-code ~ p,
+.omp-hero__text > p {
+  max-width: none;
+}
+
+.omp-hero__media p {
+  margin: 0;
+}
+
+/* The enlarged video shows edge to edge, without the white card the lightbox gives inline content. */
+.glightbox-container .gslide-inline {
+  background: none;
+}
+
+.glightbox-container .gslide-inline .ginlined-content {
+  padding: 0;
+}
+
+/* Three steps: the sequence matters, so the numbers stay and lead each row. */
+.md-typeset .omp-steps ol {
+  list-style: none;
+  counter-reset: step;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  max-width: none;
+}
+
+.md-typeset .omp-steps ol > li {
+  counter-increment: step;
+  margin: 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid color-mix(in srgb, var(--md-default-fg-color) 14%, transparent);
+}
+
+.md-typeset .omp-steps li::before {
+  content: counter(step);
+  display: block;
+  font-family: var(--md-code-font);
+  font-size: 0.75rem;
+  color: var(--md-accent-fg-color);
+  margin-bottom: 0.4rem;
+}
+
+/* Features: a two-column index of guides, each a link with one line under it. */
+.md-typeset .omp-features ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem 2.5rem;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  max-width: none;
+}
+
+.md-typeset .omp-features ul > li {
+  margin: 0;
+}
+
+.md-typeset .omp-features li > p {
+  margin: 0;
+}
+
+.md-typeset .omp-features li > p:first-child {
+  font-weight: 650;
+}
+
+.md-typeset .omp-features li > p + p {
+  margin-top: 0.2rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Slash commands: a row of code chips, each a link to its page. */
+.md-typeset .omp-commands p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: none;
+}
+
+.md-typeset .omp-commands a {
+  display: inline-block;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--md-accent-fg-color) 35%, transparent);
+  transition:
+    border-color 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+.md-typeset .omp-commands a:hover {
+  border-color: var(--md-accent-fg-color);
+  background: color-mix(in srgb, var(--md-accent-fg-color) 12%, transparent);
+}
+
+.md-typeset .omp-commands code {
+  background: none;
+  font-size: 0.85em;
+  padding: 0.35em 0.7em;
+  color: var(--md-accent-fg-color);
+}
+
+/* Mobile: stack the grids. */
+@media screen and (max-width: 60em) {
+  .md-typeset .omp-steps ol,
+  .md-typeset .omp-features ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .md-button,
+  .md-typeset .omp-commands a {
+    transition: none;
+  }
+}
+
+/* Marketplace pill buttons shown at the top of the installation page. */
+.omp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.md-typeset .omp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--omp-badge-line);
+  border-radius: 999px;
+  background: var(--omp-badge-bg);
+  color: var(--md-default-fg-color);
+  font-weight: 600;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.md-typeset .omp-badge img {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.md-typeset .omp-badge::after {
+  content: "\2197";
+  opacity: 0.6;
+}
+
+.md-typeset .omp-badge:hover,
+.md-typeset .omp-badge:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--omp-badge-accent);
+  color: var(--md-default-fg-color);
+}
+
+.omp-badge--vscode {
+  --omp-badge-line: #2f5f9a;
+  --omp-badge-bg: rgba(59, 142, 234, 0.12);
+  --omp-badge-accent: #3b8eea;
+}
+
+.omp-badge--openvsx {
+  --omp-badge-line: #6b3a8f;
+  --omp-badge-bg: rgba(166, 14, 229, 0.12);
+  --omp-badge-accent: #a60ee5;
+}
+
+/* Editor logo shown inside a content tab label. */
+.md-typeset .omp-tab-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.4em;
+  vertical-align: -0.15em;
+}
+
+/* Placeholder frame shown where a recording is still to be made. */
+.omp-gif {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4rem;
+  aspect-ratio: 16 / 9;
+  max-width: 36rem;
+  margin: 1.2rem 0;
+  padding: 1.5rem;
+  border: 1px dashed color-mix(in srgb, var(--md-default-fg-color) 25%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--md-default-fg-color) 4%, transparent);
+  text-align: center;
+}
+
+.omp-gif__name {
+  font-family: var(--md-code-font);
+  font-size: 0.8rem;
+  color: var(--md-accent-fg-color);
+}
+
+.omp-gif__brief {
+  max-width: 28rem;
+  font-size: 0.85rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Command names in the sidebar read as code, like the commands in the page text. */
+.md-nav--primary
+  .md-nav__item--nested
+  .md-nav__item--nested
+  > .md-nav
+  > .md-nav__list
+  > .md-nav__item
+  > .md-nav__link {
+  font-family: var(--md-code-font);
+  font-size: 0.6rem;
+}

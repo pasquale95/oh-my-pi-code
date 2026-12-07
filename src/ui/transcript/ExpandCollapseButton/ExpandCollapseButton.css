@@ -1,0 +1,24 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The expand button and its sibling actions float at a section's top right; each section
+   places the row vertically and reveals the buttons on hover, so they never cover text at rest. */
+.omp-card-actions {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.omp-card-actions > .omp-icon-button {
+  border: 1px solid var(--omp-border);
+  background: var(--vscode-editor-background);
+  opacity: 0;
+}
+
+/* Pointing at a floating button swaps its opaque background for the shared icon-button hover. */
+.omp-card-actions > .omp-icon-button:hover:not(:disabled) {
+  background: var(--omp-list-hover-bg);
+}

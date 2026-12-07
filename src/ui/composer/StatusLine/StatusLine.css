@@ -1,0 +1,24 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* One quiet line of inline entries; a line too long for its box ends with an ellipsis. It has no
+   side padding, so the measured width of its entries is all the room it needs. */
+.omp-status-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--omp-description-fg);
+  font-size: var(--omp-font-size, 13px);
+}
+
+/* On its own row, the line starts under the dock's first control. */
+.omp-status-line-below {
+  padding: var(--omp-s1) 0 0;
+}
+
+.omp-status-line-entry + .omp-status-line-entry {
+  margin-inline-start: var(--omp-s2);
+}

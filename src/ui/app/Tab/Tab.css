@@ -1,0 +1,108 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Tabs share the row up to 200px each and shrink to 40px. */
+.omp-tab {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 40px;
+  max-width: 200px;
+  padding-right: var(--omp-s1);
+  border-bottom: 2px solid transparent;
+  color: var(--omp-description-fg);
+}
+
+.omp-tab:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-tab[data-selected="true"] {
+  border-bottom-color: var(--omp-focus-border);
+  color: var(--omp-fg);
+}
+
+.omp-tab-main {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--omp-s2);
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.omp-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The close button stays on the selected tab and appears on the others when pointed at or focused. */
+.omp-tab-close {
+  flex: 0 0 auto;
+  opacity: 0;
+}
+
+.omp-tab[data-selected="true"] .omp-tab-close,
+.omp-tab:hover .omp-tab-close,
+.omp-tab:focus-within .omp-tab-close {
+  opacity: 1;
+}
+
+/* The status dot always takes its place, so the title never moves. */
+.omp-tab-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--omp-ok-fg);
+}
+
+.omp-tab-dot[data-status="running"] {
+  background: var(--omp-focus-border);
+}
+
+.omp-tab-dot[data-status="needs-you"] {
+  background: var(--omp-warning-fg);
+}
+
+.omp-tab-dot[data-status="error"] {
+  background: var(--omp-error-fg);
+}
+
+.omp-tab-dot:is([data-status="running"], [data-status="needs-you"]) {
+  animation: omp-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-tab-dot[data-status] {
+    animation: none;
+  }
+}
+
+/* Narrow unselected tabs drop their close button; at the minimum only the dot remains. */
+@container (max-width: 90px) {
+  .omp-tab:not([data-selected="true"]) .omp-tab-close {
+    display: none;
+  }
+}
+
+@container (max-width: 60px) {
+  .omp-tab-title,
+  .omp-tab-close {
+    display: none;
+  }
+
+  .omp-tab-main {
+    justify-content: center;
+    padding: 0;
+  }
+}

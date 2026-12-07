@@ -1,0 +1,52 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Context ring: a real gauge, not a percentage string. The stroke walks the
+   brand ramp and flips to the warning colour once compaction is close.
+   Hover explains, click opens the stats popup; still not a *control* —
+   compaction happens via auto-compact or the user's own /compact. */
+.omp-context-ring {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--omp-r-sm);
+  color: var(--omp-description-fg);
+}
+
+.omp-context-ring:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-send-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  cursor: pointer;
+}
+
+.omp-send-button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.omp-send-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.omp-send-button[data-action="stop"] {
+  background: var(--omp-error-fg);
+  color: var(--vscode-button-foreground);
+}
