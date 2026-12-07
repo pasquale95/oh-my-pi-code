@@ -20,7 +20,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fakeLogger } from "../../test/fakes/logger";
-import type { ContainerLaunch, ContainerLaunchRequest } from "../ports/cli";
+import {
+  RECOMMENDED_CLI_VERSION,
+  type ContainerLaunch,
+  type ContainerLaunchRequest,
+} from "../ports/cli";
 import type { SettingsStorePort } from "../ports/settings";
 import type { WorkspacePort } from "../ports/workspace";
 import { ContainerLaunchError } from "../protocol/errors";
@@ -57,6 +61,12 @@ interface ContainerSetup {
   readonly remove?: (afterPid: number | undefined) => Promise<void>;
   // How long a replacement waits for the previous container's removal.
   readonly containerRemoveTimeoutMs?: number;
+  // The version the fake CLI reports, on the host or in the image; the recommended release by default.
+  readonly cliVersion?: string;
+  // A command the fake CLI rejects as unknown, as an omp that predates it does.
+  readonly rejectedCommand?: string;
+  // The window's record of warned omp versions; each runtime gets its own by default.
+  readonly warnedCliVersions?: Set<string>;
   // Answers the runtime's list of this tab's running containers, call by call; empty by default.
   readonly running?: (
     call: number,
@@ -186,6 +196,10 @@ async function startRuntime(
     appendFileSync(${JSON.stringify(argumentsFile)}, JSON.stringify(process.argv) + "\\n");
     const send = (frame) => console.log(JSON.stringify(frame));
     const respond = (frame) => {
+      if (frame.type === ${JSON.stringify(setup.rejectedCommand ?? "")}) {
+        send({ type: "response", id: frame.id, command: frame.type, success: false, error: "Unknown command: " + frame.type });
+        return;
+      }
       const data = {
         negotiate_protocol: { protocolVersion: 2 },
         get_state: {
@@ -278,10 +292,11 @@ async function startRuntime(
           args: [cli],
           cwd: workspace.workingFolder,
           env: {},
-          version: "18.12.1",
+          version: setup.cliVersion ?? RECOMMENDED_CLI_VERSION,
         };
       },
     },
+    warnedCliVersions: setup.warnedCliVersions ?? new Set(),
     containerLauncher: {
       launch: async (request) => {
         container.launches.push(request);
@@ -295,7 +310,7 @@ async function startRuntime(
             args: [cli],
             cwd: request.workingFolder,
             env: {},
-            version: "19.4.8",
+            version: setup.cliVersion ?? RECOMMENDED_CLI_VERSION,
           },
           remove: async (afterPid) => {
             container.removed++;
@@ -401,6 +416,39 @@ test.each([false, true])("all workspace roots remain available (resume=%s)", asy
     }
   } finally {
     runtime.dispose();
+  }
+});
+
+test("a fake CLI reporting an older version starts and warns once per version", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "omp-folders-"));
+  temporaryDirectories.push(directory);
+  const repoA = join(directory, "repo-a");
+  // The tabs of one window share the record of warned versions.
+  const warnedCliVersions = new Set<string>();
+  const tab = async (cliVersion: string) =>
+    startRuntime(repoA, [repoA], undefined, false, { cliVersion, warnedCliVersions });
+  const older = await tab("19.0.1");
+  const again = await tab("19.0.1");
+  const newer = await tab("99.0.0");
+  try {
+    await older.runtime.start();
+    await again.runtime.start();
+    await newer.runtime.start();
+
+    expect(older.store.getSnapshot()?.connectionState).toBe("ready");
+    const warnings = [older, again, newer].flatMap(({ notices }) =>
+      notices.filter((notice) => notice.level === "warn"),
+    );
+    expect(warnings).toEqual([
+      {
+        level: "warn",
+        message: expect.stringContaining(`omp 19.0.1 is older than ${RECOMMENDED_CLI_VERSION}`),
+      },
+    ]);
+  } finally {
+    older.runtime.dispose();
+    again.runtime.dispose();
+    newer.runtime.dispose();
   }
 });
 
@@ -640,6 +688,28 @@ test("a resumed host session stays on the host", async () => {
     expect(container.locates).toBe(1);
     expect(container.launches).toHaveLength(0);
     expect(store.getSnapshot()?.container).toEqual({ isAvailable: true, isEnabled: false });
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test("an older omp in the container image warns to rebuild the image, not to run omp update", async () => {
+  const home = await realTemporaryDirectory();
+  const repoA = join(home, "repo-a");
+  const { runtime, notices } = await startRuntime(repoA, [repoA], undefined, false, {
+    home,
+    settings: { ...IMAGE, "omp.container.enabled": true },
+    cliVersion: "19.0.2",
+  });
+  try {
+    await runtime.start();
+
+    // Container mode can add its own warnings, so look only at the version one.
+    const warnings = notices.filter((notice) => notice.message.includes("is older than"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]!.level).toBe("warn");
+    expect(warnings[0]!.message).toContain("Rebuild the image");
+    expect(warnings[0]!.message).not.toContain("omp update");
   } finally {
     runtime.dispose();
   }
@@ -1632,6 +1702,100 @@ test("omp exiting before it is ready names its last error line in the popup", as
       level: "error",
       message: expect.stringContaining(": fatal: bad config"),
     });
+  } finally {
+    runtime.dispose();
+  }
+});
+
+test.each([
+  ["an older host omp", false, "19.0.1", "omp update --stable"],
+  ["an older image", true, "19.0.1", "Rebuild the image"],
+  ["the recommended omp", false, RECOMMENDED_CLI_VERSION, undefined],
+] as const)(
+  "a startup that fails after the handshake with %s gives the matching update advice",
+  async (_case, inContainer, cliVersion, advice) => {
+    // Arrange: omp negotiates protocol v2, then rejects the first startup command it does not know.
+    const home = await realTemporaryDirectory();
+    const repoA = join(home, "repo-a");
+    const { runtime, store, notices } = await startRuntime(repoA, [repoA], undefined, false, {
+      home,
+      cliVersion,
+      rejectedCommand: "set_event_filter",
+      ...(inContainer ? { settings: { ...IMAGE, "omp.container.enabled": true } } : {}),
+    });
+    try {
+      // Act
+      await runtime.start();
+
+      // Assert: the failure keeps omp's error and adds advice only for an older omp.
+      const error = store.getSnapshot()?.connectionError ?? "";
+      const popup = notices.find((notice) => notice.level === "error")?.message ?? "";
+      expect(store.getSnapshot()?.connectionState).toBe("dead");
+      expect(error).toContain("Unknown command: set_event_filter");
+      for (const message of [error, popup]) {
+        if (advice) {
+          expect(message).toContain(advice);
+        } else {
+          expect(message).not.toContain("omp update");
+          expect(message).not.toContain("Rebuild the image");
+        }
+      }
+    } finally {
+      runtime.dispose();
+    }
+  },
+);
+
+test("the host and the container warnings for one omp version both show", async () => {
+  const home = await realTemporaryDirectory();
+  const repoA = join(home, "repo-a");
+  const warnedCliVersions = new Set<string>();
+  const host = await startRuntime(repoA, [repoA], undefined, false, {
+    home,
+    cliVersion: "19.0.1",
+    warnedCliVersions,
+  });
+  const inContainer = await startRuntime(repoA, [repoA], undefined, false, {
+    home,
+    cliVersion: "19.0.1",
+    warnedCliVersions,
+    settings: { ...IMAGE, "omp.container.enabled": true },
+  });
+  try {
+    await host.runtime.start();
+    await inContainer.runtime.start();
+
+    const versionWarning = (notices: { level: string; message: string }[]) =>
+      notices.filter((notice) => notice.message.includes("is older than"));
+    expect(versionWarning(host.notices)).toEqual([
+      { level: "warn", message: expect.stringContaining("omp update --stable") },
+    ]);
+    expect(versionWarning(inContainer.notices)).toEqual([
+      { level: "warn", message: expect.stringContaining("Rebuild the image") },
+    ]);
+  } finally {
+    host.runtime.dispose();
+    inContainer.runtime.dispose();
+  }
+});
+
+test("an older omp without a model keeps the configuration message, with no update advice", async () => {
+  const home = await realTemporaryDirectory();
+  const repoA = join(home, "repo-a");
+  const { runtime, store, argumentsFile } = await startRuntime(repoA, [repoA], undefined, false, {
+    home,
+    cliVersion: "19.0.1",
+  });
+  await writeFile(
+    join(dirname(argumentsFile), "cli.ts"),
+    'console.error("no models available"); process.exit(1);',
+  );
+  try {
+    await runtime.start();
+
+    expect(store.getSnapshot()?.connectionError).toBe(
+      "omp has no model configured. Configure omp separately, then restart.",
+    );
   } finally {
     runtime.dispose();
   }

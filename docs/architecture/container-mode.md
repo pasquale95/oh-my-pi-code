@@ -56,7 +56,7 @@ sequenceDiagram
     S-->>C: RPC frames on stdin
 ```
 
-- **Version check.** It runs on every start, so a rebuilt image under the same tag is checked. It has no short timeout, because the first run can pull the image, and it is cancelled when the tab closes. An omp older than the minimum, or any runtime failure, stops the start.
+- **Version check.** It runs on every start, so a rebuilt image under the same tag is checked. It has no short timeout, because the first run can pull the image, and it is cancelled when the tab closes. Any runtime failure stops the start. An omp older than the recommended release starts with a warning that asks for a newer image.
 - **Create.** The container gets a random name per launch. The extension passes no host environment itself except the home folder and the colour variables; variables the runtime adds from its own configuration, such as Docker or Podman proxy settings, still reach the container. The omp arguments follow the image: the same ones as in host mode, plus the user's additional arguments.
 - **Start.** The process the extension owns is the runtime's attached start. Its stdin and stdout carry the RPC frames, exactly like the host binary.
 - **Folders.** A window with no folder fails the start, and so does a working folder that does not exist or that the container would not see at the same path. The launcher never falls back to the home folder, and never adds a mount for the working folder.
@@ -213,7 +213,8 @@ Startup failures appear in the chat. The popup shows the cause and, when availab
 | Failure | Result |
 | --- | --- |
 | No image, no folder, missing working folder | The start fails with a message that names the fix |
-| Image too old, missing image, stopped daemon, missing runtime | The start fails with the runtime's output |
+| Missing image, stopped daemon, missing runtime | The start fails with the runtime's output |
+| Image with an older omp | The start goes on with a warning; if omp then fails, the error suggests a newer image |
 | Mount parse error | The start fails and names the entry |
 | Missing mount source or workspace folder | The entry is skipped with a warning, and the start goes on |
 | Host omp missing with host credentials on, broker failure | The start fails through the same path |

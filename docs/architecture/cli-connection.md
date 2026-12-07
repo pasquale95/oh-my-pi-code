@@ -33,7 +33,7 @@ flowchart TD
     B --> OK
     D --> OK
     E --> OK
-    OK -->|older than the minimum| T[Error: CLI too old]
+    OK -->|older than recommended| T[Warning: update suggested, the CLI still starts]
 ```
 
 | Rule | Why |
@@ -50,11 +50,12 @@ When nothing is found, the chat shows a setup screen and the extension stays loa
 
 ## Version requirement
 
-The extension is built against a fixed `omp` release and needs the native structured question dialogs it introduced.
+The extension is built and tested against one `omp` release. The version check only warns; it never stops a CLI from starting.
 
-- Discovery rejects a CLI older than the minimum supported version before starting it, naming the found version and the update command. This relies on the version the binary prints.
+- Discovery reads the version the binary prints. When it is older than the recommended release, the extension warns once per mode and version in the window, and the CLI still starts.
+- An older CLI can still be incompatible: it can fail the protocol v2 handshake, or reject a command the extension sends during startup or later. When a start fails on an older CLI, or the handshake fails, the error adds how to update: `omp update --stable` on the host, a newer image in a container.
 - During connection the extension asks the CLI to turn on structured questions. If the CLI refuses, or does not understand the request, the connection fails with a message asking the user to update `omp`.
-- The protocol has no capability negotiation. Message size limits and chunking are negotiated, but nothing reports which commands a version supports. The extension therefore requires one baseline version instead of guessing feature by feature.
+- The protocol has no capability negotiation. Message size limits and chunking are negotiated, but nothing reports which commands a version supports. The extension therefore recommends one baseline version instead of guessing feature by feature.
 
 ## Starting the CLI
 

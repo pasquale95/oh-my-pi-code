@@ -122,12 +122,13 @@ describe("ProcessCliLocatorAdapter", () => {
   });
 
   test.skipIf(process.platform === "win32")(
-    "rejects a CLI older than the minimum version",
+    "locates a CLI older than the recommended version and reports its version",
     async () => {
       const dir = temporaryDir();
       const file = path.join(dir, "omp");
       script(file, "echo omp/19.2.1");
-      await expect(new ProcessCliLocatorAdapter().locate(file)).rejects.toThrow("too old");
+      const spec = await new ProcessCliLocatorAdapter().locate(file);
+      expect(spec.version).toBe("19.2.1");
     },
   );
 

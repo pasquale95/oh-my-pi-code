@@ -109,17 +109,13 @@ describe("version check", () => {
     expect(launch.spec.version).toBe("19.4.8");
   });
 
-  test("rejects an omp older than the minimum, naming version and image", async () => {
+  test("creates a container for an older omp and reports its version", async () => {
     writeFileSync(join(dir, "run.out"), "omp/19.2.9\n");
 
-    const error = await launcher()
-      .launch(request())
-      .catch((e: unknown) => e);
+    const launch = await launcher().launch(request());
 
-    expect(error).toBeInstanceOf(ContainerLaunchError);
-    expect((error as Error).message).toContain("19.2.9");
-    expect((error as Error).message).toContain("omp:test");
-    expect(existsSync(join(dir, "argv.create"))).toBe(false);
+    expect(launch.spec.version).toBe("19.2.9");
+    expect(existsSync(join(dir, "argv.create"))).toBe(true);
   });
 
   test("a failing check carries the runtime's stderr and never creates", async () => {

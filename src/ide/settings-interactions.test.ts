@@ -168,6 +168,7 @@ for (const disposed of [false, true]) {
       };
       const runtime = new SessionRuntime({
         settings,
+        warnedCliVersions: new Set(),
         workspace: {
           workingFolder: "/workspace",
           isWorkingFolderLocal: true,

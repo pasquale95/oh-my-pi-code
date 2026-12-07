@@ -208,6 +208,8 @@ async function activateTrusted(
     logger.child("broker"),
   );
   const containerLauncher = new ProcessContainerLauncherAdapter(logger.child("container"));
+  // Every tab of the window shares which older omp versions it already warned about.
+  const warnedCliVersions = new Set<string>();
 
   // The saved layout and session files are one record, so tabs updating at once never overwrite
   // each other's entries.
@@ -279,6 +281,7 @@ async function activateTrusted(
       conversationId: id,
       containerLauncher,
       authBroker,
+      warnedCliVersions,
       // omp records the microphone of the machine it runs on, which in a remote window is not the user's.
       isDictationAvailable: env.env.remoteName === undefined,
     });
