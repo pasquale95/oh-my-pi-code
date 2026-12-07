@@ -7,12 +7,13 @@ import { access, mkdir, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type {
-  AuthBrokerPort,
-  CliLocatorPort,
-  CliSpec,
-  ContainerLaunch,
-  ContainerLauncherPort,
+import {
+  RECOMMENDED_CLI_VERSION,
+  type AuthBrokerPort,
+  type CliLocatorPort,
+  type CliSpec,
+  type ContainerLaunch,
+  type ContainerLauncherPort,
 } from "../ports/cli";
 import type { EditorHostPort } from "../ports/editor";
 import type { HostToolHandlerPort, HostUriHandlerPort } from "../ports/host-bridge";
@@ -40,6 +41,7 @@ import {
 } from "../protocol/errors";
 import type { HostDelta, HostSnapshot } from "../protocol/host-state";
 import type { ConversationIntent } from "../protocol/webview-messages";
+import { isOlderVersion } from "../rpc/cli-candidates";
 import { OmpClient } from "../rpc/client";
 import {
   containerSessionDir,
@@ -68,6 +70,9 @@ const CONTAINER_REMOVE_TIMEOUT_MS = 10_000;
 
 // How often a reopened tab asks the runtime whether its last container is gone.
 const CONTAINER_POLL_MS = 500;
+
+// omp versions already warned about as older than the recommended release, shared by every tab of the window.
+const warnedCliVersions = new Set<string>();
 
 /** A container whose session was disposed, which must be gone before the tab launches again. */
 interface PreviousContainer {
@@ -780,6 +785,7 @@ export class SessionRuntime {
     if (!cliSpec) {
       return false;
     }
+    this.#warnIfOutdated(cliSpec.version);
 
     // Spawn the CLI and watch for an early exit.
     const launched = await this.#startTransport(cliSpec);
@@ -1231,6 +1237,27 @@ export class SessionRuntime {
     }
 
     return cliSpec;
+  }
+
+  /**
+   * Warns once per omp version and window that the CLI is older than the
+   * release the extension is built for. The CLI still starts: only the
+   * protocol handshake decides whether it can be used.
+   *
+   * @param version the version the located CLI or image reported
+   */
+  #warnIfOutdated(version: string): void {
+    if (!isOlderVersion(version, RECOMMENDED_CLI_VERSION) || warnedCliVersions.has(version)) {
+      return;
+    }
+    warnedCliVersions.add(version);
+    this.options.notifier.warn(
+      l10n.t(
+        "omp {0} is older than {1}, the version this extension is built for. Some features may not work. Update with `omp update --stable`.",
+        version,
+        RECOMMENDED_CLI_VERSION,
+      ),
+    );
   }
 
   /**

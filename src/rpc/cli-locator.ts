@@ -6,15 +6,9 @@ import { accessSync, constants, existsSync, readFileSync, statSync } from "node:
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { MIN_CLI_VERSION, type CliLocatorPort, type CliSpec } from "../ports/cli";
+import { type CliLocatorPort, type CliSpec } from "../ports/cli";
 import { CliNotFoundError } from "../protocol/errors";
-import {
-  CANDIDATE_SOURCE,
-  candidatesFor,
-  isOlderVersion,
-  parseVersion,
-  type CliCandidate,
-} from "./cli-candidates";
+import { CANDIDATE_SOURCE, candidatesFor, parseVersion, type CliCandidate } from "./cli-candidates";
 
 const execFileAsync = promisify(execFile);
 const VERSION_PROBE_TIMEOUT_MS = 5000;
@@ -287,12 +281,6 @@ export class ProcessCliLocatorAdapter implements CliLocatorPort {
             `omp.cliPath "${cliPath}" is not a working omp CLI. Fix or clear the setting, then restart.`,
           )
         : new CliNotFoundError();
-    }
-    // Reject a CLI older than the supported baseline before it starts.
-    if (isOlderVersion(spec.version, MIN_CLI_VERSION)) {
-      throw new CliNotFoundError(
-        `omp ${spec.version} is too old. Update to ${MIN_CLI_VERSION} or later with \`omp update --stable\`, then restart.`,
-      );
     }
     return spec;
   }

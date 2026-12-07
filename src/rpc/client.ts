@@ -314,7 +314,7 @@ export class OmpClient implements Disposable {
         this.#failHandshake(
           new RpcCommandError(
             "protocol_negotiation_failed",
-            "omp does not advertise the required protocol v2 limits",
+            "omp does not advertise the required protocol v2 limits. Update omp with `omp update --stable`, then restart.",
           ),
         );
 
@@ -339,7 +339,10 @@ export class OmpClient implements Disposable {
     if (frame.type === "response" && frame.command === "negotiate_protocol") {
       if (!isNegotiateProtocolResponse(frame, this.#negotiationId)) {
         this.#failHandshake(
-          new RpcCommandError("protocol_negotiation_failed", "omp protocol v2 negotiation failed"),
+          new RpcCommandError(
+            "protocol_negotiation_failed",
+            "omp protocol v2 negotiation failed. Update omp with `omp update --stable`, then restart.",
+          ),
         );
 
         return;

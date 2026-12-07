@@ -5,7 +5,7 @@ description: Use when asked to upgrade, update or bump the omp CLI (oh-my-pi, th
 
 # Upgrading omp
 
-The extension targets exactly one omp release. That release is pinned in several places, and two of them (the patch files and the minimum CLI version) do not update themselves. An upgrade is done when every pin names the new release, the patches apply, and the extension still speaks the CLI's protocol.
+The extension targets exactly one omp release. That release is pinned in several places, and two of them (the patch files and the recommended CLI version) do not update themselves. An upgrade is done when every pin names the new release, the patches apply, and the extension still speaks the CLI's protocol.
 
 ## Contents
 
@@ -23,7 +23,7 @@ Dependabot ignores `omp` and `@oh-my-pi/*` on purpose, so nothing moves these pi
 | omp source tag | `package.json` `devDependencies.omp` (`github:can1357/oh-my-pi#vX.Y.Z`) | The build bundles the tool-card renderer from this checkout and fails with `omp source is X but @oh-my-pi/pi-coding-agent is Y` when the two differ. |
 | Patches | `package.json` `patchedDependencies` keys and paths, and the file names in `patches/` | See [The patches](#the-patches). |
 | Lockfile | `bun.lock` | CI installs with `--frozen-lockfile`, so the lockfile is part of the change. |
-| Minimum CLI | `MIN_CLI_VERSION` in `src/ports/cli.ts` | Set it to the new release: the extension is typed and tested against that release only. |
+| Recommended CLI | `RECOMMENDED_CLI_VERSION` in `src/ports/cli.ts` | Set it to the new release: the extension is typed and tested against that release only, and warns users on an older omp. |
 | Test fixtures | fake `omp --version` output and `version:` fields in `src/**/*.test.ts` | Found by the version search in step 7. |
 | Docs | "omp X or later" in `README.md`, `CONTRIBUTING.md`, `docs/getting-started/installation.md`, `docs/reference/troubleshooting.md` | Found by the version search in step 7. |
 
@@ -40,9 +40,9 @@ Two gates stop the work for the user: step 3 always, step 6 when the source diff
 4. **Snapshot the old source.** Copy the source of the packages the extension imports and of the tool-card renderer, so step 6 can diff it: `rm -rf /tmp/omp-old && mkdir /tmp/omp-old && for p in pi-coding-agent pi-wire pi-agent-core pi-utils; do cp -R node_modules/@oh-my-pi/$p/src /tmp/omp-old/$p; done && cp -R node_modules/omp/packages/collab-web/src/tool-render /tmp/omp-old/tool-render`.
 5. **Move the pins and install.** Change every `@oh-my-pi/*` version and the `omp` tag in `package.json`. Rename each patch with `git mv` to the new version and update its `patchedDependencies` key and path. Run `bun install`. If a patch does not apply, rebuild it as described in [The patches](#the-patches).
 6. **Diff what the extension uses.** For each package, run `git diff --no-index --stat /tmp/omp-old/<p> node_modules/@oh-my-pi/<p>/src`, then read the full diff of the imported modules and of `modes/rpc/`. Read the full renderer diff too: `git diff --no-index /tmp/omp-old/tool-render node_modules/omp/packages/collab-web/src/tool-render`. Both trees carry the patches, so patch hunks do not show up as changes. A breaking change that step 2 missed goes back to the user as in step 3. Then run `bun run typecheck` and fix the code for the changes the user approved.
-7. **Move the other pins.** Set `MIN_CLI_VERSION` to the new release. Search for the old version with `rg -l -F '<old>' -g '!bun.lock' -g '!CHANGELOG.md'` and update each hit that means the omp release (test fixtures, docs). Leave other packages that happen to share the version number alone. Update docs only where the upgrade changed what they describe.
+7. **Move the other pins.** Set `RECOMMENDED_CLI_VERSION` to the new release. Search for the old version with `rg -l -F '<old>' -g '!bun.lock' -g '!CHANGELOG.md'` and update each hit that means the omp release (test fixtures, docs). Leave other packages that happen to share the version number alone. Update docs only where the upgrade changed what they describe.
 8. **Changelog.** Add a line under `## [Unreleased]` in `CHANGELOG.md` for each change from step 3 that users can see. The version bump alone gets no entry, as in earlier upgrades.
-9. **Verify.** Run the checks listed in `AGENTS.md` (Workflow): typecheck, lint, check-layers, knip, check-css, test, then `bun run build`, which runs the omp source and npm version check and bundles the patched code. Run `bun run lint:md` and `bun run docs:build` when docs changed. Last, ask the user to test in VS Code, with their own `omp` updated to the new release (`omp update --stable`), because an older local CLI fails the minimum-version check at once.
+9. **Verify.** Run the checks listed in `AGENTS.md` (Workflow): typecheck, lint, check-layers, knip, check-css, test, then `bun run build`, which runs the omp source and npm version check and bundles the patched code. Run `bun run lint:md` and `bun run docs:build` when docs changed. Last, ask the user to test in VS Code, with their own `omp` updated to the new release (`omp update --stable`), because an older local CLI only gets a warning and hides real incompatibilities.
 
 ## The patches
 

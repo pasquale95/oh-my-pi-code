@@ -5,14 +5,13 @@ import * as l10n from "@vscode/l10n";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
-  MIN_CLI_VERSION,
   type ContainerLaunch,
   type ContainerLauncherPort,
   type ContainerLaunchRequest,
 } from "../ports/cli";
 import type { LoggerPort } from "../ports/platform";
 import { ContainerLaunchError, errorMessage } from "../protocol/errors";
-import { isOlderVersion, parseVersion } from "./cli-candidates";
+import { parseVersion } from "./cli-candidates";
 import { buildMountArgs } from "./container-mounts";
 
 const STDERR_TAIL_LINES = 50;
@@ -331,11 +330,11 @@ export class ProcessContainerLauncherAdapter implements ContainerLauncherPort {
   }
 
   /**
-   * Runs the image's `omp --version` and rejects an image that is unreadable or too old.
+   * Runs the image's `omp --version` and rejects an image that does not report a version.
    *
    * @param request the container to launch
    * @returns the image's omp version
-   * @throws ContainerLaunchError when the check fails or the version is too old
+   * @throws ContainerLaunchError when the check fails or the image reports no version
    * @throws Error named AbortError when the signal aborts
    */
   async #checkVersion(request: ContainerLaunchRequest): Promise<string> {
@@ -357,22 +356,12 @@ export class ProcessContainerLauncherAdapter implements ContainerLauncherPort {
       );
     }
 
-    // Reject an image that does not report an omp version, or reports an old one.
+    // Reject an image that does not report an omp version.
     const version = parseVersion(result.stdout);
     if (version === undefined) {
       throw new ContainerLaunchError(
         l10n.t("Image {0} does not report an omp version.", request.image),
         tail(result.stderr),
-      );
-    }
-    if (isOlderVersion(version, MIN_CLI_VERSION)) {
-      throw new ContainerLaunchError(
-        l10n.t(
-          "omp {0} in image {1} is too old; omp {2} or newer is required.",
-          version,
-          request.image,
-          MIN_CLI_VERSION,
-        ),
       );
     }
 

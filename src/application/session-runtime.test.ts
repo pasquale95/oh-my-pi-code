@@ -20,7 +20,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fakeLogger } from "../../test/fakes/logger";
-import type { ContainerLaunch, ContainerLaunchRequest } from "../ports/cli";
+import {
+  RECOMMENDED_CLI_VERSION,
+  type ContainerLaunch,
+  type ContainerLaunchRequest,
+} from "../ports/cli";
 import type { SettingsStorePort } from "../ports/settings";
 import type { WorkspacePort } from "../ports/workspace";
 import { ContainerLaunchError } from "../protocol/errors";
@@ -57,6 +61,8 @@ interface ContainerSetup {
   readonly remove?: (afterPid: number | undefined) => Promise<void>;
   // How long a replacement waits for the previous container's removal.
   readonly containerRemoveTimeoutMs?: number;
+  // The version the located host CLI reports; the recommended release by default.
+  readonly cliVersion?: string;
   // Answers the runtime's list of this tab's running containers, call by call; empty by default.
   readonly running?: (
     call: number,
@@ -278,7 +284,7 @@ async function startRuntime(
           args: [cli],
           cwd: workspace.workingFolder,
           env: {},
-          version: "18.12.1",
+          version: setup.cliVersion ?? RECOMMENDED_CLI_VERSION,
         };
       },
     },
@@ -401,6 +407,35 @@ test.each([false, true])("all workspace roots remain available (resume=%s)", asy
     }
   } finally {
     runtime.dispose();
+  }
+});
+
+test("an older omp starts and warns once per version", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "omp-folders-"));
+  temporaryDirectories.push(directory);
+  const repoA = join(directory, "repo-a");
+  const older = await startRuntime(repoA, [repoA], undefined, false, { cliVersion: "19.0.1" });
+  const again = await startRuntime(repoA, [repoA], undefined, false, { cliVersion: "19.0.1" });
+  const newer = await startRuntime(repoA, [repoA], undefined, false, { cliVersion: "99.0.0" });
+  try {
+    await older.runtime.start();
+    await again.runtime.start();
+    await newer.runtime.start();
+
+    expect(older.store.getSnapshot()?.connectionState).toBe("ready");
+    const warnings = [older, again, newer].flatMap(({ notices }) =>
+      notices.filter((notice) => notice.level === "warn"),
+    );
+    expect(warnings).toEqual([
+      {
+        level: "warn",
+        message: expect.stringContaining(`omp 19.0.1 is older than ${RECOMMENDED_CLI_VERSION}`),
+      },
+    ]);
+  } finally {
+    older.runtime.dispose();
+    again.runtime.dispose();
+    newer.runtime.dispose();
   }
 });
 

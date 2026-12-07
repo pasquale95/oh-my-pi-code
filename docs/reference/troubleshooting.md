@@ -5,7 +5,7 @@ If the chat does not open, stops responding, or reports a sign-in or model error
 ## Table of contents <!-- omit in toc -->
 
 - [The chat shows a setup screen](#the-chat-shows-a-setup-screen)
-- [omp is too old](#omp-is-too-old)
+- [omp is older than recommended](#omp-is-older-than-recommended)
 - [omp fails to start](#omp-fails-to-start)
 - [omp stopped](#omp-stopped)
 - [A container does not start](#a-container-does-not-start)
@@ -24,9 +24,9 @@ The setup screen appears when `omp` never connected. This happens when `omp` is 
 
 If the setting `omp.autoStart` is off, `omp` does not start when the window opens. Click **Connect**, or run **Restart CLI** from the Command Palette. See [How the extension finds omp](../getting-started/installation.md#how-the-extension-finds-omp).
 
-## omp is too old
+## omp is older than recommended
 
-The extension needs `omp` 19.4.8 or later. With an older version the connection fails with a message that names the version it found and how to update.
+The extension is built for `omp` 19.4.8. An older version still starts, with a warning that names the version it found, but some features may not work. A version too old to speak the extension's protocol fails to connect, with a message that asks you to update.
 
 1. Run `omp --version` in a terminal to see your version.
 2. Update a compiled install with `omp update --stable`.
