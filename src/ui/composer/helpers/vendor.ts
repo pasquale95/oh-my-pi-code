@@ -4,6 +4,7 @@
 import type { IconType } from "@lobehub/icons";
 import AlibabaCloud from "@lobehub/icons/es/AlibabaCloud/components/Color";
 import Anthropic from "@lobehub/icons/es/Anthropic/components/Mono";
+import Antigravity from "@lobehub/icons/es/Antigravity/components/Color";
 import Arcee from "@lobehub/icons/es/Arcee/components/Color";
 import Aws from "@lobehub/icons/es/Aws/components/Color";
 import Azure from "@lobehub/icons/es/Azure/components/Color";
@@ -104,8 +105,9 @@ export function vendorOf(modelName: string | undefined): Vendor | undefined {
  * Identity for a PROVIDER — who bills for the model, as opposed to the
  * vendor table above (who made it). Keyed on provider-id substrings from
  * pi-catalog's hosts; order matters, so specific keys come first
- * ("opencode-go" must match before a hypothetical generic "open…", and
- * "github-copilot" before "github"). Unmatched providers (chutes, zenmux,
+ * ("opencode-go" must match before a hypothetical generic "open…",
+ * "github-copilot" before "github", and "google-antigravity" before
+ * "google"). Unmatched providers (chutes, zenmux,
  * kilo, umans, xiaomi, …) return undefined and callers fall back to the
  * neutral chip.
  */
@@ -121,6 +123,7 @@ const PROVIDERS: readonly (Vendor & { readonly key: string })[] = [
   { key: "bedrock", mark: Bedrock, name: "Bedrock" },
   { key: "aws", mark: Aws, name: "AWS" },
   { key: "vertex", mark: VertexAI, name: "Vertex AI" },
+  { key: "antigravity", mark: Antigravity, name: "Antigravity" },
   { key: "anthropic", mark: Anthropic, name: "Anthropic" },
   { key: "zhipu", mark: Zhipu, name: "Zhipu" },
   { key: "zai", mark: ZAI, name: "Z.ai" },

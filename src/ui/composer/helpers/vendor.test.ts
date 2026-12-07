@@ -15,6 +15,8 @@ describe("providerIconOf", () => {
     expect(providerIconOf("ollama-cloud")?.name).toBe("OLLAMA-CLOUD");
     expect(providerIconOf("ollama")?.name).toBe("Ollama");
     expect(providerIconOf("lm-studio")?.name).toBe("LM Studio");
+    expect(providerIconOf("google-antigravity")?.name).toBe("Antigravity");
+    expect(providerIconOf("google")?.name).toBe("Google");
   });
 
   test("is case-insensitive on the provider id", () => {

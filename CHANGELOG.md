@@ -8,6 +8,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 - Sending only `.` or `c` continues the agent, as in the omp terminal, instead of sending them as a message. omp's Continue Shortcuts setting controls which texts do this.
 - The settings page shows the extension version next to the logo.
+- Antigravity models show the Antigravity logo instead of the Google one.
 
 ### Changed
 
