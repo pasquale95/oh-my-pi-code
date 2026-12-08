@@ -2,7 +2,7 @@
   "name": "oh-my-pi-code",
   "displayName": "Oh My Pi Code",
   "description": "Chat with the oh-my-pi (omp) coding agent from a sidebar and answer its questions inline.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "pasquale95",
   "license": "MIT",
   "homepage": "https://pasquale95.github.io/oh-my-pi-code/",

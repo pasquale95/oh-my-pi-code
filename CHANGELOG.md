@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+
 ### Added
 
 - A subagent row shows the programs its bash call runs, such as `rg · sed`, next to its intent ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
