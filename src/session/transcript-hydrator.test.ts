@@ -486,3 +486,56 @@ describe("selectVisiblePath", () => {
     expect(ids(result.earlier)).toEqual(["u1"]);
   });
 });
+
+test("a job_result entry gives the call that started the job its final output", async () => {
+  const call = (id: string, parentId: string, text: string, state: string) => ({
+    type: "message",
+    id,
+    parentId,
+    timestamp: "2026-01-01T00:00:00.000Z",
+    message: {
+      role: "toolResult",
+      toolCallId: "tc1",
+      toolName: "bash",
+      content: [{ type: "text", text }],
+      details: { async: { state } },
+      isError: false,
+      timestamp: 1,
+    },
+  });
+  const jobResult = (id: string, parentId: string, toolCallId: string, text: string) => ({
+    type: "custom",
+    id,
+    parentId,
+    timestamp: "2026-01-01T00:00:00.000Z",
+    customType: "job_result",
+    data: {
+      toolCallId,
+      toolName: "bash",
+      result: {
+        content: [{ type: "text", text }],
+        details: { async: { state: "completed" } },
+        isError: false,
+      },
+    },
+  });
+  const { hydrator, transcript } = buildHydrator([
+    {
+      leafId: "j2",
+      entries: [
+        userEntry("u1", null, "run the tests"),
+        call("r1", "u1", "Started job", "running"),
+        jobResult("j1", "r1", "tc1", "12 pass"),
+        // A frame for a call that is not on the path is ignored.
+        jobResult("j2", "j1", "elsewhere", "unrelated"),
+      ],
+    },
+  ]);
+
+  await hydrator.rehydrate();
+
+  expect(transcript.entries.map((entry) => entry.id)).toEqual(["u1", "r1"]);
+  expect(transcript.entries[1]).toMatchObject({
+    message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } },
+  });
+});

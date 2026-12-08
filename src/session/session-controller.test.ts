@@ -2175,6 +2175,105 @@ describe("SessionController — live transcript events", () => {
     expect(controller.snapshot().activeTools).toHaveLength(0);
   });
 
+  test("a background job's last frame settles the card of the call that started it", async () => {
+    const { controller, transport } = await connectedHarness();
+    const running = {
+      content: [{ type: "text", text: "Started job bun-test" }],
+      details: { async: { state: "running" } },
+    };
+    transport.emitFrame({
+      type: "tool_execution_start",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+    });
+    transport.emitFrame({
+      type: "tool_execution_end",
+      toolCallId: "tc1",
+      toolName: "bash",
+      result: running,
+    });
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        ...running,
+        timestamp: 1,
+      },
+    });
+
+    // The job finishes after the call returned: the frame replaces the row and never revives the call.
+    transport.emitFrame({
+      type: "tool_execution_update",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+      partialResult: {
+        content: [{ type: "text", text: "12 pass" }],
+        details: { async: { state: "completed" } },
+      },
+    });
+
+    const snapshot = controller.snapshot();
+    expect(snapshot.activeTools).toHaveLength(0);
+    expect(snapshot.entries).toHaveLength(1);
+    expect(snapshot.entries[0]).toMatchObject({
+      message: { role: "toolResult", content: [{ text: "12 pass" }], isError: false },
+    });
+  });
+
+  test("a job that settles while omp holds the call's result back still shows its final output", async () => {
+    const { controller, transport } = await connectedHarness();
+    const running = {
+      content: [{ type: "text", text: "Started job bun-test" }],
+      details: { async: { state: "running" } },
+    };
+    transport.emitFrame({
+      type: "tool_execution_start",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+    });
+    transport.emitFrame({
+      type: "tool_execution_end",
+      toolCallId: "tc1",
+      toolName: "bash",
+      result: running,
+    });
+
+    // omp writes the result after every earlier parallel call has one, so the job can finish first.
+    transport.emitFrame({
+      type: "tool_execution_update",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+      partialResult: {
+        content: [{ type: "text", text: "12 pass" }],
+        details: { async: { state: "completed" } },
+      },
+    });
+    expect(controller.snapshot().activeTools).toHaveLength(0);
+
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        ...running,
+        timestamp: 1,
+      },
+    });
+
+    const snapshot = controller.snapshot();
+    expect(snapshot.activeTools).toHaveLength(0);
+    expect(snapshot.entries[0]).toMatchObject({
+      message: { role: "toolResult", content: [{ text: "12 pass" }], isError: false },
+    });
+  });
+
   test("subagent progress persists after its terminal lifecycle event", async () => {
     const { controller, transport } = await connectedHarness();
     transport.emitFrame({

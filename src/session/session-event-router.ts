@@ -213,10 +213,23 @@ export class SessionEventRouter {
       case "message_update":
       case "message_end":
       case "tool_execution_start":
-      case "tool_execution_update":
         this.#handleTranscript(event);
 
         return;
+      // A call that already returned reports its background job; the job's last frame settles its card.
+      case "tool_execution_update": {
+        const settled = this.transcript.activeTools.has(event.toolCallId)
+          ? undefined
+          : this.transcript.settleJob(event.toolCallId, event.partialResult);
+        if (settled) {
+          this.emit({ kind: "entryReplaced", entry: settled });
+
+          return;
+        }
+        this.#handleTranscript(event);
+
+        return;
+      }
       // omp sends no state frame for direct or nested Todo changes, so read the plan again.
       // A `view` call only reads the plan, as omp itself treats it.
       case "tool_execution_end":

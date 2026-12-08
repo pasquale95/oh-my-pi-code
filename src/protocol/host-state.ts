@@ -168,6 +168,8 @@ export interface SubagentSnapshot {
   readonly parentToolCallId?: string;
   // Tool currently running for the worker.
   readonly currentTool?: string;
+  // Programs the worker's running bash call started, joined for display.
+  readonly currentCommands?: string;
   // Latest intent reported by the worker.
   readonly lastIntent?: string;
   // Model the worker runs on, as the CLI resolved it.
@@ -421,6 +423,12 @@ export type HostDelta<Form extends PendingForm = PendingForm> =
       kind: "entriesAppended";
       // Entries to append in display order.
       entries: readonly SessionEntry[];
+    }
+  | {
+      // Replaces one displayed entry in place, matched by its id.
+      kind: "entryReplaced";
+      // The entry's new content.
+      entry: SessionEntry;
     }
   | {
       // Changes the streaming assistant message.

@@ -41,10 +41,10 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@lobehub/icons": "^5.23.1",
-    "@oh-my-pi/pi-agent-core": "19.4.8",
-    "@oh-my-pi/pi-coding-agent": "19.4.8",
-    "@oh-my-pi/pi-utils": "19.4.8",
-    "@oh-my-pi/pi-wire": "19.4.8",
+    "@oh-my-pi/pi-agent-core": "19.4.9",
+    "@oh-my-pi/pi-coding-agent": "19.4.9",
+    "@oh-my-pi/pi-utils": "19.4.9",
+    "@oh-my-pi/pi-wire": "19.4.9",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -70,7 +70,7 @@
     "markdownlint-cli2": "^0.24.2",
     "material-icon-theme": "^5.41.0",
     "mermaid": "^12.4.1",
-    "omp": "github:can1357/oh-my-pi#v19.4.8",
+    "omp": "github:can1357/oh-my-pi#v19.4.9",
     "prettier": "^3.10.2",
     "prettier-plugin-organize-imports": "^4.3.0",
     "purgecss": "^9.1.0",
@@ -614,7 +614,7 @@
     }
   },
   "patchedDependencies": {
-    "@oh-my-pi/pi-utils@19.4.8": "patches/@oh-my-pi%2Fpi-utils@19.4.8.patch",
-    "@oh-my-pi/pi-coding-agent@19.4.8": "patches/@oh-my-pi%2Fpi-coding-agent@19.4.8.patch"
+    "@oh-my-pi/pi-utils@19.4.9": "patches/@oh-my-pi%2Fpi-utils@19.4.9.patch",
+    "@oh-my-pi/pi-coding-agent@19.4.9": "patches/@oh-my-pi%2Fpi-coding-agent@19.4.9.patch"
   }
 }

@@ -1091,7 +1091,7 @@ test("a container whose launch ends after dispose is removed at once", async () 
         request.signal.addEventListener("abort", () =>
           resolve({
             name: "omp-late",
-            spec: { command: "", args: [], cwd: repoA, env: {}, version: "19.4.8" },
+            spec: { command: "", args: [], cwd: repoA, env: {}, version: "19.4.9" },
             remove: async (afterPid) => {
               removals.push(afterPid);
             },
@@ -1210,7 +1210,7 @@ test("a tab switched to the container forgets its host session when omp keeps th
           args: [cli],
           cwd: request.workingFolder,
           env: { OMP_REPORTED_SESSION_FILE: outside },
-          version: "19.4.8",
+          version: "19.4.9",
         },
         remove: async () => {},
       }),
@@ -1657,7 +1657,7 @@ test("a CLI that cannot be spawned shows an error popup", async () => {
         args: [],
         cwd: request.workingFolder,
         env: {},
-        version: "19.4.8",
+        version: "19.4.9",
       },
       remove: async () => {},
     }),
