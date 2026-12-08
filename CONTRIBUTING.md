@@ -19,7 +19,7 @@ GitHub issues are the backlog. Plans, open questions and follow-ups live there, 
 
 ## Set up
 
-You need [Bun](https://bun.sh) 1.4.4, Node 22 or later with npm on `PATH`, and the [`omp` CLI](https://omp.sh/docs/quickstart) 19.4.8. Clone the repository and install the dependencies:
+You need [Bun](https://bun.sh) 1.4.4, Node 22 or later with npm on `PATH`, and the [`omp` CLI](https://omp.sh/docs/quickstart) 19.4.9. Clone the repository and install the dependencies:
 
 ```bash
 git clone https://github.com/pasquale95/oh-my-pi-code.git

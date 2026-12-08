@@ -4,7 +4,7 @@
 import type { EarlierHistory, HostDelta } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import { OmpClient } from "../rpc/client";
-import { TranscriptStore, type RehydratedEntry } from "./transcript-store";
+import { settledJobResult, TranscriptStore, type RehydratedEntry } from "./transcript-store";
 
 /**
  * Walks from a leaf to the root of the session tree.
@@ -160,6 +160,27 @@ export function toDisplayMessage(entry: Record<string, unknown>): unknown {
 }
 
 /**
+ * Gives a call's result row the final frame its background job saved, when it has one.
+ *
+ * @param message a displayable message
+ * @param jobFrames the saved last frames of finished jobs, by the id of the call that started them
+ * @returns the message with the job's final result, or the message unchanged
+ */
+function withJobResult(message: unknown, jobFrames: ReadonlyMap<string, unknown>): unknown {
+  // Only a result row of a call whose job saved a settled frame changes.
+  if (
+    !isRecord(message) ||
+    message.role !== "toolResult" ||
+    typeof message.toolCallId !== "string"
+  ) {
+    return message;
+  }
+  const result = settledJobResult(jobFrames.get(message.toolCallId));
+
+  return result ? { ...message, ...result } : message;
+}
+
+/**
  * Rebuilds one transcript from the CLI's active conversation path.
  */
 export class TranscriptHydrator {
@@ -212,6 +233,7 @@ export class TranscriptHydrator {
 
     // Rebuild the transcript, then restore state derived from the whole path, hidden part included.
     this.transcript.rehydrate(history, earlierHistory, options.keepNoticesSince, contextStart);
+    this.transcript.noteReturnedCalls(restorable);
     for (const message of restorable) {
       this.restore(message);
     }
@@ -250,7 +272,21 @@ export class TranscriptHydrator {
     // The user's preference collapses the history unless the reader expanded it.
     const preferred = this.collapsePreferred();
     const collapse = preferred && !expanded;
-    const { visible, earlier } = selectVisiblePath(selectActivePath(entries, leafId), collapse);
+    const path = selectActivePath(entries, leafId);
+    const { visible, earlier } = selectVisiblePath(path, collapse);
+
+    // A background job that finished after its call returned saved its last frame in a later entry.
+    const jobFrames = new Map<string, unknown>();
+    for (const entry of path) {
+      if (
+        entry.type === "custom" &&
+        entry.customType === "job_result" &&
+        isRecord(entry.data) &&
+        typeof entry.data.toolCallId === "string"
+      ) {
+        jobFrames.set(entry.data.toolCallId, entry.data.result);
+      }
+    }
 
     // Only entries the adapter can render become rows; the path decides which ones exist.
     const history: RehydratedEntry[] = [];
@@ -258,7 +294,7 @@ export class TranscriptHydrator {
     let beforeEntryId: string | undefined;
     const keptStart = collapse ? 0 : earlier.length;
     for (const [index, entry] of visible.entries()) {
-      const message = toDisplayMessage(entry);
+      const message = withJobResult(toDisplayMessage(entry), jobFrames);
       if (message === undefined) {
         continue;
       }

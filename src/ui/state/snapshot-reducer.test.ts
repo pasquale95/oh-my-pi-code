@@ -3,6 +3,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { btwTopic, readySnapshot } from "../../../test/fixtures/host-state";
+import type { SessionEntry } from "../../protocol/omp";
 import { applyDelta } from "./snapshot-reducer";
 
 const snapshot = readySnapshot({ connectionState: "dead", connectionError: "lost" });
@@ -99,5 +100,31 @@ describe("applyDelta", () => {
     // Only the open view takes the plan.
     expect(next.subagentView?.todoPhases).toBe(phases);
     expect(closed).toBe(snapshot);
+  });
+});
+
+describe("applyDelta entryReplaced", () => {
+  test("swaps only the entry with that id, without mutating the old snapshot", () => {
+    const row = (id: string, text: string): SessionEntry => ({
+      type: "message",
+      id,
+      parentId: null,
+      timestamp: "2026-01-01T00:00:00.000Z",
+      message: {
+        role: "toolResult",
+        toolCallId: id,
+        toolName: "bash",
+        content: [{ type: "text", text }],
+        isError: false,
+        timestamp: 1,
+      },
+    });
+    const previous = readySnapshot({ entries: [row("a", "old"), row("b", "keep")] });
+
+    const next = applyDelta(previous, { kind: "entryReplaced", entry: row("a", "new") });
+
+    expect(next.entries).toEqual([row("a", "new"), row("b", "keep")]);
+    expect(next.entries[1]).toBe(previous.entries[1]!);
+    expect(previous.entries[0]).toEqual(row("a", "old"));
   });
 });

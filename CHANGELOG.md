@@ -4,10 +4,19 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- A subagent row shows the programs its bash call runs, such as `rg · sed`, next to its intent ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
+
 ### Changed
 
 - Pressing Shift+Tab in the message box now cycles the thinking level through Off, Auto and the model's levels in the same order as the omp terminal, without moving focus ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
 - The thinking control now shows Auto whenever omp reports it, including after a reload, and offers only the levels omp allows for the model ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
+
+### Fixed
+
+- The card of a command that omp moved to the background shows the command's final output once it finishes, including after you reload the window or resume the session ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
+- Gradients, clip paths and filters in the SVG images of an `ask` form now render ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
 
 ### Removed
 

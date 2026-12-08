@@ -60,7 +60,7 @@ beforeEach(() => {
   debug = [];
   writeFileSync(join(dir, "runtime.sh"), FAKE_RUNTIME(dir));
   chmodSync(join(dir, "runtime.sh"), 0o755);
-  writeFileSync(join(dir, "run.out"), "omp/19.4.8\n");
+  writeFileSync(join(dir, "run.out"), "omp/19.4.9\n");
   writeFileSync(join(dir, "create.out"), "cid123\n");
 });
 
@@ -106,7 +106,7 @@ describe("version check", () => {
     const launch = await launcher().launch(request());
 
     expect(lines("argv.run")).toEqual(["run", "--rm", "omp:test", "--version"]);
-    expect(launch.spec.version).toBe("19.4.8");
+    expect(launch.spec.version).toBe("19.4.9");
   });
 
   test("creates a container for an older omp and reports its version", async () => {
@@ -263,7 +263,7 @@ describe("create", () => {
       args: ["start", "-ai", "cid123"],
       cwd: "/work/app",
       env: {},
-      version: "19.4.8",
+      version: "19.4.9",
     });
   });
 

@@ -120,3 +120,23 @@ test("takes the model from background-job entries when the Task call saved none"
     { id: "worker", status: "completed", model: "p/m", thinkingLevel: "high" },
   ]);
 });
+
+test("names the programs a worker's bash call runs and drops them when a frame reports none", () => {
+  const store = new SubagentStore(() => {});
+  const frame = (currentToolCommands: unknown) => ({
+    index: 0,
+    agent: "scout",
+    progress: { id: "worker", currentToolCommands },
+  });
+
+  // Names win over labels, repeats collapse, and malformed entries are skipped.
+  store.applyPayload(
+    frame([{ name: "rg", label: "rg -n x" }, { label: "sed s/a/b/" }, { name: "rg" }, "junk", {}]),
+    "running",
+  );
+  expect(store.snapshot()[0]?.currentCommands).toBe("rg · sed s/a/b/");
+
+  // The next frame without programs clears the line instead of leaving stale names.
+  store.applyPayload(frame(undefined), "running");
+  expect(store.snapshot()[0]?.currentCommands).toBeUndefined();
+});

@@ -34,6 +34,13 @@ export function applyDelta(snapshot: HostSnapshot, delta: HostDelta): HostSnapsh
       return { ...snapshot, branchableEntryIds: delta.value };
     case "entriesAppended":
       return { ...snapshot, entries: [...snapshot.entries, ...delta.entries] };
+    case "entryReplaced":
+      return {
+        ...snapshot,
+        entries: snapshot.entries.map((entry) =>
+          entry.id === delta.entry.id ? delta.entry : entry,
+        ),
+      };
     case "streamingMessage":
       return { ...snapshot, streamingMessage: delta.value };
     case "activeTools":

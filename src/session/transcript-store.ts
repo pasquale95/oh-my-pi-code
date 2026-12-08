@@ -117,6 +117,32 @@ function toMessageEntry(message: WireMessage, id = `page-${nextSyntheticId++}`):
 }
 
 /**
+ * Reads the result a background job's last frame gives the call that started it.
+ *
+ * @param frame a live tool update frame, or the frame omp saved in a `job_result` entry
+ * @returns the final content, details and error flag, or undefined while the job still runs
+ */
+export function settledJobResult(
+  frame: unknown,
+): { content: (TextContent | ImageContent)[]; details: unknown; isError: boolean } | undefined {
+  // omp tags job frames with the job's state; only a settled state ends the card.
+  if (!isRecord(frame) || !isRecord(frame.details) || !isRecord(frame.details.async)) {
+    return undefined;
+  }
+  const state = frame.details.async.state;
+  if (state !== "completed" && state !== "failed" && state !== "cancelled") {
+    return undefined;
+  }
+
+  // A cancelled job keeps the output it reached and is an error only when omp flagged one.
+  return {
+    content: Array.isArray(frame.content) ? (frame.content as (TextContent | ImageContent)[]) : [],
+    details: frame.details,
+    isError: state === "failed" || (state === "cancelled" && frame.isError === true),
+  };
+}
+
+/**
  * Preserves visible advisor batches alongside ordinary transcript messages.
  *
  * @param message the raw CLI message
@@ -385,6 +411,19 @@ export class TranscriptStore {
   readonly activeTools = new Map<string, ActiveTool>();
 
   /**
+   * Calls that ended and still wait for their result row, keyed by toolCallId. omp holds a result
+   * back until every earlier parallel call has one, so a background job can settle in that gap; the
+   * value is the job's last frame once it did, and the row takes it when it is written.
+   */
+  readonly #awaitingResult = new Map<string, unknown>();
+
+  /**
+   * Calls whose result row was written, shown or hidden by a compaction. Their later updates only
+   * report a background job, so they never make the call active again.
+   */
+  readonly #returnedCalls = new Set<string>();
+
+  /**
    * Skills in the model's context, keyed by name, holding the latest loaded content.
    * Insertion order is first-load order; replacing a value keeps its position.
    */
@@ -441,12 +480,15 @@ export class TranscriptStore {
     this.#userMessageIds.clear();
     this.skills.clear();
     this.activeTools.clear();
+    this.#awaitingResult.clear();
+    this.#returnedCalls.clear();
     this.streamingMessage = undefined;
     this.#streamingAssistantContent.clear();
 
     // Repopulate the entries list, keeping the persisted id when history supplied one.
     for (const [index, raw] of messages.entries()) {
       const hydrated = isRehydratedEntry(raw) ? raw : { message: raw };
+      this.noteReturnedCalls([hydrated.message]);
 
       // Only messages the model still sees can have loaded a skill into its context.
       if (index >= contextStart) {
@@ -643,6 +685,80 @@ export class TranscriptStore {
   }
 
   /**
+   * Settles the card of a call that returned while its background job kept
+   * running, using the job's last frame.
+   *
+   * @param toolCallId the call that started the job
+   * @param frame the job's latest frame
+   * @returns the replaced result entry, or undefined when the job still runs or the call has no result row
+   */
+  settleJob(toolCallId: string, frame: unknown): MessageEntry | undefined {
+    // Only a completed, failed or cancelled job has a final result to show.
+    const result = settledJobResult(frame);
+    const index = result ? this.#resultIndex(toolCallId) : -1;
+    if (!result || index < 0) {
+      return undefined;
+    }
+
+    // Replace the row in place and keep its id, so the card paired with it updates.
+    const previous = this.entries[index] as MessageEntry;
+    const entry: MessageEntry = {
+      ...previous,
+      message: { ...previous.message, ...result } as WireMessage,
+    };
+    this.entries[index] = entry;
+
+    return entry;
+  }
+
+  /**
+   * Finds the result row of a call that already returned.
+   *
+   * @param toolCallId the call to look up
+   * @returns the row's index in the entries, or -1 when the call has no result yet
+   */
+  #resultIndex(toolCallId: string): number {
+    return this.entries.findLastIndex(
+      (entry) =>
+        entry.type === "message" &&
+        entry.message.role === "toolResult" &&
+        entry.message.toolCallId === toolCallId,
+    );
+  }
+
+  /**
+   * Records the calls that returned in messages the transcript does not show, such as history a
+   * compaction collapsed, so their background jobs cannot revive them.
+   *
+   * @param messages raw CLI messages; only tool results count
+   */
+  noteReturnedCalls(messages: readonly unknown[]): void {
+    for (const message of messages) {
+      if (
+        isRecord(message) &&
+        message.role === "toolResult" &&
+        typeof message.toolCallId === "string"
+      ) {
+        this.#returnedCalls.add(message.toolCallId);
+      }
+    }
+  }
+
+  /**
+   * Reports whether a call already returned, or ended and waits for its result row, so its
+   * updates come from a background job and not from the running call.
+   *
+   * @param toolCallId the call to check
+   * @returns true when the call is no longer running
+   */
+  isReturnedCall(toolCallId: string): boolean {
+    return (
+      !this.activeTools.has(toolCallId) &&
+      (this.#awaitingResult.has(toolCallId) || this.#returnedCalls.has(toolCallId))
+    );
+  }
+
+  /**
    * Applies one decoded agent event to entries, the streaming message, or
    * the active-tool map; unknown message shapes are ignored.
    *
@@ -681,6 +797,15 @@ export class TranscriptStore {
       case "message_end": {
         this.#trackSkill(event.message);
         const entry = transcriptEntryFromMessage(event.message);
+        // A result row takes the settled job frame stashed for its call, and marks the call returned.
+        if (entry?.type === "message" && entry.message.role === "toolResult") {
+          const settled = settledJobResult(this.#awaitingResult.get(entry.message.toolCallId));
+          this.#awaitingResult.delete(entry.message.toolCallId);
+          this.#returnedCalls.add(entry.message.toolCallId);
+          if (settled) {
+            Object.assign(entry.message, settled);
+          }
+        }
         const before = this.entries.length;
         if (entry) {
           this.entries.push(entry);
@@ -715,6 +840,14 @@ export class TranscriptStore {
       // Note that the update carries also the partial results field, containing
       // what the tool has produced so far.
       case "tool_execution_update": {
+        // A returned call only reports its background job; that never makes it active again.
+        if (this.isReturnedCall(event.toolCallId)) {
+          if (this.#awaitingResult.has(event.toolCallId) && settledJobResult(event.partialResult)) {
+            this.#awaitingResult.set(event.toolCallId, event.partialResult);
+          }
+
+          return false;
+        }
         this.activeTools.set(event.toolCallId, {
           toolCallId: event.toolCallId,
           name: event.toolName,
@@ -725,10 +858,14 @@ export class TranscriptStore {
         return false;
       }
       // Remove the tool from the list of the active ones.
-      case "tool_execution_end":
+      case "tool_execution_end": {
+        // The call waits for its result row; a job that already settled keeps its last frame for it.
+        const frame = this.activeTools.get(event.toolCallId)?.partialResult;
+        this.#awaitingResult.set(event.toolCallId, settledJobResult(frame) ? frame : undefined);
         this.activeTools.delete(event.toolCallId);
 
         return false;
+      }
     }
   }
 

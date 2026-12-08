@@ -39,6 +39,7 @@ export function subagentSnapshotFromPayload(
   const description = firstString(progress?.description, payload.description);
   const currentTool = stringOrUndefined(progress?.currentTool);
   const lastIntent = stringOrUndefined(progress?.lastIntent);
+  const currentCommands = commandNames(progress?.currentToolCommands);
   const task = stringOrUndefined(payload.task);
   const parentToolCallId = stringOrUndefined(payload.parentToolCallId);
 
@@ -55,6 +56,8 @@ export function subagentSnapshotFromPayload(
     ...(parentToolCallId === undefined ? {} : { parentToolCallId }),
     ...(currentTool === undefined ? {} : { currentTool }),
     ...(lastIntent === undefined ? {} : { lastIntent }),
+    // Every progress frame sets the programs, so a finished bash call does not leave its names behind.
+    ...(progress ? { currentCommands } : {}),
     ...figures,
   };
 }
@@ -89,6 +92,28 @@ function runFigures(run: Record<string, unknown>): Partial<SubagentSnapshot> {
  */
 function numberOrUndefined(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Names the programs a worker's bash call runs, as omp highlights them in progress frames.
+ *
+ * @param value the raw `currentToolCommands` list
+ * @returns the distinct program names (or command lines when omp has no name) joined by ` · `, or undefined when there are none
+ */
+function commandNames(value: unknown): string | undefined {
+  // A malformed list or entry contributes nothing instead of failing the frame.
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const names = new Set<string>();
+  for (const command of value) {
+    const name = isRecord(command) ? firstString(command.name, command.label) : undefined;
+    if (name) {
+      names.add(name);
+    }
+  }
+
+  return names.size > 0 ? [...names].join(" · ") : undefined;
 }
 
 /**

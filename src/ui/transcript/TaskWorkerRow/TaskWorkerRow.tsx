@@ -32,7 +32,13 @@ export function TaskWorkerRow({
   worker?: SubagentSnapshot;
   catalog?: ModelCatalog;
 }): ReactNode {
-  const activity = state === "running" ? (worker?.lastIntent ?? worker?.currentTool) : undefined;
+  // A running worker shows its intent (or tool) followed by the programs its bash call runs.
+  const activity =
+    state === "running"
+      ? [worker?.lastIntent ?? worker?.currentTool, worker?.currentCommands]
+          .filter(Boolean)
+          .join(" · ") || undefined
+      : undefined;
 
   // The status icon carries the state; the profile follows the name and the model ends the line.
   const content = (
