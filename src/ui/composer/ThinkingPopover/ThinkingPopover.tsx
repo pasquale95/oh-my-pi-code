@@ -2,12 +2,10 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { RpcSessionState } from "../../../protocol/omp";
+import { useMemo, useState, type ReactNode } from "react";
 import { asThinkingLevelSetting, type ThinkingLevelSetting } from "../../../protocol/thinking";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
-import type { HostStore } from "../../state/store";
 
 /**
  * One selectable thinking level on the slider's scale, ordered least →
@@ -109,46 +107,44 @@ export function thinkingLevels(efforts: readonly (string | undefined)[]): readon
  * Opened by the step shortcut, it leaves focus in the composer, and typing
  * there closes it too.
  *
- * @param sessionState omp's own session state, when a session exists
- * @param store used to send the setThinkingLevel intent
+ * @param efforts the active model's supported thinking efforts
+ * @param activeLevel the effort currently active or optimistically selected
+ * @param onSelectLevel forwards a chosen manual effort or `"auto"`
  * @param onClose called after dismissal
  * @param isAuto whether auto-thinking is on, owned by ThinkingControl
- * @param onAutoChange called when the user toggles the auto checkbox
  * @param takeFocus whether opening moves focus into the slider
- * @returns the popover, or null when the model has no effort surface
+ * @returns the popover
  */
 export function ThinkingPopover({
-  sessionState,
-  store,
+  efforts = [],
+  activeLevel,
+  onSelectLevel,
   onClose,
   isAuto,
-  onAutoChange,
   takeFocus = true,
 }: {
-  sessionState: RpcSessionState | undefined;
-  store: HostStore;
+  efforts?: readonly (string | undefined)[];
+  activeLevel: string | undefined;
+  onSelectLevel: (level: ThinkingLevelSetting) => void;
   onClose: () => void;
   isAuto: boolean;
-  onAutoChange: (isAuto: boolean) => void;
   takeFocus?: boolean;
 }): ReactNode {
   // Build the slider scale from the active model's supported efforts.
-  const efforts = sessionState?.model?.thinking?.efforts ?? [];
   const levels = useMemo(() => thinkingLevels(efforts), [efforts]);
 
   // Seeded from the level active when the popover opened.
-  const activeLevel = sessionState?.thinkingLevel as string | undefined;
   const [index, setIndex] = useState(() => {
     const found = levels.findIndex((level) => level.value === activeLevel);
 
     return found >= 0 ? found : 0;
   });
 
-  // Follow levels set outside the slider, such as the step shortcut. While
+  // Follow levels set outside the slider, such as the cycle shortcut. While
   // Auto is on, the echoed level is the judge's choice, so the slider stays parked.
-  const [seenLevel, setSeenLevel] = useState(activeLevel);
-  if (activeLevel !== seenLevel) {
-    setSeenLevel(activeLevel);
+  const [seen, setSeen] = useState({ level: activeLevel, isAuto });
+  if (activeLevel !== seen.level || isAuto !== seen.isAuto) {
+    setSeen({ level: activeLevel, isAuto });
     const found = levels.findIndex((level) => level.value === activeLevel);
     if (!isAuto && found >= 0) {
       setIndex(found);
@@ -168,26 +164,11 @@ export function ThinkingPopover({
   const toggleAuto = () => {
     // Forward the chosen mode and restore manual effort when Auto is disabled.
     if (isAuto) {
-      onAutoChange(false);
-      if (current) {
-        store.sendIntent({ kind: "setThinkingLevel", level: current.value });
-      }
+      onSelectLevel(current?.value ?? "off");
     } else {
-      onAutoChange(true);
-      store.sendIntent({ kind: "setThinkingLevel", level: "auto" });
+      onSelectLevel("auto");
     }
   };
-
-  // While open, the Auto shortcut acts like the switch, keeping the parked level.
-  useEffect(
-    () =>
-      store.onThinkingShortcut((action) => {
-        if (action === "toggleAuto") {
-          toggleAuto();
-        }
-      }),
-    [store, toggleAuto],
-  );
 
   // Render the Auto switch and native effort slider.
   return (
@@ -256,7 +237,7 @@ export function ThinkingPopover({
             setIndex(i);
             const level = levels[i];
             if (level) {
-              store.sendIntent({ kind: "setThinkingLevel", level: level.value });
+              onSelectLevel(level.value);
             }
           }}
         />

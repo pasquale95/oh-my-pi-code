@@ -2086,3 +2086,119 @@ describe("Composer dictation", () => {
     expect(store.sentIntents).toEqual([{ kind: "dictationApplied", captureId: "c1" }]);
   });
 });
+
+describe("Composer thinking shortcut", () => {
+  test("Shift+Tab cycles thinking levels through Auto to Off, opens the popover, and keeps focus in the message box", () => {
+    // Arrange: a connected composer on a model with low, medium and high efforts starting at medium.
+    const store = createStore({
+      sessionState: settledSession({
+        model: {
+          id: "claude-sonnet-5",
+          name: "Claude Sonnet 5",
+          provider: "anthropic",
+          contextWindow: 200000,
+          reasoning: true,
+          cost: { input: 3, output: 15 },
+          thinking: { efforts: ["low", "medium", "high"] },
+        } as never,
+        thinkingLevel: "medium" as never,
+      }),
+    });
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    textarea.focus();
+
+    /**
+     * Dispatches a cancelable Shift+Tab keydown on the composer textarea.
+     *
+     * @returns whether the handler prevented browser focus traversal
+     */
+    const pressShiftTab = (): boolean => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        textarea.dispatchEvent(event);
+      });
+
+      return event.defaultPrevented;
+    };
+
+    // Act & Assert: medium -> high -> auto -> off -> low, with focus staying in the textarea.
+    expect(pressShiftTab()).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
+      "3",
+    );
+    expect(screen.getByTitle("Thinking level").textContent).toContain("High");
+
+    expect(pressShiftTab()).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTitle("Thinking level").textContent).toContain("Auto");
+
+    expect(pressShiftTab()).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
+    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
+      "0",
+    );
+    expect(screen.getByTitle("Thinking level").textContent).toContain("Off");
+
+    expect(pressShiftTab()).toBe(true);
+    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
+      "1",
+    );
+    expect(screen.getByTitle("Thinking level").textContent).toContain("Low");
+    expect(store.sentIntents).toEqual([
+      { kind: "setThinkingLevel", level: "high" },
+      { kind: "setThinkingLevel", level: "auto" },
+      { kind: "setThinkingLevel", level: "off" },
+      { kind: "setThinkingLevel", level: "low" },
+    ]);
+  });
+
+  test("Shift+Tab prevents focus from leaving the message box even when a completion list is open or thinking is unsupported", () => {
+    // Arrange: a composer with an open slash completion palette on a model without thinking levels.
+    const store = createStore({
+      availableCommands: [{ name: "compact", source: "builtin" }],
+      sessionState: settledSession({
+        model: {
+          id: "gpt-5.6-fast",
+          name: "GPT-5.6 Fast",
+          provider: "openai",
+          contextWindow: 400000,
+          reasoning: false,
+          cost: { input: 1, output: 2 },
+        } as never,
+      }),
+    });
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    textarea.focus();
+    fireEvent.change(textarea, { target: { value: "/comp" } });
+
+    // Act: press Shift+Tab while the completion list is open.
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textarea.dispatchEvent(event);
+    });
+
+    // Assert: browser focus traversal is cancelled, the completion stays unaccepted, and no level is sent.
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(textarea.value).toBe("/comp");
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(store.sentIntents).toEqual([]);
+  });
+});

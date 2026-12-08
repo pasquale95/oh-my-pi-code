@@ -249,21 +249,6 @@
         "icon": "$(lightbulb)"
       },
       {
-        "command": "omp.increaseThinkingLevel",
-        "title": "%command.omp.increaseThinkingLevel.title%",
-        "category": "%category.main%"
-      },
-      {
-        "command": "omp.decreaseThinkingLevel",
-        "title": "%command.omp.decreaseThinkingLevel.title%",
-        "category": "%category.main%"
-      },
-      {
-        "command": "omp.toggleAutoThinking",
-        "title": "%command.omp.toggleAutoThinking.title%",
-        "category": "%category.main%"
-      },
-      {
         "command": "omp.toggleDictation",
         "title": "%command.omp.toggleDictation.title%",
         "category": "%category.main%"
@@ -344,21 +329,6 @@
         "mac": "cmd+l",
         "win": "ctrl+l",
         "linux": "ctrl+l",
-        "when": "omp.chatInputFocus"
-      },
-      {
-        "command": "omp.increaseThinkingLevel",
-        "key": "ctrl+shift+right",
-        "when": "omp.chatInputFocus"
-      },
-      {
-        "command": "omp.decreaseThinkingLevel",
-        "key": "ctrl+shift+left",
-        "when": "omp.chatInputFocus"
-      },
-      {
-        "command": "omp.toggleAutoThinking",
-        "key": "ctrl+shift+up",
         "when": "omp.chatInputFocus"
       },
       {

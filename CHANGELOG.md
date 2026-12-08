@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Pressing Shift+Tab in the message box now cycles the thinking level through the model's supported efforts, Auto and back to Off without moving focus, replacing the Ctrl+Shift+Arrow thinking shortcuts.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
+import type { ThinkingLevelSetting } from "../../../protocol/thinking";
 import type { HostStore } from "../../state/store";
 import { ThinkingPopover, levelLabel, thinkingLevels } from "../ThinkingPopover/ThinkingPopover";
 
@@ -17,6 +18,7 @@ import { ThinkingPopover, levelLabel, thinkingLevels } from "../ThinkingPopover/
  * @param onToggle toggles the shared dock popover selection
  * @param onOpen opens the thinking popover as the shared dock selection
  * @param onClose closes the thinking popover
+ * @param cycleRef optional ref receiving the circular effort shortcut handler
  * @returns the effort control and its open popover
  */
 export function ThinkingControl({
@@ -27,6 +29,7 @@ export function ThinkingControl({
   onToggle,
   onOpen,
   onClose,
+  cycleRef,
 }: {
   sessionState: RpcSessionState | undefined;
   store: HostStore;
@@ -35,24 +38,28 @@ export function ThinkingControl({
   onToggle: () => void;
   onOpen: () => void;
   onClose: () => void;
+  cycleRef?: RefObject<(() => void) | null>;
 }): ReactNode {
   // The CLI echoes a concrete effort for Auto, so retain the local selection.
   const model = sessionState?.model;
-  const thinking = sessionState?.thinkingLevel;
+  const thinking = sessionState?.thinkingLevel as string | undefined;
   const hasEfforts = Boolean(model?.thinking);
   const [isAutoThinking, setIsAutoThinking] = useState(false);
+  const isAutoRef = useRef(false);
   // A shortcut-opened popover leaves focus in the composer.
   const [openedByShortcut, setOpenedByShortcut] = useState(false);
-  // Levels the shortcuts requested that the CLI has not echoed yet, oldest first.
-  // Presses step from the newest, so they build on each other.
-  const pendingLevels = useRef<string[]>([]);
+  // Concrete levels requested that the CLI has not echoed yet, oldest first.
+  // Rapid presses step from the newest, so they build on each other.
+  const pendingLevels = useRef<ThinkingLevelSetting[]>([]);
+  const [pendingLevel, setPendingLevel] = useState<ThinkingLevelSetting | undefined>(undefined);
 
   // The CLI answers requests in order, so an echo completes the oldest request
   // with that level and every request before it.
   useEffect(() => {
-    const answered = pendingLevels.current.indexOf(thinking ?? "");
+    const answered = pendingLevels.current.findIndex((level) => level === thinking);
     if (answered >= 0) {
       pendingLevels.current.splice(0, answered + 1);
+      setPendingLevel(pendingLevels.current.at(-1));
     }
   }, [thinking]);
 
@@ -65,60 +72,84 @@ export function ThinkingControl({
       return;
     }
     lastModelKey.current = modelKey;
+    isAutoRef.current = false;
     setIsAutoThinking(false);
     pendingLevels.current = [];
+    setPendingLevel(undefined);
   }, [modelKey]);
 
-  // Apply a keyboard shortcut and show the popover so the change is visible. A
-  // manual step ends Auto, and the ends of the scale stop the step.
-  useEffect(
-    () =>
-      store.onThinkingShortcut((action) => {
-        if (disabled || !hasEfforts) {
-          return;
-        }
-        // An open popover toggles Auto itself, so its parked slider level is kept.
-        if (isOpen) {
-          if (action === "toggleAuto") {
-            return;
-          }
-        } else {
-          setOpenedByShortcut(true);
-          onOpen();
-        }
-        const levels = thinkingLevels(model?.thinking?.efforts ?? []);
-        const base = pendingLevels.current.at(-1) ?? thinking;
-        const from = Math.max(
-          levels.findIndex((level) => level.value === base),
-          0,
-        );
+  /**
+   * Selects a manual effort or Auto, keeping optimistic state aligned before the CLI replies.
+   *
+   * @param level the chosen manual level or `"auto"`
+   */
+  const selectLevel = useCallback(
+    (level: ThinkingLevelSetting) => {
+      // Auto resolves to a provisional effort on the CLI, so drop earlier manual requests.
+      if (level === "auto") {
+        pendingLevels.current = [];
+        setPendingLevel(undefined);
+        isAutoRef.current = true;
+        setIsAutoThinking(true);
+        store.sendIntent({ kind: "setThinkingLevel", level: "auto" });
 
-        // Turning Auto off keeps the level the popover would park on: the current one.
-        if (action === "toggleAuto") {
-          const level = isAutoThinking ? (levels[from]?.value ?? "off") : "auto";
-          // Keeping the same level brings no echo, so nothing is left pending; Auto
-          // echoes the judge's choice, so earlier requests no longer matter.
-          if (!isAutoThinking) {
-            pendingLevels.current = [];
-          } else if (level !== thinking) {
-            pendingLevels.current.push(level);
-          }
-          setIsAutoThinking(!isAutoThinking);
-          store.sendIntent({ kind: "setThinkingLevel", level });
-          return;
-        }
+        return;
+      }
 
-        // Step one level and end Auto, unless the scale ends here.
-        const next = levels[from + (action === "raise" ? 1 : -1)];
-        if (!next) {
-          return;
-        }
-        pendingLevels.current.push(next.value);
-        setIsAutoThinking(false);
-        store.sendIntent({ kind: "setThinkingLevel", level: next.value });
-      }),
-    [store, disabled, hasEfforts, isOpen, onOpen, model, thinking, isAutoThinking],
+      // Only queue a pending echo when the CLI needs to move from its reported level.
+      if (pendingLevels.current.length > 0 || level !== thinking) {
+        pendingLevels.current.push(level);
+        setPendingLevel(level);
+      } else {
+        setPendingLevel(undefined);
+      }
+      isAutoRef.current = false;
+      setIsAutoThinking(false);
+      store.sendIntent({ kind: "setThinkingLevel", level });
+    },
+    [store, thinking],
   );
+
+  // Register the circular effort shortcut: Off -> model efforts -> Auto -> Off,
+  // opening the popover beside the composer so each step is visible.
+  useEffect(() => {
+    if (!cycleRef) {
+      return;
+    }
+    cycleRef.current = () => {
+      if (disabled || !hasEfforts) {
+        return;
+      }
+      if (!isOpen) {
+        setOpenedByShortcut(true);
+        onOpen();
+      }
+
+      // Auto sits after max effort at the end of the cycle, so the next press wraps to Off.
+      if (isAutoRef.current) {
+        selectLevel("off");
+
+        return;
+      }
+
+      // Advance one supported effort, or move to Auto once max effort is passed.
+      const levels = thinkingLevels(model?.thinking?.efforts ?? []);
+      const base = pendingLevels.current.at(-1) ?? thinking;
+      const from = Math.max(
+        levels.findIndex((level) => level.value === base),
+        0,
+      );
+      const next = levels[from + 1];
+      selectLevel(next ? next.value : "auto");
+    };
+
+    return () => {
+      cycleRef.current = null;
+    };
+  }, [cycleRef, disabled, hasEfforts, isOpen, model, onOpen, selectLevel, thinking]);
+
+  // Show the optimistic manual effort until the CLI echoes it back.
+  const displayedLevel = pendingLevel ?? thinking;
 
   // Keep Auto state mounted while the popover owns its slider and focus.
   return (
@@ -137,16 +168,20 @@ export function ThinkingControl({
       >
         <span className="omp-pill-divider" aria-hidden />
         <span className="omp-effort-label">
-          {isAutoThinking ? l10n.t("Auto") : thinking ? levelLabel(thinking) : l10n.t("Off")}
+          {isAutoThinking
+            ? l10n.t("Auto")
+            : displayedLevel
+              ? levelLabel(displayedLevel)
+              : l10n.t("Off")}
         </span>
       </button>
       {isOpen ? (
         <ThinkingPopover
-          sessionState={sessionState}
-          store={store}
+          efforts={model?.thinking?.efforts}
+          activeLevel={displayedLevel}
+          onSelectLevel={selectLevel}
           onClose={onClose}
           isAuto={isAutoThinking}
-          onAutoChange={setIsAutoThinking}
           takeFocus={!openedByShortcut}
         />
       ) : null}

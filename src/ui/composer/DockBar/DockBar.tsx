@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useRef, useState, type ReactNode, type RefCallback } from "react";
+import { useRef, useState, type ReactNode, type RefCallback, type RefObject } from "react";
 import type { ContainerDetails } from "../../../protocol/container";
 import type { HostSnapshot, ModeToggleId, SubagentSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
@@ -84,6 +84,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * @param dictationState what omp does for the capture in progress, absent when none runs
  * @param canDictate whether the action can start a dictation instead of sending
  * @param onDictation starts or stops the dictation, with the same rule as its keyboard shortcut
+ * @param cycleThinkingRef optional ref receiving the circular thinking-effort shortcut handler
  * @returns the rendered control row
  */
 export function DockBar({
@@ -106,6 +107,7 @@ export function DockBar({
   dictationState,
   canDictate = false,
   onDictation,
+  cycleThinkingRef,
 }: {
   sessionState: RpcSessionState | undefined;
   isStreaming: boolean;
@@ -130,6 +132,7 @@ export function DockBar({
   dictationState?: "starting" | "recording" | "transcribing";
   canDictate?: boolean;
   onDictation?: () => void;
+  cycleThinkingRef?: RefObject<(() => void) | null>;
 }): ReactNode {
   // Coordinate one open popover while each control owns its local state.
   const tps = sessionState?.tokensPerSecond;
@@ -241,6 +244,7 @@ export function DockBar({
               onToggle={() => setPopover((p) => (p === "thinking" ? undefined : "thinking"))}
               onOpen={() => setPopover("thinking")}
               onClose={closePopover}
+              cycleRef={cycleThinkingRef}
             />
           </div>
         )}

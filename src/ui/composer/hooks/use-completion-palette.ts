@@ -459,7 +459,7 @@ export function useCompletionPalette(
 
           return true;
         }
-        if (event.key === "Tab" || event.key === "Enter") {
+        if ((event.key === "Tab" && !event.shiftKey) || event.key === "Enter") {
           event.preventDefault();
           const chosen = activeOptions[selectedClamped];
           if (chosen) {

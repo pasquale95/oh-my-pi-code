@@ -4,14 +4,13 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
 import { afterEach, describe, expect, test } from "bun:test";
-import { Activity, Profiler } from "react";
+import { Activity, Profiler, createRef, type RefObject } from "react";
 import { btwTopic, readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type {
   ConversationIntent,
   ConversationMessage,
   ModelSummary,
-  ThinkingShortcutAction,
 } from "../../../protocol/webview-messages";
 import { configureWebviewL10n } from "../../l10n";
 import { HostStore } from "../../state/store";
@@ -64,19 +63,6 @@ interface FakeStore {
     cost: number;
   }>;
   /**
-   * Subscribes to keyboard requests that change the thinking level.
-   *
-   * @param listener the callback receiving the requested change
-   * @returns a function that removes the listener
-   */
-  onThinkingShortcut(listener: (action: ThinkingShortcutAction) => void): () => void;
-  /**
-   * Delivers a thinking shortcut, as the host command does.
-   *
-   * @param action the requested change
-   */
-  shortcut(action: ThinkingShortcutAction): void;
-  /**
    * Subscribes to snapshot changes; the double never changes.
    *
    * @returns a function that removes the listener
@@ -117,7 +103,6 @@ const CATALOG: readonly ModelSummary[] = [
  */
 function fakeStore(): FakeStore {
   const sentIntents: unknown[] = [];
-  const shortcutListeners = new Set<(action: ThinkingShortcutAction) => void>();
 
   return {
     sentIntents,
@@ -161,16 +146,6 @@ function fakeStore(): FakeStore {
       });
     },
     /**
-     * Registers a shortcut listener.
-     *
-     * @param listener the callback receiving the requested change
-     * @returns a function that removes the listener
-     */
-    onThinkingShortcut: (listener) => {
-      shortcutListeners.add(listener);
-      return () => shortcutListeners.delete(listener);
-    },
-    /**
      * Accepts a listener the double never calls.
      *
      * @returns a no-op removal
@@ -182,12 +157,6 @@ function fakeStore(): FakeStore {
      * @returns undefined
      */
     getSnapshot: () => undefined,
-    /**
-     * Delivers a shortcut to every listener.
-     *
-     * @param action the requested change
-     */
-    shortcut: (action) => shortcutListeners.forEach((listener) => listener(action)),
   };
 }
 
@@ -223,6 +192,7 @@ const PLAIN_SESSION = {
  * @param store the fake host store
  * @param activeModeToggles enabled mode toggles
  * @param unavailableModeToggles unavailable mode toggles
+ * @param cycleThinkingRef optional ref receiving the circular thinking step callback
  * @returns the rendered dock utilities
  */
 function renderDockBar(
@@ -230,6 +200,7 @@ function renderDockBar(
   store: FakeStore,
   activeModeToggles: readonly ("advisor" | "fast" | "extendedContext" | "computer")[] = [],
   unavailableModeToggles: readonly ("advisor" | "fast" | "extendedContext" | "computer")[] = [],
+  cycleThinkingRef?: RefObject<(() => void) | null>,
 ) {
   return render(
     <DockBar
@@ -240,6 +211,7 @@ function renderDockBar(
       store={store as never}
       activeModeToggles={activeModeToggles}
       unavailableModeToggles={unavailableModeToggles}
+      cycleThinkingRef={cycleThinkingRef}
     />,
   );
 }
@@ -552,44 +524,53 @@ describe("DockBar", () => {
     expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  test("the step shortcut moves one level, ends Auto, and stops at the top", () => {
+  test("cycling thinking advances through max effort to Auto, then wraps to Off", () => {
     const store = fakeStore();
-    const { rerender } = renderDockBar(MODEL_SESSION, store);
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
+    const cycleThinking = createRef<(() => void) | null>();
+    const { rerender } = renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
 
-    // One step up from medium picks high and turns Auto off.
-    act(() => store.shortcut("raise"));
-    expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "high" },
-    ]);
+    // Step from medium to high, then to Auto (the last option after max effort).
+    act(() => cycleThinking.current?.());
     expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
+    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
+      "3",
+    );
 
-    // The echoed level moves the open slider, and the top of the scale stops further steps.
+    act(() => cycleThinking.current?.());
+    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
+
+    // Even when Auto's provisional CLI echo happens to be "off", cycling again wraps to manual Off.
     rerender(
       <DockBar
-        sessionState={{ ...MODEL_SESSION, thinkingLevel: "high" } as unknown as RpcSessionState}
+        sessionState={{ ...MODEL_SESSION, thinkingLevel: "off" } as unknown as RpcSessionState}
         isStreaming={false}
         canSend={false}
         onSend={() => {}}
         store={store as never}
+        cycleThinkingRef={cycleThinking}
       />,
     );
+    act(() => cycleThinking.current?.());
+    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
     expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "3",
+      "0",
     );
-    act(() => store.shortcut("raise"));
-    expect(sentIntents(store)).toHaveLength(2);
+    expect(sentIntents(store)).toEqual([
+      { kind: "setThinkingLevel", level: "high" },
+      { kind: "setThinkingLevel", level: "auto" },
+      { kind: "setThinkingLevel", level: "off" },
+    ]);
   });
 
-  test("rapid steps build on each other before the host echoes them", () => {
+  test("rapid cycles build on each other across Auto and Off before the host echoes them", () => {
     const store = fakeStore();
-    const { rerender } = renderDockBar(MODEL_SESSION, store);
+    const cycleThinking = createRef<(() => void) | null>();
+    const { rerender } = renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
 
-    // Two lowers from medium before any reply reach low, then off.
-    act(() => store.shortcut("lower"));
-    act(() => store.shortcut("lower"));
+    // Three rapid presses from medium reach high, Auto, then Off before any reply arrives.
+    act(() => cycleThinking.current?.());
+    act(() => cycleThinking.current?.());
+    act(() => cycleThinking.current?.());
 
     /**
      * Delivers a late CLI echo of a requested level.
@@ -604,27 +585,31 @@ describe("DockBar", () => {
           canSend={false}
           onSend={() => {}}
           store={store as never}
+          cycleThinkingRef={cycleThinking}
         />,
       );
 
-    // A late echo of the first step must not pull the next step back.
-    echo("low");
-    act(() => store.shortcut("raise"));
+    // Late echoes from high and Auto's resolved effort must not pull the next cycle step back.
+    echo("high");
+    echo("medium");
+    act(() => cycleThinking.current?.());
 
-    // The echo of off answers only the second request; the latest choice is still low.
+    // Once Off echoes, the latest choice is still low, so the next cycle reaches medium.
     echo("off");
-    act(() => store.shortcut("lower"));
+    act(() => cycleThinking.current?.());
     expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "low" },
+      { kind: "setThinkingLevel", level: "high" },
+      { kind: "setThinkingLevel", level: "auto" },
       { kind: "setThinkingLevel", level: "off" },
       { kind: "setThinkingLevel", level: "low" },
-      { kind: "setThinkingLevel", level: "off" },
+      { kind: "setThinkingLevel", level: "medium" },
     ]);
   });
 
-  test("the step shortcut opens the popover beside the composer; Escape, typing, Enter or a click there closes it", () => {
+  test("cycling opens the popover beside the composer; Escape, typing, Enter or a click there closes it", () => {
     const store = fakeStore();
-    renderDockBar(MODEL_SESSION, store);
+    const cycleThinking = createRef<(() => void) | null>();
+    renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
     const input = document.body.appendChild(document.createElement("textarea"));
     const composerKeys: string[] = [];
     input.addEventListener("keydown", (event) => {
@@ -632,11 +617,11 @@ describe("DockBar", () => {
     });
     input.focus();
 
-    // The step shows the popover while focus stays in the composer.
-    act(() => store.shortcut("lower"));
+    // Cycling shows the popover while focus stays in the composer.
+    act(() => cycleThinking.current?.());
     expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
     expect(document.activeElement).toBe(input);
-    expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "low" }]);
+    expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
 
     // Escape closes only the popover, so the composer cannot also stop a turn.
     fireEvent.keyDown(input, { key: "Escape" });
@@ -644,39 +629,22 @@ describe("DockBar", () => {
     expect(composerKeys).toEqual([]);
 
     // Typing in the composer closes a shortcut-opened popover.
-    act(() => store.shortcut("raise"));
+    act(() => cycleThinking.current?.());
     expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
     fireEvent.input(input, { target: { value: "a" } });
     expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
 
     // A click in the composer also closes it.
-    act(() => store.shortcut("raise"));
+    act(() => cycleThinking.current?.());
     fireEvent.pointerDown(input);
     expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
 
     // Enter closes it and still reaches the composer, which sends the message.
-    act(() => store.shortcut("raise"));
+    act(() => cycleThinking.current?.());
     fireEvent.keyDown(input, { key: "Enter" });
     expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
     expect(composerKeys).toEqual(["Enter"]);
     input.remove();
-  });
-
-  test("the Auto shortcut opens the popover with Auto on; pressed again it restores the parked level", () => {
-    const store = fakeStore();
-    renderDockBar(MODEL_SESSION, store);
-
-    // From a closed popover, the shortcut turns Auto on and shows it.
-    act(() => store.shortcut("toggleAuto"));
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
-
-    // With the popover open, it acts like the switch and sends the parked level once.
-    act(() => store.shortcut("toggleAuto"));
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
-    expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "medium" },
-    ]);
   });
 
   test("a pointerdown outside the dock closes the thinking popover; inside it stays open", () => {

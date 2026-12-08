@@ -67,7 +67,7 @@ The window has one focused conversation: the pane last clicked or focused in the
 | A button in the chat view | Its own conversation, always |
 | Command Palette, keybinding or editor menu | The focused conversation |
 
-- Commands that follow this rule: new session, pick model, pick thinking level, the thinking shortcuts, abort, compact, hand off, restart CLI, add file or selection to chat, focus chat input, and run omp in terminal (which opens in the focused conversation's working folder).
+- Commands that follow this rule: new session, pick model, pick thinking level, abort, compact, hand off, restart CLI, add file or selection to chat, focus chat input, and run omp in terminal (which opens in the focused conversation's working folder).
 - Open settings and show logs belong to the window and ignore the focus.
 - Restart CLI therefore restarts only one conversation. A change to the CLI launch settings is different: it offers to restart every conversation (see [Applying changes](../reference/settings.md#applying-changes)).
 

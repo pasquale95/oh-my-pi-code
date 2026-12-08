@@ -116,9 +116,7 @@ These keys work while the cursor is in the message box.
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
     | ++cmd+l++ | Start a new session in the current pane. |
-    | ++ctrl+shift+right++ | Raise the thinking level by one step. |
-    | ++ctrl+shift+left++ | Lower the thinking level by one step. |
-    | ++ctrl+shift+up++ | Turn Auto thinking on or off. |
+    | ++shift+tab++ | Cycle the thinking level through the model's levels, Auto and Off, keeping focus in the input. |
     | ++cmd+alt+v++ | In an empty input, start dictating. While omp records, stop. |
 
 === "![](../assets/windows.svg){ .omp-tab-icon } Windows"
@@ -132,9 +130,7 @@ These keys work while the cursor is in the message box.
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
     | ++ctrl+l++ | Start a new session in the current pane. |
-    | ++ctrl+shift+right++ | Raise the thinking level by one step. |
-    | ++ctrl+shift+left++ | Lower the thinking level by one step. |
-    | ++ctrl+shift+up++ | Turn Auto thinking on or off. |
+    | ++shift+tab++ | Cycle the thinking level through the model's levels, Auto and Off, keeping focus in the input. |
     | ++ctrl+alt+v++ | In an empty input, start dictating. While omp records, stop. |
 
 === "![](../assets/linux.svg){ .omp-tab-icon } Linux"
@@ -148,12 +144,10 @@ These keys work while the cursor is in the message box.
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
     | ++ctrl+l++ | Start a new session in the current pane. |
-    | ++ctrl+shift+right++ | Raise the thinking level by one step. |
-    | ++ctrl+shift+left++ | Lower the thinking level by one step. |
-    | ++ctrl+shift+up++ | Turn Auto thinking on or off. |
+    | ++shift+tab++ | Cycle the thinking level through the model's levels, Auto and Off, keeping focus in the input. |
     | ++ctrl+alt+v++ | In an empty input, start dictating. While omp records, stop. |
 
-The thinking keys do nothing at the first or last step of the selected model.
+++shift+tab++ keeps focus in the message box even when the selected model has no thinking levels.
 
 ## Triggers in the chat input
 
@@ -181,6 +175,6 @@ Lists and popups open above the input and have their own keys.
 
 ## Change a shortcut
 
-Every shortcut above is a normal VS Code keybinding, so you can change it. Open **Preferences: Open Keyboard Shortcuts**, search for "Oh My Pi Code" and edit the entry.
+Shortcuts for opening and focusing the chat, tabs and panes, starting a new session and dictating are VS Code keybindings, so you can change them. Open **Preferences: Open Keyboard Shortcuts**, search for "Oh My Pi Code" and edit the entry.
 
 When the chat shows a single tab with a single pane, you can give ++cmd+w++ (++ctrl+w++ on Windows and Linux) another meaning there. For example, bind it to `workbench.action.closeAuxiliaryBar` with the condition `omp.chatFocus && omp.lastPane`.

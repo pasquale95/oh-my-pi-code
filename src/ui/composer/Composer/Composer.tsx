@@ -188,6 +188,7 @@ export const Composer = memo(function Composer({
     isSubagentIdle ||
     isNavigating ||
     dictationState !== undefined;
+  const cycleThinkingRef = useRef<(() => void) | null>(null);
 
   // The final text of a capture goes into the main draft once, ahead of any editor context added
   // while omp recorded; the host then forgets it. While a side question or a subagent holds the
@@ -328,6 +329,21 @@ export const Composer = memo(function Composer({
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Leave keys to the IME while it composes, so Enter accepts a candidate instead of sending.
     if (event.nativeEvent.isComposing) {
+      return;
+    }
+    // Keep Shift+Tab inside the message box so it cycles thinking effort instead of moving focus.
+    if (
+      event.key === "Tab" &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+      if (!isReadOnly) {
+        cycleThinkingRef.current?.();
+      }
+
       return;
     }
     // Keep Enter and completion shortcuts inert while the draft is read-only. During a dictation,
@@ -516,6 +532,7 @@ export const Composer = memo(function Composer({
         dictationState={dictationState}
         canDictate={canDictate}
         onDictation={runDictation}
+        cycleThinkingRef={cycleThinkingRef}
       />
     </div>
   );

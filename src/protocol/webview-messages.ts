@@ -109,9 +109,6 @@ export interface EditorSyntaxTheme {
   tokenColors?: readonly SyntaxTokenRule[];
 }
 
-/** A thinking-level change requested from the keyboard. */
-export type ThinkingShortcutAction = "raise" | "lower" | "toggleAuto";
-
 /**
  * A conversation leaf or a binary split in a tab's pane tree.
  */
@@ -297,12 +294,6 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       kind: "reveal";
       // Identifier of the request to focus, when it still exists.
       requestId?: string;
-    }
-  | {
-      // Change the thinking level from a keyboard shortcut.
-      kind: "thinkingShortcut";
-      // Raise or lower the effort one step, or toggle Auto.
-      action: ThinkingShortcutAction;
     }
   | {
       // Start or stop a dictation from a keyboard shortcut.

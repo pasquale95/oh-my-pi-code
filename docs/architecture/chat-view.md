@@ -209,8 +209,8 @@ Keys are handled by two layers, and which layer owns a key decides whether the u
 
 | Layer | Owns | Remappable |
 | --- | --- | --- |
-| VS Code keybindings, guarded by context keys | Tab, pane, split and focus commands; add to chat; focus the composer; thinking shortcuts; new session | Yes, as ordinary VS Code keybindings |
-| Handlers inside the view | Enter, steer, newline, history recall, Escape behaviour, palette and picker keys, popover keys | No |
+| VS Code keybindings, guarded by context keys | Tab, pane, split and focus commands; add to chat; focus the composer; dictation; new session | Yes, as ordinary VS Code keybindings |
+| Handlers inside the view | Enter, steer, newline, thinking cycling, history recall, Escape behaviour, palette and picker keys, popover keys | No |
 
 - **Context keys.** The chat sets `omp.chatFocus` while any control in the chat view has focus and `omp.chatInputFocus` while the composer has it. Tab and pane shortcuts require `omp.chatFocus`, so elsewhere VS Code keeps its meaning for every key.
 - **Focus inside the webview.** Pane and tab shortcuts work while any control inside the webview has focus, including the message box. On macOS, `Cmd`+arrow in the message box therefore moves pane focus instead of the caret; this is intended and can be remapped. The shortcuts stop when focus leaves the webview or the view closes.
