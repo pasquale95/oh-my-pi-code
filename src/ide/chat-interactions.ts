@@ -207,15 +207,6 @@ export class ChatInteractions implements vscode.Disposable {
       this.#register("omp.pickThinkingLevel", async (conversation) =>
         this.#pickThinkingLevel(conversation),
       ),
-      this.#register("omp.increaseThinkingLevel", ({ id }) =>
-        chatView.bridge(id).post({ kind: "thinkingShortcut", action: "raise" }),
-      ),
-      this.#register("omp.decreaseThinkingLevel", ({ id }) =>
-        chatView.bridge(id).post({ kind: "thinkingShortcut", action: "lower" }),
-      ),
-      this.#register("omp.toggleAutoThinking", ({ id }) =>
-        chatView.bridge(id).post({ kind: "thinkingShortcut", action: "toggleAuto" }),
-      ),
       this.#register("omp.toggleDictation", ({ id }) =>
         chatView.bridge(id).post({ kind: "dictationShortcut" }),
       ),

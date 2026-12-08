@@ -281,15 +281,11 @@ const TIPS: readonly Tip[] = [
   {
     id: "thinking-level",
     kind: "key",
-    text: () => l10n.t("Press {0} or {1} to raise or lower the thinking level."),
-    tokens: [key("Ctrl+⇧+Right"), key("Ctrl+⇧+Left")],
-  },
-  {
-    id: "thinking-auto",
-    kind: "key",
     text: () =>
-      l10n.t("Press {0} to turn Auto thinking on or off, so omp picks a level for each message."),
-    tokens: [key("Ctrl+⇧+Up")],
+      l10n.t(
+        "In the message box, press {0} to cycle the thinking level through Auto and back to Off.",
+      ),
+    tokens: [key("⇧Tab", "⇧+Tab")],
   },
   {
     id: "context",

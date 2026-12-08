@@ -535,7 +535,6 @@
   "In the {0} list, press {1} on a highlighted session to open it in a new tab.": "En la lista de {0}, pulsa {1} sobre una sesión resaltada para abrirla en una pestaña nueva.",
   "In the {0} list, click {1} on a session to delete it.": "En la lista de {0}, haz clic en {1} en una sesión para eliminarla.",
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "Pulsa {0}, {1}, {2} o {3} para moverte al panel de ese lado.",
-  "Press {0} or {1} to raise or lower the thinking level.": "Pulsa {0} o {1} para subir o bajar el nivel de pensamiento.",
-  "Press {0} to turn Auto thinking on or off, so omp picks a level for each message.": "Pulsa {0} para activar o desactivar el pensamiento Auto, de modo que omp elija un nivel para cada mensaje.",
-  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "Escribe {0} y una pregunta para preguntar aparte. El agente sigue trabajando y {1} en el dock reabre tus preguntas laterales."
+  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "Escribe {0} y una pregunta para preguntar aparte. El agente sigue trabajando y {1} en el dock reabre tus preguntas laterales.",
+  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "En el cuadro de mensaje, pulsa {0} para recorrer el nivel de pensamiento hasta Automático y volver a Desactivado."
 }

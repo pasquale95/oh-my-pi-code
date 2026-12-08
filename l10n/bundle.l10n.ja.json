@@ -535,7 +535,6 @@
   "In the {0} list, press {1} on a highlighted session to open it in a new tab.": "{0} の一覧で、ハイライトしたセッションに {1} を押すと、新しいタブで開きます。",
   "In the {0} list, click {1} on a session to delete it.": "{0} の一覧で、セッションの {1} をクリックすると削除します。",
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "{0}、{1}、{2}、{3} を押すと、その方向のペインに移動します。",
-  "Press {0} or {1} to raise or lower the thinking level.": "{0} または {1} で思考レベルを上げ下げできます。",
-  "Press {0} to turn Auto thinking on or off, so omp picks a level for each message.": "{0} を押すと自動思考のオン・オフを切り替えます。オンの間、omp はメッセージごとにレベルを選びます。",
-  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "{0} に続けて質問を入力すると、補足の質問ができます。エージェントは作業を続け、ドックの {1} で補足の質問を再び開けます。"
+  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "{0} に続けて質問を入力すると、補足の質問ができます。エージェントは作業を続け、ドックの {1} で補足の質問を再び開けます。",
+  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "メッセージ欄で {0} を押すと、思考レベルを自動まで順に切り替え、次はオフに戻ります。"
 }

@@ -15,7 +15,6 @@ import type {
   SessionListItem,
   SessionStatsSummary,
   SessionTree,
-  ThinkingShortcutAction,
   WebviewConversationMessage,
 } from "../../protocol/webview-messages";
 import {
@@ -99,8 +98,6 @@ export class HostStore {
   private readonly pendingContextChips: ContextChipPush[] = [];
   // Subscribers to composer focus requests.
   private readonly focusComposerListeners = new Set<() => void>();
-  // Subscribers to keyboard requests that change the thinking level.
-  private readonly thinkingShortcutListeners = new Set<(action: ThinkingShortcutAction) => void>();
   // Subscribers to keyboard requests that start or stop a dictation.
   private readonly dictationShortcutListeners = new Set<() => void>();
   // Subscribers to requests that open the session picker.
@@ -206,18 +203,6 @@ export class HostStore {
   }
 
   /**
-   * Subscribes to keyboard requests that change the thinking level.
-   *
-   * @param listener the callback receiving the requested change
-   * @returns a function that removes the listener
-   */
-  onThinkingShortcut(listener: (action: ThinkingShortcutAction) => void): () => void {
-    // Shortcuts are transient user actions and do not belong in the snapshot.
-    this.thinkingShortcutListeners.add(listener);
-    return () => this.thinkingShortcutListeners.delete(listener);
-  }
-
-  /**
    * Subscribes to keyboard requests that start or stop a dictation.
    *
    * @param listener the callback to notify
@@ -300,11 +285,6 @@ export class HostStore {
       case "focusComposer":
         for (const listener of this.focusComposerListeners) {
           listener();
-        }
-        return;
-      case "thinkingShortcut":
-        for (const listener of this.thinkingShortcutListeners) {
-          listener(message.action);
         }
         return;
       case "dictationShortcut":

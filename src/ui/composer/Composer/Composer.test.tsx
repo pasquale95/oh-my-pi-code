@@ -2086,3 +2086,83 @@ describe("Composer dictation", () => {
     expect(store.sentIntents).toEqual([{ kind: "dictationApplied", captureId: "c1" }]);
   });
 });
+
+describe("Composer thinking shortcut", () => {
+  test("Shift+Tab asks omp to cycle the thinking level, opens the popover, and keeps focus in the message box", () => {
+    // Arrange: a connected composer on a model with thinking efforts.
+    const store = createStore({
+      sessionState: settledSession({
+        model: {
+          id: "claude-sonnet-5",
+          name: "Claude Sonnet 5",
+          provider: "anthropic",
+          contextWindow: 200000,
+          reasoning: true,
+          cost: { input: 3, output: 15 },
+          thinking: { efforts: ["low", "medium", "high"] },
+        } as never,
+        thinkingLevel: "medium" as never,
+      }),
+    });
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    textarea.focus();
+
+    // Act: press Shift+Tab in the message box.
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textarea.dispatchEvent(event);
+    });
+
+    // Assert: focus stays, the popover shows, and omp picks the next level.
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
+  });
+
+  test("Shift+Tab prevents focus from leaving the message box even when a completion list is open or thinking is unsupported", () => {
+    // Arrange: a composer with an open slash completion palette on a model without thinking levels.
+    const store = createStore({
+      availableCommands: [{ name: "compact", source: "builtin" }],
+      sessionState: settledSession({
+        model: {
+          id: "gpt-5.6-fast",
+          name: "GPT-5.6 Fast",
+          provider: "openai",
+          contextWindow: 400000,
+          reasoning: false,
+          cost: { input: 1, output: 2 },
+        } as never,
+      }),
+    });
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    textarea.focus();
+    fireEvent.change(textarea, { target: { value: "/comp" } });
+
+    // Act: press Shift+Tab while the completion list is open.
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textarea.dispatchEvent(event);
+    });
+
+    // Assert: browser focus traversal is cancelled, the completion stays unaccepted, and no level is sent.
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(textarea);
+    expect(textarea.value).toBe("/comp");
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(store.sentIntents).toEqual([]);
+  });
+});

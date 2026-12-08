@@ -2,13 +2,15 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
+import type { ThinkingLevelSetting } from "../../../protocol/thinking";
 import type { HostStore } from "../../state/store";
-import { ThinkingPopover, levelLabel, thinkingLevels } from "../ThinkingPopover/ThinkingPopover";
+import { ThinkingPopover, levelLabel } from "../ThinkingPopover/ThinkingPopover";
 
 /**
- * Owns the effort chip and Auto selection across thinking popover visits.
+ * Owns the effort chip and its popover. The level, Auto and the selectable efforts all come
+ * from the CLI's session state, so the chip shows what omp reports and never a local guess.
  *
  * @param sessionState the CLI's current session state
  * @param store forwards thinking-level selections
@@ -17,6 +19,7 @@ import { ThinkingPopover, levelLabel, thinkingLevels } from "../ThinkingPopover/
  * @param onToggle toggles the shared dock popover selection
  * @param onOpen opens the thinking popover as the shared dock selection
  * @param onClose closes the thinking popover
+ * @param cycleRef optional ref receiving the thinking-cycle shortcut handler
  * @returns the effort control and its open popover
  */
 export function ThinkingControl({
@@ -27,6 +30,7 @@ export function ThinkingControl({
   onToggle,
   onOpen,
   onClose,
+  cycleRef,
 }: {
   sessionState: RpcSessionState | undefined;
   store: HostStore;
@@ -35,92 +39,58 @@ export function ThinkingControl({
   onToggle: () => void;
   onOpen: () => void;
   onClose: () => void;
+  cycleRef?: RefObject<(() => void) | null>;
 }): ReactNode {
-  // The CLI echoes a concrete effort for Auto, so retain the local selection.
+  // The effective level is the judge's choice while Auto is on; the configured one says Auto.
   const model = sessionState?.model;
   const thinking = sessionState?.thinkingLevel;
-  const hasEfforts = Boolean(model?.thinking);
-  const [isAutoThinking, setIsAutoThinking] = useState(false);
+  const isAutoThinking = sessionState?.configuredThinkingLevel === "auto";
+  // The CLI's selector list is the authority: a reasoning model with only Off and Auto still
+  // cycles. Older states without the list fall back to the model's effort metadata.
+  const selectors = sessionState?.thinkingLevels;
+  const hasEfforts = selectors ? selectors.length > 0 : Boolean(model?.thinking);
   // A shortcut-opened popover leaves focus in the composer.
   const [openedByShortcut, setOpenedByShortcut] = useState(false);
-  // Levels the shortcuts requested that the CLI has not echoed yet, oldest first.
-  // Presses step from the newest, so they build on each other.
-  const pendingLevels = useRef<string[]>([]);
 
-  // The CLI answers requests in order, so an echo completes the oldest request
-  // with that level and every request before it.
-  useEffect(() => {
-    const answered = pendingLevels.current.indexOf(thinking ?? "");
-    if (answered >= 0) {
-      pendingLevels.current.splice(0, answered + 1);
-    }
-  }, [thinking]);
-
-  // Auto survives popover dismissal and tab switches, but does not carry to another
-  // model. A hidden tab runs this effect again when shown, so compare with the last model.
-  const modelKey = `${model?.provider}/${model?.id}`;
-  const lastModelKey = useRef(modelKey);
-  useEffect(() => {
-    if (lastModelKey.current === modelKey) {
-      return;
-    }
-    lastModelKey.current = modelKey;
-    setIsAutoThinking(false);
-    pendingLevels.current = [];
-  }, [modelKey]);
-
-  // Apply a keyboard shortcut and show the popover so the change is visible. A
-  // manual step ends Auto, and the ends of the scale stop the step.
-  useEffect(
-    () =>
-      store.onThinkingShortcut((action) => {
-        if (disabled || !hasEfforts) {
-          return;
-        }
-        // An open popover toggles Auto itself, so its parked slider level is kept.
-        if (isOpen) {
-          if (action === "toggleAuto") {
-            return;
-          }
-        } else {
-          setOpenedByShortcut(true);
-          onOpen();
-        }
-        const levels = thinkingLevels(model?.thinking?.efforts ?? []);
-        const base = pendingLevels.current.at(-1) ?? thinking;
-        const from = Math.max(
-          levels.findIndex((level) => level.value === base),
-          0,
-        );
-
-        // Turning Auto off keeps the level the popover would park on: the current one.
-        if (action === "toggleAuto") {
-          const level = isAutoThinking ? (levels[from]?.value ?? "off") : "auto";
-          // Keeping the same level brings no echo, so nothing is left pending; Auto
-          // echoes the judge's choice, so earlier requests no longer matter.
-          if (!isAutoThinking) {
-            pendingLevels.current = [];
-          } else if (level !== thinking) {
-            pendingLevels.current.push(level);
-          }
-          setIsAutoThinking(!isAutoThinking);
-          store.sendIntent({ kind: "setThinkingLevel", level });
-          return;
-        }
-
-        // Step one level and end Auto, unless the scale ends here.
-        const next = levels[from + (action === "raise" ? 1 : -1)];
-        if (!next) {
-          return;
-        }
-        pendingLevels.current.push(next.value);
-        setIsAutoThinking(false);
-        store.sendIntent({ kind: "setThinkingLevel", level: next.value });
-      }),
-    [store, disabled, hasEfforts, isOpen, onOpen, model, thinking, isAutoThinking],
+  // The CLI's selectable list already drops efforts above the model's ceiling; Off and Auto
+  // are drawn by the slider and the switch, so only the efforts go on the scale.
+  const modelEfforts = model?.thinking?.efforts;
+  const efforts = useMemo(
+    () => selectors?.filter((level) => level !== "off" && level !== "auto") ?? modelEfforts,
+    [selectors, modelEfforts],
   );
 
-  // Keep Auto state mounted while the popover owns its slider and focus.
+  // Register the Shift+Tab handler: omp cycles the level itself, and the popover shows it.
+  useEffect(() => {
+    if (!cycleRef) {
+      return;
+    }
+    cycleRef.current = () => {
+      if (disabled || !hasEfforts) {
+        return;
+      }
+      if (!isOpen) {
+        setOpenedByShortcut(true);
+        onOpen();
+      }
+      store.sendIntent({ kind: "cycleThinkingLevel" });
+    };
+
+    return () => {
+      cycleRef.current = null;
+    };
+  }, [cycleRef, disabled, hasEfforts, isOpen, onOpen, store]);
+
+  /**
+   * Forwards a level picked in the popover to the CLI.
+   *
+   * @param level the chosen manual level or `"auto"`
+   */
+  const selectLevel = (level: ThinkingLevelSetting) => {
+    store.sendIntent({ kind: "setThinkingLevel", level });
+  };
+
+  // Render the chip and, while open, the popover.
   return (
     <>
       <button
@@ -142,11 +112,11 @@ export function ThinkingControl({
       </button>
       {isOpen ? (
         <ThinkingPopover
-          sessionState={sessionState}
-          store={store}
+          efforts={efforts}
+          activeLevel={thinking}
+          onSelectLevel={selectLevel}
           onClose={onClose}
           isAuto={isAutoThinking}
-          onAutoChange={setIsAutoThinking}
           takeFocus={!openedByShortcut}
         />
       ) : null}

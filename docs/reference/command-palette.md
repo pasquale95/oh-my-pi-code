@@ -87,9 +87,6 @@ These commands change the model and how much the model thinks.
 | --- | --- | --- |
 | Pick Model | `omp.pickModel` | Choose the model for the conversation. |
 | Pick Thinking Level | `omp.pickThinkingLevel` | Choose the thinking level from a list. |
-| Increase Thinking Level | `omp.increaseThinkingLevel` | Raise the thinking level by one step. |
-| Decrease Thinking Level | `omp.decreaseThinkingLevel` | Lower the thinking level by one step. |
-| Toggle Auto Thinking | `omp.toggleAutoThinking` | Let `omp` pick the thinking level for each prompt, or turn that off. |
 
 ## CLI
 

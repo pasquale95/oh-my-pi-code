@@ -535,7 +535,6 @@
   "In the {0} list, press {1} on a highlighted session to open it in a new tab.": "在 {0} 列表中，对高亮的会话按 {1}，可在新标签页中打开它。",
   "In the {0} list, click {1} on a session to delete it.": "在 {0} 列表中，点击会话上的 {1} 可删除它。",
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "按 {0}、{1}、{2} 或 {3}，可移动到该方向的窗格。",
-  "Press {0} or {1} to raise or lower the thinking level.": "按 {0} 或 {1} 可提高或降低思考级别。",
-  "Press {0} to turn Auto thinking on or off, so omp picks a level for each message.": "按 {0} 可开启或关闭自动思考，让 omp 为每条消息选择级别。",
-  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "输入 {0} 加一个问题，即可提出附带问题。智能体继续工作，点击停靠栏中的 {1} 可重新打开你的附带问题。"
+  "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "输入 {0} 加一个问题，即可提出附带问题。智能体继续工作，点击停靠栏中的 {1} 可重新打开你的附带问题。",
+  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "在消息框中按 {0} 可循环切换思考级别，经过自动后再回到关闭。"
 }

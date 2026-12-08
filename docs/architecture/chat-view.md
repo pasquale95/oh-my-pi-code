@@ -100,7 +100,7 @@ flowchart TD
 
 - The header and composer stay fixed around a scrollable transcript. Header buttons always act on their own pane's conversation.
 - Each pane owns its header, transcript, requests, popovers and composer. A pane's draft, scroll and disclosures survive tab switches, splits, resizes and the closing of other panes.
-- The dock forwards model, thinking and mode choices to the CLI. Auto thinking is not reported back by the CLI, so the view remembers it only until the window reloads or the model changes; a manual step turns it off.
+- The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal.
 - The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading session totals needs a live connection.
 
 ## Transcript rendering
@@ -209,8 +209,8 @@ Keys are handled by two layers, and which layer owns a key decides whether the u
 
 | Layer | Owns | Remappable |
 | --- | --- | --- |
-| VS Code keybindings, guarded by context keys | Tab, pane, split and focus commands; add to chat; focus the composer; thinking shortcuts; new session | Yes, as ordinary VS Code keybindings |
-| Handlers inside the view | Enter, steer, newline, history recall, Escape behaviour, palette and picker keys, popover keys | No |
+| VS Code keybindings, guarded by context keys | Tab, pane, split and focus commands; add to chat; focus the composer; dictation; new session | Yes, as ordinary VS Code keybindings |
+| Handlers inside the view | Enter, steer, newline, thinking cycling, history recall, Escape behaviour, palette and picker keys, popover keys | No |
 
 - **Context keys.** The chat sets `omp.chatFocus` while any control in the chat view has focus and `omp.chatInputFocus` while the composer has it. Tab and pane shortcuts require `omp.chatFocus`, so elsewhere VS Code keeps its meaning for every key.
 - **Focus inside the webview.** Pane and tab shortcuts work while any control inside the webview has focus, including the message box. On macOS, `Cmd`+arrow in the message box therefore moves pane focus instead of the caret; this is intended and can be remapped. The shortcuts stop when focus leaves the webview or the view closes.

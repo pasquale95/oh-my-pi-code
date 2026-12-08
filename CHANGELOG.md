@@ -4,6 +4,15 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Pressing Shift+Tab in the message box now cycles the thinking level through Off, Auto and the model's levels in the same order as the omp terminal, without moving focus ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
+- The thinking control now shows Auto whenever omp reports it, including after a reload, and offers only the levels omp allows for the model ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
+
+### Removed
+
+- The Increase Thinking Level, Decrease Thinking Level and Toggle Auto Thinking commands and their Ctrl+Shift+Arrow shortcuts; use Shift+Tab or the thinking control instead ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

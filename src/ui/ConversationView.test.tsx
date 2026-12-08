@@ -590,33 +590,6 @@ describe("ConversationView", () => {
     expect(scroll.scrollTop).toBe(700);
   });
 
-  test("switching sessions clears Auto for the same model", () => {
-    // Render a session with selectable thinking levels.
-    const store = new HostStore();
-    const sessionState = {
-      ...NAMED_SNAPSHOT.sessionState!,
-      model: {
-        id: "model",
-        provider: "provider",
-        name: "Model",
-        thinking: { efforts: ["low", "medium", "high"] },
-      },
-      thinkingLevel: "medium",
-    } as unknown as RpcSessionState;
-    store.handleMessage({ kind: "snapshot", state: { ...NAMED_SNAPSHOT, sessionState } });
-    render(<ConversationView store={store} />);
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
-    act(() =>
-      store.handleMessage({
-        kind: "delta",
-        delta: { kind: "sessionState", value: { ...sessionState, sessionId: "s2" } },
-      }),
-    );
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
-  });
-
   test("restores composer focus and selection when the webview regains focus", () => {
     // Keep a selection in an unsent draft before the host refocuses the webview.
     renderView(BASE_SNAPSHOT);
