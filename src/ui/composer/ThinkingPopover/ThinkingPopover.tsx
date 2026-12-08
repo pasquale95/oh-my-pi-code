@@ -73,14 +73,11 @@ function thinkingLevels(efforts: readonly (string | undefined)[]): readonly Leve
  * The thinking-level control: a volume-slider-style drag bar, spanning
  * the dock's full width, that opens above the whole composer box.
  *
- * Steps come from the active model's own `thinking.efforts` (already
- * ordered least → most intensive — see ModelSummary's own doc comment),
- * with `off` prepended at the low end — NOT from a fixed list:
- * session-controller's set_thinking_level path performs zero
- * validation, so offering a level the model doesn't support would
- * return success:true and silently leave `thinkingLevel` undefined. A
- * model with `thinking: undefined` has no controllable effort surface at
- * all; the dock pill renders disabled instead of opening this popover.
+ * Steps are the efforts the CLI says the session can select (ordered
+ * least → most intensive), with `off` prepended at the low end, so the
+ * slider offers exactly what the terminal offers. When the CLI offers only
+ * Off and Auto, the slider holds the single Off step and the Auto switch
+ * still works.
  *
  * `auto` sits outside the intensity scale entirely — dragging a slider
  * to a discrete step and having it land on "auto" reads as an odd extra
@@ -104,11 +101,11 @@ function thinkingLevels(efforts: readonly (string | undefined)[]): readonly Leve
  * Opened by the thinking-cycle shortcut, it leaves focus in the composer,
  * and typing there closes it too.
  *
- * @param efforts the active model's supported thinking efforts
- * @param activeLevel the effort currently active or optimistically selected
+ * @param efforts the manual efforts the session can select
+ * @param activeLevel the effort the CLI reports as active
  * @param onSelectLevel forwards a chosen manual effort or `"auto"`
  * @param onClose called after dismissal
- * @param isAuto whether auto-thinking is on, owned by ThinkingControl
+ * @param isAuto whether the CLI reports Auto as the configured level
  * @param takeFocus whether opening moves focus into the slider
  * @returns the popover
  */
