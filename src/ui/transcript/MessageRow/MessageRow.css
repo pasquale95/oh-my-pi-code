@@ -63,15 +63,75 @@
    children of these bodies sit one level down — the edge-margin reset
    must target them at any depth, or the last paragraph's 0.6em bottom
    margin survives and the text rides low in its box. */
-.omp-message-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child,
-.omp-bubble-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child,
-.omp-thinking-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):first-child {
+.omp-message-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):first-child,
+.omp-bubble-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):first-child,
+.omp-thinking-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):first-child {
   margin-top: 0;
 }
 
-.omp-message-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child,
-.omp-bubble-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child,
-.omp-thinking-body :is(p, ul, ol, pre, blockquote, omp-code, omp-mermaid:has(> pre)):last-child {
+.omp-message-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):last-child,
+.omp-bubble-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):last-child,
+.omp-thinking-body
+  :is(
+    p,
+    ul,
+    ol,
+    pre,
+    blockquote,
+    omp-code,
+    omp-mermaid:has(> pre),
+    omp-math.omp-math-display
+  ):last-child {
   margin-bottom: 0;
 }
 

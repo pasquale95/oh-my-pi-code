@@ -12,10 +12,23 @@ import { renderToString } from "katex";
 
 // Only MathML survives, so KaTeX's wrapper and error spans leave their text and nothing else.
 // The annotation keeps the TeX source for copying; MathML renders only the first child of semantics.
+// MathML elements may carry links and styles, so those are refused here, not only by KaTeX's `trust: false`.
 const MATH_POLICY = {
   USE_PROFILES: { mathMl: true },
   ADD_TAGS: ["semantics", "annotation"],
+  FORBID_ATTR: ["href", "xlink:href", "style", "class"],
 };
+
+/**
+ * Sanitizes KaTeX's MathML output before it reaches the page. The policy keeps
+ * MathML elements and their layout attributes and nothing that links or styles.
+ *
+ * @param mathml the markup KaTeX produced for one formula
+ * @returns the sanitized MathML
+ */
+export function sanitizeMathml(mathml: string): string {
+  return DOMPurify.sanitize(mathml, MATH_POLICY);
+}
 
 /**
  * Renders a math token as a placeholder that holds its escaped TeX source. The
@@ -79,9 +92,9 @@ export const mathExtension: MarkedExtension = {
 };
 
 /**
- * Typesets every math placeholder under `root` as native MathML. Each result is
- * sanitized on its own with a MathML-only policy; `trust: false` refuses links,
- * classes and images. Math KaTeX cannot handle keeps its source text.
+ * Typesets every math placeholder under `root` as native MathML. `trust: false`
+ * keeps KaTeX from emitting links, classes and images, and each result is then
+ * sanitized on its own. Math KaTeX cannot handle keeps its source text.
  *
  * @param root the sanitized markdown, still detached from the page
  */
@@ -96,7 +109,7 @@ export function typesetMath(root: ParentNode): void {
         strict: false,
         trust: false,
       });
-      placeholder.innerHTML = DOMPurify.sanitize(mathml, MATH_POLICY);
+      placeholder.innerHTML = sanitizeMathml(mathml);
     } catch {
       // The escaped source already in the placeholder stays as it is.
     }
