@@ -531,6 +531,10 @@ export type ConversationIntent =
       level: ThinkingLevelSetting;
     }
   | {
+      // Moves the session thinking level to the CLI's next selector.
+      kind: "cycleThinkingLevel";
+    }
+  | {
       // Requests selectable models.
       kind: "requestModels";
       // Identifier for matching the reply.

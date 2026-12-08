@@ -990,6 +990,10 @@ export class SessionController implements Disposable {
         await this.setThinkingLevel(intent.level);
 
         return;
+      case "cycleThinkingLevel":
+        await this.cycleThinkingLevel();
+
+        return;
       case "requestModels": {
         const models = await this.getAvailableModels();
         this.#emitOutbound({

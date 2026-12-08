@@ -175,29 +175,6 @@ describe("useCompletionPalette", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  test("Tab accepts a slash command while Shift+Tab leaves the palette untouched", () => {
-    // Render the palette with one matching slash command.
-    const store = fakeStore();
-    render(
-      <CompletionPaletteHarness
-        store={store as never}
-        availableCommands={[{ name: "compact", source: "builtin" }]}
-      />,
-    );
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/comp" } });
-
-    // Shift+Tab belongs to the composer's thinking shortcut, not completion acceptance.
-    fireEvent.keyDown(textarea, { key: "Tab", shiftKey: true });
-    expect(textarea.value).toBe("/comp");
-    expect(screen.getByRole("listbox")).toBeTruthy();
-
-    // Plain Tab still accepts the highlighted command.
-    fireEvent.keyDown(textarea, { key: "Tab" });
-    expect(textarea.value).toBe("/compact");
-    expect(screen.queryByRole("listbox")).toBeNull();
-  });
-
   test("loads a mention catalog once and filters its complete result locally", async () => {
     const store = new HostStore();
     const requests: { kind: string; requestId: string }[] = [];

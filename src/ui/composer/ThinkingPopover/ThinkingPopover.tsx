@@ -57,7 +57,7 @@ export function levelLabel(level: string): string {
  * @param efforts the model's efforts, ordered least → most intensive
  * @returns the levels in slider order
  */
-export function thinkingLevels(efforts: readonly (string | undefined)[]): readonly LevelRow[] {
+function thinkingLevels(efforts: readonly (string | undefined)[]): readonly LevelRow[] {
   // Drop efforts the extension cannot name, so every step sets a real level.
   const valid = efforts
     .map((effort) => asThinkingLevelSetting(effort ?? ""))
@@ -84,13 +84,10 @@ export function thinkingLevels(efforts: readonly (string | undefined)[]): readon
  *
  * `auto` sits outside the intensity scale entirely — dragging a slider
  * to a discrete step and having it land on "auto" reads as an odd extra
- * stop, so it is a separate checkbox next to the header instead.
- * `isAuto`/`onAutoChange` are owned by ThinkingControl, not local state here:
- * setThinkingLevel("auto") resolves server-side to a concrete
- * provisional effort immediately, and every subsequent sessionState push
- * echoes that resolved effort back as `thinkingLevel` — never the literal
- * "auto" string. This popover unmounts on close, so its persistent control
- * retains the flag across visits.
+ * stop, so it is a separate switch next to the header instead.
+ * `isAuto` comes from the CLI's configured level: while Auto is on, the
+ * reported `thinkingLevel` is the judge's concrete choice, never "auto",
+ * so the slider stays parked on the last manual level.
  * Turning it on sends `setThinkingLevel("auto")` and disables the
  * slider; turning it off re-sends whatever level the slider is still
  * parked on.
@@ -104,8 +101,8 @@ export function thinkingLevels(efforts: readonly (string | undefined)[]): readon
  * to the thumb, discrete dots, and a ringed thumb share the same inset so the
  * selected effort stays aligned.
  * Escape and an outside click (DockBar's pointerdown listener) close it.
- * Opened by the step shortcut, it leaves focus in the composer, and typing
- * there closes it too.
+ * Opened by the thinking-cycle shortcut, it leaves focus in the composer,
+ * and typing there closes it too.
  *
  * @param efforts the active model's supported thinking efforts
  * @param activeLevel the effort currently active or optimistically selected

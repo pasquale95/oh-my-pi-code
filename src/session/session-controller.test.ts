@@ -5144,6 +5144,19 @@ describe("SessionController — model and thinking-level pickers", () => {
     await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
     expect(await resultPromise).toBeNull();
   });
+
+  test("the cycleThinkingLevel intent asks the CLI to cycle and refreshes sessionState", async () => {
+    // Arrange: a connected controller.
+    const { controller, transport } = await connectedHarness();
+
+    // Act: deliver the view's intent and answer the cycle and the refresh.
+    const intentPromise = controller.handleIntent({ kind: "cycleThinkingLevel" });
+    await answerNextCommand(transport, "cycle_thinking_level", { level: "auto" });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+
+    // Assert: the intent settles once the state is refreshed.
+    await intentPromise;
+  });
 });
 
 describe("SessionController — extension UI requests", () => {

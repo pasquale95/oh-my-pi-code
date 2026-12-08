@@ -100,7 +100,7 @@ flowchart TD
 
 - The header and composer stay fixed around a scrollable transcript. Header buttons always act on their own pane's conversation.
 - Each pane owns its header, transcript, requests, popovers and composer. A pane's draft, scroll and disclosures survive tab switches, splits, resizes and the closing of other panes.
-- The dock forwards model, thinking and mode choices to the CLI. Auto thinking is not reported back by the CLI, so the view remembers it only until the window reloads or the model changes; a manual step turns it off.
+- The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal.
 - The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading session totals needs a live connection.
 
 ## Transcript rendering

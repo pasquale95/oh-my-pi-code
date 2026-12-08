@@ -2088,8 +2088,8 @@ describe("Composer dictation", () => {
 });
 
 describe("Composer thinking shortcut", () => {
-  test("Shift+Tab cycles thinking levels through Auto to Off, opens the popover, and keeps focus in the message box", () => {
-    // Arrange: a connected composer on a model with low, medium and high efforts starting at medium.
+  test("Shift+Tab asks omp to cycle the thinking level, opens the popover, and keeps focus in the message box", () => {
+    // Arrange: a connected composer on a model with thinking efforts.
     const store = createStore({
       sessionState: settledSession({
         model: {
@@ -2108,58 +2108,22 @@ describe("Composer thinking shortcut", () => {
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     textarea.focus();
 
-    /**
-     * Dispatches a cancelable Shift+Tab keydown on the composer textarea.
-     *
-     * @returns whether the handler prevented browser focus traversal
-     */
-    const pressShiftTab = (): boolean => {
-      const event = new KeyboardEvent("keydown", {
-        key: "Tab",
-        shiftKey: true,
-        bubbles: true,
-        cancelable: true,
-      });
-      act(() => {
-        textarea.dispatchEvent(event);
-      });
+    // Act: press Shift+Tab in the message box.
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      textarea.dispatchEvent(event);
+    });
 
-      return event.defaultPrevented;
-    };
-
-    // Act & Assert: medium -> high -> auto -> off -> low, with focus staying in the textarea.
-    expect(pressShiftTab()).toBe(true);
+    // Assert: focus stays, the popover shows, and omp picks the next level.
+    expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(textarea);
     expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
-    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "3",
-    );
-    expect(screen.getByTitle("Thinking level").textContent).toContain("High");
-
-    expect(pressShiftTab()).toBe(true);
-    expect(document.activeElement).toBe(textarea);
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTitle("Thinking level").textContent).toContain("Auto");
-
-    expect(pressShiftTab()).toBe(true);
-    expect(document.activeElement).toBe(textarea);
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
-    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "0",
-    );
-    expect(screen.getByTitle("Thinking level").textContent).toContain("Off");
-
-    expect(pressShiftTab()).toBe(true);
-    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "1",
-    );
-    expect(screen.getByTitle("Thinking level").textContent).toContain("Low");
-    expect(store.sentIntents).toEqual([
-      { kind: "setThinkingLevel", level: "high" },
-      { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "off" },
-      { kind: "setThinkingLevel", level: "low" },
-    ]);
+    expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
   });
 
   test("Shift+Tab prevents focus from leaving the message box even when a completion list is open or thinking is unsupported", () => {

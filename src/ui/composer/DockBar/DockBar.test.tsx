@@ -4,7 +4,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
 import { afterEach, describe, expect, test } from "bun:test";
-import { Activity, Profiler, createRef, type RefObject } from "react";
+import { Profiler, createRef, type RefObject } from "react";
 import { btwTopic, readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type {
@@ -183,6 +183,12 @@ const PLAIN_SESSION = {
     cost: { input: 1, output: 2 },
   },
   thinkingLevel: undefined,
+} as unknown as RpcSessionState;
+
+const AUTO_SESSION = {
+  ...MODEL_SESSION,
+  configuredThinkingLevel: "auto",
+  thinkingLevel: "high",
 } as unknown as RpcSessionState;
 
 /**
@@ -406,204 +412,98 @@ describe("DockBar", () => {
     expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "off" }]);
   });
 
-  test("checking Auto sends the auto level and disables the slider; unchecking restores the parked level", () => {
-    const store = fakeStore();
-    renderDockBar(MODEL_SESSION, store);
-
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    const autoCheckbox = screen.getByLabelText("Auto") as HTMLInputElement;
-    fireEvent.click(autoCheckbox);
-
-    expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "auto" }]);
-    const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
-    expect(slider.disabled).toBe(true);
-
-    fireEvent.click(autoCheckbox);
-    expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "medium" },
-    ]);
-    expect(slider.disabled).toBe(false);
-  });
-
-  test("Auto stays checked after the host echoes back the resolved concrete effort", () => {
-    // set_thinking_level("auto") resolves server-side to a concrete
-    // provisional effort immediately, and the next sessionState push
-    // echoes that resolved level, never the literal "auto" (the real
-    // wire behavior — see ThinkingPopover's own doc comment). Rerendering
-    // with such a push must not flip the checkbox back off.
+  test("the Auto switch sends auto, and while the CLI reports Auto it disables the slider and restores the parked level", () => {
+    // Arrange: open the popover on a manual medium level.
     const store = fakeStore();
     const { rerender } = renderDockBar(MODEL_SESSION, store);
-
     fireEvent.click(screen.getByTitle("Thinking level"));
-    fireEvent.click(screen.getByLabelText("Auto"));
 
-    const resolvedSession = {
-      ...MODEL_SESSION,
-      thinkingLevel: "high",
-    } as unknown as RpcSessionState;
+    // Act: turn Auto on, then deliver the CLI's state with Auto configured and the judge's effort.
+    fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
     rerender(
       <DockBar
-        sessionState={resolvedSession}
+        sessionState={AUTO_SESSION}
         isStreaming={false}
         canSend={false}
         onSend={() => {}}
         store={store as never}
       />,
     );
-
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
-  });
-
-  test("Auto stays checked when its tab is hidden and shown again", () => {
-    // A hidden tab runs its effects again when shown, with the same model.
-    const store = fakeStore();
-    const dock = (mode: "visible" | "hidden") => (
-      <Activity mode={mode}>
-        <DockBar
-          sessionState={MODEL_SESSION}
-          isStreaming={false}
-          canSend={false}
-          onSend={() => {}}
-          store={store as never}
-        />
-      </Activity>
-    );
-    const { rerender } = render(dock("visible"));
-    fireEvent.click(screen.getByTitle("Thinking level"));
+    const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
+    const disabledWhileAuto = slider.disabled;
     fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
 
-    // The pill still reads Auto, not the concrete effort of the session state.
-    rerender(dock("hidden"));
-    rerender(dock("visible"));
+    // Assert: the switch follows the CLI, and turning it off sends the parked medium level.
+    expect(disabledWhileAuto).toBe(true);
     expect(screen.getByTitle("Thinking level").textContent).toContain("Auto");
-  });
-
-  for (const change of ["provider", "id"] as const) {
-    test(`Auto resets when the model ${change} changes`, () => {
-      const store = fakeStore();
-      const { rerender } = renderDockBar(MODEL_SESSION, store);
-      fireEvent.click(screen.getByTitle("Thinking level"));
-      fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
-
-      rerender(
-        <DockBar
-          sessionState={{
-            ...MODEL_SESSION,
-            model: { ...MODEL_SESSION.model!, [change]: "different" },
-          }}
-          isStreaming={false}
-          canSend={false}
-          onSend={() => {}}
-          store={store as never}
-        />,
-      );
-      expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe(
-        "false",
-      );
-      expect(screen.getByTitle("Thinking level").textContent).toContain("Medium");
-    });
-  }
-
-  test("Auto survives closing and reopening the popover, and the pill reflects it", () => {
-    const store = fakeStore();
-    renderDockBar(MODEL_SESSION, store);
-
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
-
-    // Close the popover (outside pointerdown, same as any dismissal) and
-    // confirm the pill itself now reads "Auto", not the last concrete
-    // level — this is the state that must survive the popover unmounting.
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
-    expect(screen.getByTitle("Thinking level").textContent).toContain("Auto");
-
-    // Reopen: the switch must still be checked, not reset to unchecked.
-    fireEvent.click(screen.getByTitle("Thinking level"));
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
-  });
-
-  test("cycling thinking advances through max effort to Auto, then wraps to Off", () => {
-    const store = fakeStore();
-    const cycleThinking = createRef<(() => void) | null>();
-    const { rerender } = renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
-
-    // Step from medium to high, then to Auto (the last option after max effort).
-    act(() => cycleThinking.current?.());
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
-    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "3",
-    );
-
-    act(() => cycleThinking.current?.());
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
-
-    // Even when Auto's provisional CLI echo happens to be "off", cycling again wraps to manual Off.
-    rerender(
-      <DockBar
-        sessionState={{ ...MODEL_SESSION, thinkingLevel: "off" } as unknown as RpcSessionState}
-        isStreaming={false}
-        canSend={false}
-        onSend={() => {}}
-        store={store as never}
-        cycleThinkingRef={cycleThinking}
-      />,
-    );
-    act(() => cycleThinking.current?.());
-    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("false");
-    expect((screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement).value).toBe(
-      "0",
-    );
     expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "high" },
       { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "off" },
-    ]);
-  });
-
-  test("rapid cycles build on each other across Auto and Off before the host echoes them", () => {
-    const store = fakeStore();
-    const cycleThinking = createRef<(() => void) | null>();
-    const { rerender } = renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
-
-    // Three rapid presses from medium reach high, Auto, then Off before any reply arrives.
-    act(() => cycleThinking.current?.());
-    act(() => cycleThinking.current?.());
-    act(() => cycleThinking.current?.());
-
-    /**
-     * Delivers a late CLI echo of a requested level.
-     *
-     * @param thinkingLevel the echoed level
-     */
-    const echo = (thinkingLevel: string) =>
-      rerender(
-        <DockBar
-          sessionState={{ ...MODEL_SESSION, thinkingLevel } as unknown as RpcSessionState}
-          isStreaming={false}
-          canSend={false}
-          onSend={() => {}}
-          store={store as never}
-          cycleThinkingRef={cycleThinking}
-        />,
-      );
-
-    // Late echoes from high and Auto's resolved effort must not pull the next cycle step back.
-    echo("high");
-    echo("medium");
-    act(() => cycleThinking.current?.());
-
-    // Once Off echoes, the latest choice is still low, so the next cycle reaches medium.
-    echo("off");
-    act(() => cycleThinking.current?.());
-    expect(sentIntents(store)).toEqual([
-      { kind: "setThinkingLevel", level: "high" },
-      { kind: "setThinkingLevel", level: "auto" },
-      { kind: "setThinkingLevel", level: "off" },
-      { kind: "setThinkingLevel", level: "low" },
       { kind: "setThinkingLevel", level: "medium" },
     ]);
+  });
+
+  test("a session the CLI reports in Auto shows Auto, not the judge's concrete effort", () => {
+    // Arrange & act: render a session that was already in Auto before the view loaded.
+    renderDockBar(AUTO_SESSION, fakeStore());
+    fireEvent.click(screen.getByTitle("Thinking level"));
+
+    // Assert: the pill and the switch both read Auto.
+    expect(screen.getByTitle("Thinking level").textContent).toContain("Auto");
+    expect(screen.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  test("the slider offers only the selectors the CLI reports, so efforts above the ceiling are hidden", () => {
+    // Arrange: the model knows high, but the CLI's selectable list stops at medium.
+    const capped = {
+      ...MODEL_SESSION,
+      thinkingLevels: ["off", "auto", "low", "medium"],
+    } as unknown as RpcSessionState;
+    renderDockBar(capped, fakeStore());
+
+    // Act: open the popover.
+    fireEvent.click(screen.getByTitle("Thinking level"));
+
+    // Assert: off, low and medium are the only steps.
+    const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
+    expect(slider.max).toBe("2");
+  });
+
+  test("cycling asks omp for its next level once per press; a model without efforts sends nothing", () => {
+    // Arrange: one dock on a thinking model and one on a plain model.
+    const store = fakeStore();
+    const cycleThinking = createRef<(() => void) | null>();
+    const { unmount } = renderDockBar(MODEL_SESSION, store, [], [], cycleThinking);
+
+    // Act: press twice before any reply, then repeat on a plain model.
+    act(() => cycleThinking.current?.());
+    act(() => cycleThinking.current?.());
+    unmount();
+    renderDockBar(PLAIN_SESSION, store, [], [], cycleThinking);
+    act(() => cycleThinking.current?.());
+
+    // Assert: omp owns the order, so each press is one cycle request.
+    expect(sentIntents(store)).toEqual([
+      { kind: "cycleThinkingLevel" },
+      { kind: "cycleThinkingLevel" },
+    ]);
+  });
+
+  test("a model the CLI offers only Off and Auto for still cycles, even without effort metadata", () => {
+    // Arrange: a reasoning model with no manual efforts, as omp reports it.
+    const store = fakeStore();
+    const cycleThinking = createRef<(() => void) | null>();
+    const autoOnly = {
+      ...PLAIN_SESSION,
+      thinkingLevels: ["off", "auto"],
+    } as unknown as RpcSessionState;
+    renderDockBar(autoOnly, store, [], [], cycleThinking);
+
+    // Act: press the shortcut.
+    act(() => cycleThinking.current?.());
+
+    // Assert: the cycle reaches omp and the popover opens.
+    expect(sentIntents(store)).toEqual([{ kind: "cycleThinkingLevel" }]);
+    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
   });
 
   test("cycling opens the popover beside the composer; Escape, typing, Enter or a click there closes it", () => {
@@ -621,7 +521,7 @@ describe("DockBar", () => {
     act(() => cycleThinking.current?.());
     expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
     expect(document.activeElement).toBe(input);
-    expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
+    expect(sentIntents(store)).toEqual([{ kind: "cycleThinkingLevel" }]);
 
     // Escape closes only the popover, so the composer cannot also stop a turn.
     fireEvent.keyDown(input, { key: "Escape" });
@@ -737,9 +637,8 @@ describe("DockBar", () => {
 
   test("Escape closes the thinking popover while Auto disables the slider", () => {
     const store = fakeStore();
-    renderDockBar(MODEL_SESSION, store);
+    renderDockBar(AUTO_SESSION, store);
     fireEvent.click(screen.getByTitle("Thinking level"));
-    fireEvent.click(screen.getByRole("switch", { name: "Auto" }));
     (screen.getByRole("switch", { name: "Auto" }) as HTMLElement).focus();
 
     fireEvent.keyDown(screen.getByRole("switch", { name: "Auto" }), { key: "Escape" });
