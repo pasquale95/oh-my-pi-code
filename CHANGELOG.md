@@ -6,7 +6,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Added
 
-- A subagent row shows the programs its bash call runs, such as `rg · sed`, next to its intent.
+- A subagent row shows the programs its bash call runs, such as `rg · sed`, next to its intent ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
 
 ### Changed
 
@@ -15,8 +15,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Fixed
 
-- The card of a command that omp moved to the background shows the command's final output once it finishes, including after you reload the window or resume the session. It used to keep the "backgrounded" notice.
-- Gradients, clip paths and filters in the SVG images of an `ask` form now render, because omp 19.4.9 keeps the case of SVG element names.
+- The card of a command that omp moved to the background shows the command's final output once it finishes, including after you reload the window or resume the session ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
+- Gradients, clip paths and filters in the SVG images of an `ask` form now render ([#23](https://github.com/pasquale95/oh-my-pi-code/pull/23)).
 
 ### Removed
 

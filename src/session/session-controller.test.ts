@@ -2204,6 +2204,18 @@ describe("SessionController — live transcript events", () => {
       },
     });
 
+    // While the job runs its frames change nothing on screen, so no delta is published.
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+    transport.emitFrame({
+      type: "tool_execution_update",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+      partialResult: { content: [{ type: "text", text: "tick" }], details: running.details },
+    });
+    expect(deltas).toEqual([]);
+
     // The job finishes after the call returned: the frame replaces the row and never revives the call.
     transport.emitFrame({
       type: "tool_execution_update",
@@ -2216,6 +2228,7 @@ describe("SessionController — live transcript events", () => {
       },
     });
 
+    expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced"]);
     const snapshot = controller.snapshot();
     expect(snapshot.activeTools).toHaveLength(0);
     expect(snapshot.entries).toHaveLength(1);

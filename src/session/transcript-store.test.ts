@@ -893,7 +893,11 @@ describe("TranscriptStore background jobs", () => {
     ...(isError === undefined ? {} : { isError }),
   });
 
-  /** Runs a call that returns while its job keeps running. */
+  /**
+   * Runs a call that returns while its job keeps running.
+   *
+   * @param store the store that receives the call's events
+   */
   function returnedJobCall(store: TranscriptStore): void {
     store.apply({ type: "tool_execution_start", toolCallId: "tc1", toolName: "bash", args: {} });
     store.apply({
@@ -1003,40 +1007,71 @@ describe("TranscriptStore background jobs", () => {
 
     expect(store.entries[0]).toMatchObject({ message: { content: [{ text: "12 pass" }] } });
   });
-});
 
-test("a job that settles between its call's end and its result row is not lost", () => {
-  const store = new TranscriptStore();
-  const running = {
-    content: [{ type: "text", text: "Started job" }],
-    details: { async: { state: "running" } },
-  };
-  store.apply({ type: "tool_execution_start", toolCallId: "tc1", toolName: "bash", args: {} });
-  store.apply({ type: "tool_execution_end", toolCallId: "tc1", toolName: "bash", result: running });
-  store.apply({
-    type: "tool_execution_update",
-    toolCallId: "tc1",
-    toolName: "bash",
-    args: {},
-    partialResult: {
-      content: [{ type: "text", text: "12 pass" }],
-      details: { async: { state: "completed" } },
-    },
-  });
-
-  // The update neither revives the ended call nor has a row to settle yet.
-  expect(store.activeTools.size).toBe(0);
-  store.apply({
-    type: "message_end",
-    message: msg({
-      role: "toolResult",
+  test("a job that settles between its call's end and its result row is not lost", () => {
+    const store = new TranscriptStore();
+    store.apply({ type: "tool_execution_start", toolCallId: "tc1", toolName: "bash", args: {} });
+    store.apply({
+      type: "tool_execution_end",
       toolCallId: "tc1",
       toolName: "bash",
-      ...running,
-      isError: false,
-      timestamp: 1,
-    }),
+      result: running,
+    });
+    store.apply({
+      type: "tool_execution_update",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+      partialResult: frame("completed", "12 pass"),
+    });
+
+    // The update neither revives the ended call nor has a row to settle yet.
+    expect(store.activeTools.size).toBe(0);
+    store.apply({
+      type: "message_end",
+      message: msg({
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        ...running,
+        isError: false,
+        timestamp: 1,
+      }),
+    });
+
+    expect(store.entries[0]).toMatchObject({ message: { content: [{ text: "12 pass" }] } });
   });
 
-  expect(store.entries[0]).toMatchObject({ message: { content: [{ text: "12 pass" }] } });
+  test("a call whose result row a compaction hides stays returned", () => {
+    const store = new TranscriptStore();
+    store.rehydrate([]);
+    store.noteReturnedCalls([
+      { role: "toolResult", toolCallId: "tc1", toolName: "bash", content: [] },
+    ]);
+
+    store.apply({
+      type: "tool_execution_update",
+      toolCallId: "tc1",
+      toolName: "bash",
+      args: {},
+      partialResult: frame("running", "tick"),
+    });
+
+    expect(store.activeTools.size).toBe(0);
+  });
+
+  test("a running call first seen through an update still shows its progress", () => {
+    // A subagent view can open after the call started, so its first frame is an update.
+    const store = new TranscriptStore();
+
+    store.apply({
+      type: "tool_execution_update",
+      toolCallId: "tc9",
+      toolName: "bash",
+      args: {},
+      partialResult: frame("running", "compiling"),
+    });
+
+    expect(store.activeTools.get("tc9")?.partialResult).toEqual(frame("running", "compiling"));
+  });
 });

@@ -216,13 +216,16 @@ export class SessionEventRouter {
         this.#handleTranscript(event);
 
         return;
-      // A call that already returned reports its background job; the job's last frame settles its card.
+      // A returned call reports only its background job: the job's last frame settles its card,
+      // and other frames change nothing on screen.
       case "tool_execution_update": {
-        const settled = this.transcript.activeTools.has(event.toolCallId)
-          ? undefined
-          : this.transcript.settleJob(event.toolCallId, event.partialResult);
-        if (settled) {
-          this.emit({ kind: "entryReplaced", entry: settled });
+        if (this.transcript.isReturnedCall(event.toolCallId)) {
+          const settled = this.transcript.settleJob(event.toolCallId, event.partialResult);
+          if (settled) {
+            this.emit({ kind: "entryReplaced", entry: settled });
+          } else {
+            this.transcript.apply(event);
+          }
 
           return;
         }

@@ -233,6 +233,7 @@ export class TranscriptHydrator {
 
     // Rebuild the transcript, then restore state derived from the whole path, hidden part included.
     this.transcript.rehydrate(history, earlierHistory, options.keepNoticesSince, contextStart);
+    this.transcript.noteReturnedCalls(restorable);
     for (const message of restorable) {
       this.restore(message);
     }

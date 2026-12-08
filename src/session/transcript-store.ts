@@ -418,6 +418,12 @@ export class TranscriptStore {
   readonly #awaitingResult = new Map<string, unknown>();
 
   /**
+   * Calls whose result row was written, shown or hidden by a compaction. Their later updates only
+   * report a background job, so they never make the call active again.
+   */
+  readonly #returnedCalls = new Set<string>();
+
+  /**
    * Skills in the model's context, keyed by name, holding the latest loaded content.
    * Insertion order is first-load order; replacing a value keeps its position.
    */
@@ -475,12 +481,14 @@ export class TranscriptStore {
     this.skills.clear();
     this.activeTools.clear();
     this.#awaitingResult.clear();
+    this.#returnedCalls.clear();
     this.streamingMessage = undefined;
     this.#streamingAssistantContent.clear();
 
     // Repopulate the entries list, keeping the persisted id when history supplied one.
     for (const [index, raw] of messages.entries()) {
       const hydrated = isRehydratedEntry(raw) ? raw : { message: raw };
+      this.noteReturnedCalls([hydrated.message]);
 
       // Only messages the model still sees can have loaded a skill into its context.
       if (index >= contextStart) {
@@ -719,6 +727,38 @@ export class TranscriptStore {
   }
 
   /**
+   * Records the calls that returned in messages the transcript does not show, such as history a
+   * compaction collapsed, so their background jobs cannot revive them.
+   *
+   * @param messages raw CLI messages; only tool results count
+   */
+  noteReturnedCalls(messages: readonly unknown[]): void {
+    for (const message of messages) {
+      if (
+        isRecord(message) &&
+        message.role === "toolResult" &&
+        typeof message.toolCallId === "string"
+      ) {
+        this.#returnedCalls.add(message.toolCallId);
+      }
+    }
+  }
+
+  /**
+   * Reports whether a call already returned, or ended and waits for its result row, so its
+   * updates come from a background job and not from the running call.
+   *
+   * @param toolCallId the call to check
+   * @returns true when the call is no longer running
+   */
+  isReturnedCall(toolCallId: string): boolean {
+    return (
+      !this.activeTools.has(toolCallId) &&
+      (this.#awaitingResult.has(toolCallId) || this.#returnedCalls.has(toolCallId))
+    );
+  }
+
+  /**
    * Applies one decoded agent event to entries, the streaming message, or
    * the active-tool map; unknown message shapes are ignored.
    *
@@ -757,9 +797,11 @@ export class TranscriptStore {
       case "message_end": {
         this.#trackSkill(event.message);
         const entry = transcriptEntryFromMessage(event.message);
+        // A result row takes the settled job frame stashed for its call, and marks the call returned.
         if (entry?.type === "message" && entry.message.role === "toolResult") {
           const settled = settledJobResult(this.#awaitingResult.get(entry.message.toolCallId));
           this.#awaitingResult.delete(entry.message.toolCallId);
+          this.#returnedCalls.add(entry.message.toolCallId);
           if (settled) {
             Object.assign(entry.message, settled);
           }
@@ -798,18 +840,13 @@ export class TranscriptStore {
       // Note that the update carries also the partial results field, containing
       // what the tool has produced so far.
       case "tool_execution_update": {
-        // A call that already returned only reports its background job; that never makes it active again.
-        if (!this.activeTools.has(event.toolCallId)) {
-          if (this.#awaitingResult.has(event.toolCallId)) {
-            if (settledJobResult(event.partialResult)) {
-              this.#awaitingResult.set(event.toolCallId, event.partialResult);
-            }
+        // A returned call only reports its background job; that never makes it active again.
+        if (this.isReturnedCall(event.toolCallId)) {
+          if (this.#awaitingResult.has(event.toolCallId) && settledJobResult(event.partialResult)) {
+            this.#awaitingResult.set(event.toolCallId, event.partialResult);
+          }
 
-            return false;
-          }
-          if (this.#resultIndex(event.toolCallId) >= 0) {
-            return false;
-          }
+          return false;
         }
         this.activeTools.set(event.toolCallId, {
           toolCallId: event.toolCallId,

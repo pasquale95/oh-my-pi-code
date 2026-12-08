@@ -539,3 +539,31 @@ test("a job_result entry gives the call that started the job its final output", 
     message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } },
   });
 });
+
+test("a call whose result a compaction collapsed is not revived by its job's late frames", async () => {
+  const { hydrator, transcript } = buildHydrator([
+    {
+      leafId: "u3",
+      entries: [
+        userEntry("u1", null, "run the tests"),
+        toolResultEntry("r1", "u1", "tc1"),
+        userEntry("u2", "r1", "kept question"),
+        compactionEntry("compact", "u2", "u2"),
+        userEntry("u3", "compact", "new question"),
+      ],
+    },
+  ]);
+
+  await hydrator.rehydrate();
+  transcript.apply({
+    type: "tool_execution_update",
+    toolCallId: "tc1",
+    toolName: "bash",
+    args: {},
+    partialResult: { content: [], details: { async: { state: "running" } } },
+  });
+
+  // The collapsed result row is not shown, yet the call stays returned.
+  expect(transcript.entries.map((entry) => entry.id)).not.toContain("r1");
+  expect(transcript.activeTools.size).toBe(0);
+});
