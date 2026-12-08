@@ -32,7 +32,15 @@
 ## Table of contents <!-- omit in toc -->
 
 - [Why](#why)
-- [Features](#features)
+- [Use any model](#use-any-model)
+- [Approve tools and answer questions in the chat](#approve-tools-and-answer-questions-in-the-chat)
+- [Point at the code you mean](#point-at-the-code-you-mean)
+- [Run several agents side by side](#run-several-agents-side-by-side)
+- [Follow the subagents](#follow-the-subagents)
+- [Ask on the side](#ask-on-the-side)
+- [Go back and branch](#go-back-and-branch)
+- [Use the commands you know](#use-the-commands-you-know)
+- [Also included](#also-included)
 - [Requirements](#requirements)
 - [Install](#install)
   - [From the marketplace](#from-the-marketplace)
@@ -45,20 +53,76 @@
 
 I spend most of my day in VS Code, and Claude Code quickly became part of how I work. What I did not like was being tied to a single family of models. Oh My Pi Code keeps the editor experience that Claude Code and similar extensions made familiar, but runs [`omp`](https://omp.sh/docs) underneath. Every model and provider `omp` supports works in the chat, and your sessions, settings and rules stay in `omp`, shared with the terminal.
 
-## Features
+## Use any model
 
-The chat lives in the sidebar and talks to `omp` running in the background.
+Switch provider and model at any point in a session, and set the thinking level or let Auto choose it for each message. [Models and thinking](https://pasquale95.github.io/oh-my-pi-code/guides/models-and-thinking/)
 
-- **[Editor context](https://pasquale95.github.io/oh-my-pi-code/guides/editor-context/)**: send the selection or file, mention files with `@` and GitHub issues with `#`, review edits in the chat.
-- **[Tabs and split panes](https://pasquale95.github.io/oh-my-pi-code/guides/tabs-and-panes/)**: run several agents side by side.
-- **[Sessions](https://pasquale95.github.io/oh-my-pi-code/guides/sessions/)**: resume, fork and branch sessions shared with the terminal.
-- **[Approvals and questions](https://pasquale95.github.io/oh-my-pi-code/guides/approvals-and-questions/)**: allow tool calls and answer the agent in the transcript.
-- **[Any model](https://pasquale95.github.io/oh-my-pi-code/guides/models-and-thinking/)**: switch models and set the thinking level, or let Auto choose the thinking level for each message.
-- **[Subagents](https://pasquale95.github.io/oh-my-pi-code/guides/subagents/)**: follow the helper agents and talk to them directly.
-- **[Side questions](https://pasquale95.github.io/oh-my-pi-code/guides/side-questions/)**: ask about the session without interrupting the agent.
-- **[Dictation](https://pasquale95.github.io/oh-my-pi-code/guides/dictation/)**: speak a prompt, check the text, send it.
+<p align="center">
+  <img src="./docs/assets/gifs/model-picker.gif" alt="The model picker open in the chat, listing models from several providers" width="880">
+</p>
+
+## Approve tools and answer questions in the chat
+
+When `omp` asks before it runs a tool, or asks you a question, the request shows up in the transcript and waits for your answer. [Approvals and questions](https://pasquale95.github.io/oh-my-pi-code/guides/approvals-and-questions/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/approve-tool.gif" alt="A bash command waiting for approval in the chat, with Approve and Deny buttons" width="880">
+</p>
+
+## Point at the code you mean
+
+Send the selection or the current file, mention files with `@` and GitHub issues with `#`, and review the edits in the chat. [Editor context](https://pasquale95.github.io/oh-my-pi-code/guides/editor-context/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/editor-context.gif" alt="Selected lines in the editor sent to the chat, and the answer with a diagram" width="880">
+</p>
+
+## Run several agents side by side
+
+Open more chats in tabs or split panes. Each one runs its own session. [Tabs and split panes](https://pasquale95.github.io/oh-my-pi-code/guides/tabs-and-panes/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/split-panes.gif" alt="Two chat panes side by side, each with its own conversation" width="880">
+</p>
+
+## Follow the subagents
+
+See the helper agents that `omp` starts while they work, and talk to any of them directly. [Subagents](https://pasquale95.github.io/oh-my-pi-code/guides/subagents/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/subagents.gif" alt="The Subagents panel listing three helper agents, two of them still working" width="880">
+</p>
+
+## Ask on the side
+
+Ask a quick question about the session without interrupting the agent. [Side questions](https://pasquale95.github.io/oh-my-pi-code/guides/side-questions/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/side-question.gif" alt="A side question and its answer shown below the main conversation" width="880">
+</p>
+
+## Go back and branch
+
+Resume, fork and branch sessions. They are the same sessions you use in the terminal. [Sessions](https://pasquale95.github.io/oh-my-pi-code/guides/sessions/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/session-tree.gif" alt="The session tree with the branches of a conversation" width="880">
+</p>
+
+## Use the commands you know
+
+Type `/` for the `omp` slash commands and your skills, plus some commands made for the editor. [Slash commands](https://pasquale95.github.io/oh-my-pi-code/reference/slash-commands/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/slash-commands.gif" alt="The slash command menu open in the chat" width="880">
+</p>
+
+## Also included
+
+The extension also has these features:
+
 - **[Container mode](https://pasquale95.github.io/oh-my-pi-code/guides/container-mode/)**: run `omp` and its tools in Docker or Podman, with workspace folders mounted automatically and optional extra mounts.
-- **[Slash commands and skills](https://pasquale95.github.io/oh-my-pi-code/reference/slash-commands/)**: the `omp` commands you know, plus some made for the editor.
+- **[Dictation](https://pasquale95.github.io/oh-my-pi-code/guides/dictation/)**: speak a prompt, check the text, send it.
 
 ## Requirements
 

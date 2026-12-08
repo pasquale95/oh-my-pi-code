@@ -45,7 +45,7 @@ List the missing recordings with `rg 'RECORDING:' docs`. Save the file in `docs/
 ![Splitting a pane and resizing it](../assets/videos/tabs-split.mp4)
 ```
 
-Convert the screen capture with the command below. It caps the width at 1920 px without enlarging a narrower file, plays at 30 frames per second and drops the sound. A 20-second capture comes out at 1 to 2 MB with sharp text. Add `setpts=PTS/2,` at the start of the filter to play it at double speed.
+Convert the screen capture with the command below. It caps the width at 1920 px without enlarging a narrower file, plays at 30 frames per second and drops the sound. A 20-second capture comes out at 1 to 2 MB with sharp text. Add `setpts=PTS/2,` at the start of the filter to play it at double speed. Unless the scene needs the sidebar, also add `crop=W:H:X:Y,` at the start of the filter to keep only the editor and the chat: the Explorer takes space and makes the chat smaller. Measure the crop on a frame of the capture.
 
 ```bash
 ffmpeg -i raw.mov -an -vf "fps=30,scale='min(1920,iw)':-2:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 20 -movflags +faststart docs/assets/videos/tabs-split.mp4
@@ -55,6 +55,13 @@ The README is also the Marketplace page, which cannot play video, so it shows `d
 
 ```bash
 ffmpeg -i raw.mov -vf "setpts=PTS/2,fps=15,scale=1920:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" docs/assets/gifs/overview.gif
+```
+
+Each README feature section shows a GIF made from that feature's video in `docs/assets/videos/`. The videos are already cropped and play at double speed, so the GIF keeps their frame and timing. Build the palette first and the GIF second: a single pass holds every frame in memory until the palette is ready. Replace `topic` and `name` with the video and GIF names:
+
+```bash
+ffmpeg -i docs/assets/videos/topic.mp4 -vf "fps=15,palettegen=stats_mode=diff" -frames:v 1 -update 1 palette.png
+ffmpeg -i docs/assets/videos/topic.mp4 -i palette.png -filter_complex "[0]fps=15[x];[x][1]paletteuse=dither=none:diff_mode=rectangle" docs/assets/gifs/name.gif
 ```
 
 ## Publish
