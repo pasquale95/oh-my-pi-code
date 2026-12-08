@@ -108,6 +108,7 @@ flowchart LR
 - Images render only when embedded in the page. An image pointing at a local file or the web becomes a link, in transcript markdown and in tool output alike, and markup that would fetch on its own (media elements, stylesheets, inline styles, source sets) is removed. A linked image keeps its outer link and shows its description.
 - Tool output is rendered by `omp`'s tool renderers, which receive data as properties, not HTML strings.
 - Mermaid diagrams render locally in a locked configuration and are inserted as sanitized SVG images, so diagram styles and links cannot affect the page.
+- Math is typeset after sanitizing. The sanitizer sees only a placeholder holding the escaped formula; each result is then sanitized again with a MathML-only policy, and links, classes, styles and images are refused. MathML written by the agent in its markdown is still removed.
 
 ## Links
 

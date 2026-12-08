@@ -11,8 +11,6 @@
   "ignoreDependencies": [
     // The omp source checkout that bundles tool-views.js, read by file path.
     "omp",
-    // Imported by the omp source inside tool-views.js, resolved from this repository.
-    "katex",
     // Font and stylesheet copied into the webview by the build.
     "@vscode/codicons",
     // File icons and their manifest copied into the webview by the build.

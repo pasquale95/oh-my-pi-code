@@ -113,6 +113,7 @@ The transcript is the session history plus the live stream, drawn as one timelin
 | Tool cards | `omp`'s tool renderers, fed data as properties, inside the view's own card |
 | Code in replies, Bash input, evaluated code | Highlighted with the editor's own grammars, colored from the editor theme's token colors |
 | Mermaid diagrams | Rendered locally in a locked configuration as sanitized SVG images; unparsable source shows as a code block |
+| Math | Typeset locally as native MathML after sanitizing; invalid formulas show their source |
 | Tool-result images | Shown as thumbnails in an in-chat viewer; Escape or backdrop closes it and returns focus without answering a pending question |
 | Full tool output | Opened on request in a read-only editor tab, without creating a workspace file |
 

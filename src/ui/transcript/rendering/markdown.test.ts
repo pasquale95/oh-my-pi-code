@@ -397,4 +397,111 @@ describe("renderMarkdown", () => {
       }
     }
   });
+
+  describe("math", () => {
+    /**
+     * Renders markdown into a detached container.
+     *
+     * @param source the markdown to render
+     * @returns the container holding the rendered HTML
+     */
+    async function renderInto(source: string): Promise<HTMLElement> {
+      const { renderMarkdown } = await import("./markdown");
+      const container = document.createElement("div");
+      container.innerHTML = renderMarkdown(source);
+
+      return container;
+    }
+
+    test("typesets inline math as MathML and keeps the prose around it", async () => {
+      // Render inline math from both inline delimiters.
+      const container = await renderInto("The area is $x^2$ today and \\(y\\) too.");
+
+      // Both formulas are MathML and the prose keeps no delimiter.
+      expect(container.querySelectorAll("omp-math math")).toHaveLength(2);
+      expect(container.querySelector("math msup")).not.toBeNull();
+      expect(container.textContent).toContain("The area is");
+      expect(container.textContent).not.toContain("$");
+    });
+
+    test("typesets display math from both delimiters as a block", async () => {
+      // Render one display formula per delimiter.
+      const container = await renderInto("Intro\n\n$$\\int_0^1 f$$\n\n\\[\nE = mc^2\n\\]");
+
+      // Each is a display block.
+      const blocks = container.querySelectorAll("omp-math.omp-math-display math");
+      expect(blocks).toHaveLength(2);
+      expect(blocks[0]?.getAttribute("display")).toBe("block");
+    });
+
+    test("leaves currency and code spans as typed", async () => {
+      // Render prices, math-like code and a code span between delimiters.
+      const currency = await renderInto("It costs $5 and then $10.");
+      const code = await renderInto("Use `$x^2$` and\n\n```\n$$a$$\n```");
+      const guarded = await renderInto("Run $x `ls` y$ now.");
+
+      // None of them becomes math, and the code span stays code.
+      expect(currency.querySelector("math")).toBeNull();
+      expect(currency.textContent).toContain("$5 and then $10");
+      expect(code.querySelector("math")).toBeNull();
+      expect(code.textContent).toContain("$x^2$");
+      expect(guarded.querySelector("math")).toBeNull();
+      expect(guarded.querySelector("code")?.textContent).toBe("ls");
+    });
+
+    test("shows the source of invalid math instead of an error box", async () => {
+      // Render a formula KaTeX cannot parse.
+      const container = await renderInto("Broken $\\frac{a$ math");
+
+      // Its source shows without KaTeX's styled error span.
+      expect(container.querySelector(".katex-error")).toBeNull();
+      expect(container.querySelector("[style]")).toBeNull();
+      expect(container.textContent).toContain("\\frac{a");
+    });
+
+    test("never turns math into a link or a styled element", async () => {
+      // Render every KaTeX command that could link, style or load.
+      const container = await renderInto(
+        "$\\href{javascript:alert(1)}{x}$ $\\url{https://example.com}$ $\\htmlClass{evil}{y}$ $\\htmlStyle{color:red}{z}$ $\\includegraphics{https://example.com/a.png}$",
+      );
+
+      // None of them reaches the page as a link, image, class or style.
+      expect(container.querySelector("a, img, [href], [src], [style], [class*=evil]")).toBeNull();
+    });
+
+    test("strips links and styles from MathML before it reaches the page", async () => {
+      // Sanitize MathML that carries every attribute the policy must refuse.
+      const { sanitizeMathml } = await import("./math");
+      const container = document.createElement("div");
+      container.innerHTML = sanitizeMathml(
+        '<math href="https://example.com" xlink:href="https://example.com"><mi class="x" style="color:red">x</mi></math>',
+      );
+
+      // The formula survives without them.
+      expect(container.querySelector("math mi")?.textContent).toBe("x");
+      expect(container.querySelector("[href], [xlink\\:href], [class], [style]")).toBeNull();
+    });
+
+    test("still strips MathML and math placeholders written by the agent", async () => {
+      // Render raw MathML and a raw placeholder in the markdown itself.
+      const container = await renderInto(
+        '<math><mi>x</mi></math>\n\n<omp-math>x^2</omp-math>\n\n<p>a <math href="javascript:alert(1)"><mtext>b</mtext></math></p>',
+      );
+
+      // Neither becomes live markup.
+      expect(container.querySelector("math, omp-math, [href]")).toBeNull();
+    });
+
+    test("typesets math in a user message and keeps its line breaks and typed tags", async () => {
+      // Render a user message, which adds line breaks and its own raw HTML handling.
+      const { userMessageHtml } = await import("../helpers/user-message");
+      const container = document.createElement("div");
+      container.innerHTML = userMessageHtml("solve $x^2$\nfor <T>").__html;
+
+      // Math, the typed newline and the placeholder tag all survive.
+      expect(container.querySelector("omp-math math msup")).not.toBeNull();
+      expect(container.querySelector("br")).not.toBeNull();
+      expect(container.textContent).toContain("<T>");
+    });
+  });
 });
