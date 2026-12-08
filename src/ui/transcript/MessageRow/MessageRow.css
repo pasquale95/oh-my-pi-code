@@ -163,6 +163,19 @@
   background: var(--omp-code-bg);
 }
 
+/* Math is native MathML, so it opts out of any inherited pre-wrap. A display equation scrolls
+   inside its own block; the vertical padding keeps fraction bars and radicals inside the box. */
+omp-math {
+  white-space: normal;
+}
+
+omp-math.omp-math-display {
+  display: block;
+  margin: 0.6em 0;
+  padding-block: 0.5em;
+  overflow-x: auto;
+}
+
 /* Diagram images isolate SVG styles and scale within every Markdown surface. */
 omp-mermaid {
   position: relative;

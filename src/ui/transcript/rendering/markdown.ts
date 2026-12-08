@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import {
-  marked,
   Marked,
   type MarkedExtension,
   type MarkedOptions,
@@ -11,6 +10,7 @@ import {
 import DOMPurify from "dompurify";
 import "./code-block";
 import { highlightCode, isHighlightable } from "./highlight";
+import { mathExtension, typesetMath } from "./math";
 import "./mermaid";
 
 /**
@@ -194,18 +194,21 @@ export function renderMarkdown(
   };
   // Extensions belong to one Marked instance; the shared parser stays untouched for replies.
   // A renderer passed at parse time would replace the extension's, so both are registered here.
-  // The extension comes last so its renderer methods, such as a user message's `html`, win.
-  const html = options.extension
-    ? new Marked({ renderer }, options.extension).parse(source, parseOptions)
-    : marked(source, { ...parseOptions, renderer });
+  // The caller's extension comes last so its renderer methods, such as a user message's `html`, win.
+  const html = new Marked(
+    { renderer },
+    mathExtension,
+    ...(options.extension ? [options.extension] : []),
+  ).parse(source, parseOptions);
 
   const sanitized = DOMPurify.sanitize(html, {
-    ADD_TAGS: ["omp-mermaid", "omp-code"],
+    ADD_TAGS: ["omp-mermaid", "omp-code", "omp-math"],
     // Custom elements are hyphenated, so DOMPurify gates them behind an explicit
     // name check. Matching only our two block elements keeps agent-authored markup
     // from minting other omp-* elements the page's scripts upgrade.
     CUSTOM_ELEMENT_HANDLING: {
-      tagNameCheck: (tagName) => tagName === "omp-mermaid" || tagName === "omp-code",
+      tagNameCheck: (tagName) =>
+        tagName === "omp-mermaid" || tagName === "omp-code" || tagName === "omp-math",
     },
     // Right after stripping `style`, forbid every element that turns a
     // reply into a network request on its own: a `<picture>` source or a
@@ -215,8 +218,12 @@ export function renderMarkdown(
     FORBID_ATTR: ["style", "srcset", "poster", "background"],
   });
 
-  // Most replies carry no image and only renderer-wrapped code; skip the DOM round trip for them.
-  if (!sanitized.includes("<img") && !/(?<!<omp-(?:code|mermaid)>)<pre/.test(sanitized)) {
+  // Most replies carry no image, no math and only renderer-wrapped code; skip the DOM round trip for them.
+  if (
+    !sanitized.includes("<img") &&
+    !sanitized.includes("<omp-math") &&
+    !/(?<!<omp-(?:code|mermaid)>)<pre/.test(sanitized)
+  ) {
     return sanitized;
   }
 
@@ -225,6 +232,8 @@ export function renderMarkdown(
   template.innerHTML = sanitized;
   linkExternalImages(template.content);
   wrapRawCodeBlocks(template.content);
+  // Math is typeset last, and each result is sanitized on its own, so the page sanitizer never admits MathML.
+  typesetMath(template.content);
 
   return template.innerHTML;
 }

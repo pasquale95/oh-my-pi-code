@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Math in replies and messages renders as typeset formulas: `$x^2$` and `\(x^2\)` inline, `$$…$$` and `\[…\]` as blocks, with the same delimiter rules as the omp terminal.
+
 ### Changed
 
 - Pressing Shift+Tab in the message box now cycles the thinking level through Off, Auto and the model's levels in the same order as the omp terminal, without moving focus ([#22](https://github.com/pasquale95/oh-my-pi-code/pull/22)).
