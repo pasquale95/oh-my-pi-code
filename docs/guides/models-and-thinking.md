@@ -5,6 +5,7 @@ The controls below the message box let you choose which model answers and how mu
 ## Table of contents <!-- omit in toc -->
 
 - [Pick a model and thinking level](#pick-a-model-and-thinking-level)
+- [Local models](#local-models)
 - [Modes](#modes)
 
 ## Pick a model and thinking level
@@ -17,6 +18,16 @@ The model and thinking controls sit in the dock below the message box and apply 
 - To set the thinking level, click the thinking control or run **Pick Thinking Level**, then move the slider. Higher levels can improve reasoning, but take longer and cost more. The slider offers only the levels the model supports.
 - Turn on **Auto** to let omp pick a level for each message. Choosing a level yourself turns Auto off.
 - Press ++shift+tab++ in the message box to cycle through **Off**, **Auto** and the model's thinking levels, in the same order as in the omp terminal, without moving focus out of the input.
+
+## Local models
+
+You can chat with models that run on your own machine, with no cloud account: the model requests go to a server on your computer instead of a cloud provider. omp finds LM Studio and Ollama on their default addresses, so their models show in the model list next to the cloud ones. Other omp features, such as web search, can still reach the network.
+
+![Asking about a file with an LM Studio model, then with an Ollama model](../assets/videos/models-local.mp4)
+
+- Start LM Studio's local server or Ollama, then pick one of its models as usual. The model control shows the provider, such as **LM-STUDIO** or **OLLAMA**.
+- If the server runs on a different address, set the `LM_STUDIO_BASE_URL` environment variable for LM Studio, or `OLLAMA_BASE_URL` or `OLLAMA_HOST` for Ollama, before you start VS Code.
+- Local models answer as fast as your hardware allows. A large model can think for a long time before it writes the first word.
 
 ## Modes
 
