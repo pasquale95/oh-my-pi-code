@@ -24,6 +24,7 @@ import { MentionTextarea } from "../MentionTextarea/MentionTextarea";
 import { QueuedPrompts } from "../QueuedPrompts/QueuedPrompts";
 import { SessionTreePopover } from "../SessionTreePopover/SessionTreePopover";
 import { SideQuestionPopover } from "../SideQuestionPopover/SideQuestionPopover";
+import { continueList } from "../helpers/continue-list";
 import { withExtensionCommands } from "../helpers/extension-commands";
 import { isFastModeSupported } from "../helpers/mode-toggle-availability";
 import { useCompletionPalette } from "../hooks/use-completion-palette";
@@ -89,6 +90,42 @@ function selectTarget(snapshot: HostSnapshot | undefined): SubagentTarget | unde
  */
 function selectSubagentQueue(snapshot: HostSnapshot | undefined): readonly string[] {
   return snapshot?.subagentView?.queue ?? EMPTY_SUBAGENT_QUEUE;
+}
+
+/**
+ * Continues a markdown list at the caret as one browser edit, so the draft
+ * updates through the normal change event and one undo reverts it. When the
+ * browser rejects the edit, the selection goes back to where the user left it.
+ *
+ * @param textarea the composer's text box
+ * @returns the caret after the edit, or undefined when the native newline should run
+ */
+function continueListInTextarea(textarea: HTMLTextAreaElement): number | undefined {
+  // Work out the edit; no list at the caret means a plain newline.
+  const { selectionStart, selectionEnd, selectionDirection } = textarea;
+  const edit = continueList(textarea.value, selectionStart, selectionEnd);
+  if (!edit) {
+    return undefined;
+  }
+
+  // Replace the whole changed span through the browser, so its undo history records it.
+  // An empty replacement uses "delete" so browsers that ignore an empty insertText still clear the span.
+  textarea.setSelectionRange(edit.from, edit.to);
+  const applied =
+    edit.insert === ""
+      ? document.execCommand("delete")
+      : document.execCommand("insertText", false, edit.insert);
+  if (!applied) {
+    // Put the selection back, so the native newline lands at the caret instead of over the span.
+    textarea.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+
+    return undefined;
+  }
+
+  // The edit leaves the caret at the span's end; move it into the new item.
+  textarea.setSelectionRange(edit.caret, edit.caret);
+
+  return edit.caret;
 }
 
 /**
@@ -362,6 +399,25 @@ export const Composer = memo(function Composer({
       return;
     }
     if (onHistoryKeyDown(event)) {
+      return;
+    }
+    // Shift+Enter continues a markdown list; without one, the native newline runs.
+    if (
+      event.key === "Enter" &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      const caret = continueListInTextarea(event.currentTarget);
+      if (caret !== undefined) {
+        event.preventDefault();
+        // The palette restores its caret after paint and re-detects triggers, so it needs the new one.
+        if (!isTopicMode) {
+          palette.applyText(event.currentTarget.value, caret);
+        }
+      }
+
       return;
     }
     // A held Enter repeats; only a fresh press sends, so holding it never sends twice.

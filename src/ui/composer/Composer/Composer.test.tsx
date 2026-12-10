@@ -79,6 +79,103 @@ describe("Composer integration", () => {
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "hello agent", images: undefined }]);
   });
 
+  test("keeps the draft and caret when the browser rejects a list continuation", () => {
+    // Stand in for a browser that refuses the edit, recording what it was asked to replace;
+    // happy-dom has no execCommand of its own.
+    const attempts: unknown[] = [];
+    document.execCommand = (command, _showUi, value) => {
+      const target = document.activeElement as HTMLTextAreaElement;
+      attempts.push([command, value, target.selectionStart, target.selectionEnd]);
+
+      return false;
+    };
+    try {
+      render(<Composer store={createStore()} />);
+      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      textarea.focus();
+      fireEvent.change(textarea, { target: { value: "1. one\n2. two\n3. three" } });
+      textarea.setSelectionRange(6, 6);
+
+      // The edit covered the renumbering span, then the selection went back to the caret
+      // and the native newline stayed allowed.
+      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(attempts).toEqual([["insertText", "\n2. \n3. two\n4", 6, 15]]);
+      expect(textarea.value).toBe("1. one\n2. two\n3. three");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([6, 6]);
+    } finally {
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
+  test("continues a list, restores the caret after paint, and deletes empty items", () => {
+    // Emulate the browser's execCommand behavior on a textarea, firing change and
+    // leaving the caret at the end of the replaced span before the caller moves it.
+    const commands: string[] = [];
+    const frames: FrameRequestCallback[] = [];
+    const originalRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (callback) => {
+      frames.push(callback);
+
+      return frames.length;
+    };
+    document.execCommand = (command, _showUi, value) => {
+      commands.push(command);
+      const target = document.activeElement as HTMLTextAreaElement;
+      const inserted = command === "delete" ? "" : (value ?? "");
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const nextValue = target.value.slice(0, start) + inserted + target.value.slice(end);
+      const endCaret = start + inserted.length;
+      target.value = nextValue;
+      target.setSelectionRange(endCaret, endCaret);
+      fireEvent.change(target, { target: { value: nextValue } });
+
+      return true;
+    };
+    try {
+      render(<Composer store={createStore()} />);
+      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      textarea.focus();
+      fireEvent.change(textarea, { target: { value: "1. one\n2. two\n3. three" } });
+      textarea.setSelectionRange(6, 6);
+      frames.length = 0;
+
+      // Continuing an ordered list prevents the native newline, renumbers below,
+      // and keeps the caret on the new item after the palette's animation frames run.
+      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
+      for (const frame of frames) {
+        frame(0);
+      }
+      expect(textarea.value).toBe("1. one\n2. \n3. two\n4. three");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 10]);
+
+      // Pressing Shift+Enter again on the empty item deletes the marker via "delete".
+      frames.length = 0;
+      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
+      for (const frame of frames) {
+        frame(0);
+      }
+      expect(textarea.value).toBe("1. one\n\n2. two\n3. three");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([7, 7]);
+      expect(commands).toEqual(["insertText", "insertText"]);
+
+      // An empty item at the end of a list has an empty replacement and uses "delete".
+      fireEvent.change(textarea, { target: { value: "- apple\n- " } });
+      textarea.setSelectionRange(10, 10);
+      frames.length = 0;
+      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
+      for (const frame of frames) {
+        frame(0);
+      }
+      expect(textarea.value).toBe("- apple\n");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([8, 8]);
+      expect(commands).toEqual(["insertText", "insertText", "delete"]);
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
   test.each([
     ["/handoff", { kind: "runHostCommand", command: "handoff" }],
     [
