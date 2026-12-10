@@ -109,15 +109,22 @@ function continueListInTextarea(textarea: HTMLTextAreaElement): number | undefin
   }
 
   // Replace the whole changed span through the browser, so its undo history records it.
+  // An empty replacement uses "delete" so browsers that ignore an empty insertText still clear the span.
   textarea.setSelectionRange(edit.from, edit.to);
-  if (!document.execCommand("insertText", false, edit.insert)) {
+  const applied =
+    edit.insert === ""
+      ? document.execCommand("delete")
+      : document.execCommand("insertText", false, edit.insert);
+  if (!applied) {
     // Put the selection back, so the native newline lands at the caret instead of over the span.
     textarea.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+
     return undefined;
   }
 
   // The edit leaves the caret at the span's end; move it into the new item.
   textarea.setSelectionRange(edit.caret, edit.caret);
+
   return edit.caret;
 }
 
@@ -410,6 +417,7 @@ export const Composer = memo(function Composer({
           palette.applyText(event.currentTarget.value, caret);
         }
       }
+
       return;
     }
     // A held Enter repeats; only a fresh press sends, so holding it never sends twice.

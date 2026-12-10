@@ -22,6 +22,7 @@ function newline(draft: string): string | undefined {
 
   // Replace the span and mark the new caret.
   const next = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+
   return `${next.slice(0, edit.caret)}|${next.slice(edit.caret)}`;
 }
 

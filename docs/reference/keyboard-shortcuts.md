@@ -111,7 +111,7 @@ These keys work while the cursor is in the message box.
     | --- | --- |
     | ++enter++ | Send the message. While a turn runs, the message waits in the queue. |
     | ++cmd+enter++ | Steer the running turn with this message right away. |
-    | ++shift+enter++ | Insert a new line. |
+    | ++shift+enter++ | Insert a new line, or continue a Markdown list. |
     | ++esc++ | Close an open ++slash++, ++at++, ++dollar++ or ++hash++ list. Otherwise stop the running turn. When nothing runs, the key goes to VS Code. |
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
@@ -125,7 +125,7 @@ These keys work while the cursor is in the message box.
     | --- | --- |
     | ++enter++ | Send the message. While a turn runs, the message waits in the queue. |
     | ++ctrl+enter++ | Steer the running turn with this message right away. |
-    | ++shift+enter++ | Insert a new line. |
+    | ++shift+enter++ | Insert a new line, or continue a Markdown list. |
     | ++esc++ | Close an open ++slash++, ++at++, ++dollar++ or ++hash++ list. Otherwise stop the running turn. When nothing runs, the key goes to VS Code. |
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
@@ -139,7 +139,7 @@ These keys work while the cursor is in the message box.
     | --- | --- |
     | ++enter++ | Send the message. While a turn runs, the message waits in the queue. |
     | ++ctrl+enter++ | Steer the running turn with this message right away. |
-    | ++shift+enter++ | Insert a new line. |
+    | ++shift+enter++ | Insert a new line, or continue a Markdown list. |
     | ++esc++ | Close an open ++slash++, ++at++, ++dollar++ or ++hash++ list. Otherwise stop the running turn. When nothing runs, the key goes to VS Code. |
     | ++up++ | In an empty input, bring back your last sent message. Press again for older ones. |
     | ++down++ | While browsing sent messages, show newer ones, then an empty input. |
