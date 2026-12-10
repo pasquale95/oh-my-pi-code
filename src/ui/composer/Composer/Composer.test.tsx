@@ -79,6 +79,33 @@ describe("Composer integration", () => {
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "hello agent", images: undefined }]);
   });
 
+  test("keeps the draft and caret when the browser rejects a list continuation", () => {
+    // Stand in for a browser that refuses the edit, recording what it was asked to replace;
+    // happy-dom has no execCommand of its own.
+    const attempts: unknown[] = [];
+    document.execCommand = (command, _showUi, value) => {
+      const target = document.activeElement as HTMLTextAreaElement;
+      attempts.push([command, value, target.selectionStart, target.selectionEnd]);
+      return false;
+    };
+    try {
+      render(<Composer store={createStore()} />);
+      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      textarea.focus();
+      fireEvent.change(textarea, { target: { value: "1. one\n2. two\n3. three" } });
+      textarea.setSelectionRange(6, 6);
+
+      // The edit covered the renumbering span, then the selection went back to the caret
+      // and the native newline stayed allowed.
+      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(true);
+      expect(attempts).toEqual([["insertText", "\n2. \n3. two\n4", 6, 15]]);
+      expect(textarea.value).toBe("1. one\n2. two\n3. three");
+      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([6, 6]);
+    } finally {
+      Reflect.deleteProperty(document, "execCommand");
+    }
+  });
+
   test.each([
     ["/handoff", { kind: "runHostCommand", command: "handoff" }],
     [
