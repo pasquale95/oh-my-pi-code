@@ -61,22 +61,43 @@ function activityWords(): string[] {
 }
 
 /**
- * Spells one compaction frame with its trailing dots.
+ * Spells one frame of a fixed activity text with its trailing dots.
  *
- * @param dots how many dots follow the word
- * @returns the translated compaction word with its dots
+ * @param text the translated text, such as the compaction word
+ * @param dots how many dots follow the text
+ * @returns the text with its dots
  */
-function compactionWord(dots: number): string {
-  return `${l10n.t("Compacting")}${".".repeat(dots)}`;
+function dottedText(text: string, dots: number): string {
+  return `${text}${".".repeat(dots)}`;
+}
+
+/**
+ * Names the advisors the paused agent waits for.
+ *
+ * @param advisors the named advisors, empty when only the unnamed default advisor reviews
+ * @returns the translated waiting text
+ */
+function advisorWaitLabel(advisors: readonly string[]): string {
+  return advisors.length > 0
+    ? l10n.t("Waiting for review by {0}", advisors.join(", "))
+    : l10n.t("Waiting for advisor review");
 }
 
 /**
  * Animates decorative DOM text without rerendering the chat or announcing each frame.
  *
- * @param compacting whether to cycle compaction dots instead of whimsical words
+ * @param props the activity inputs
+ * @param props.fixedText a text that cycles its dots instead of whimsical words, such as the compaction word
+ * @param props.squash whether the walking glyph takes its squashed compaction pose
  * @returns the inline glyph and activity word
  */
-function PlayfulActivity({ compacting }: { compacting: boolean }): ReactNode {
+function PlayfulActivity({
+  fixedText,
+  squash,
+}: {
+  fixedText: string | undefined;
+  squash: boolean;
+}): ReactNode {
   const ref = useRef<HTMLSpanElement>(null);
   // The words never change, so one translated set serves every animation frame.
   const words = useMemo(activityWords, []);
@@ -88,13 +109,13 @@ function PlayfulActivity({ compacting }: { compacting: boolean }): ReactNode {
       return;
     }
 
-    // Compaction cycles dots in order; normal work shuffles without boundary repeats.
+    // A fixed text cycles dots in order; normal work shuffles without boundary repeats.
     let bag: string[] = [];
     let last = "";
-    let compactionIndex = 0;
+    let dots = 0;
     const nextWord = () => {
-      if (compacting) {
-        return compactionWord(compactionIndex++ % 4);
+      if (fixedText !== undefined) {
+        return dottedText(fixedText, dots++ % 4);
       }
       if (bag.length === 0) {
         bag = [...words];
@@ -115,7 +136,7 @@ function PlayfulActivity({ compacting }: { compacting: boolean }): ReactNode {
     let wordTimer: number | undefined;
     let displayed = nextWord();
     let target = "";
-    const suffix = compacting ? "" : "…";
+    const suffix = fixedText !== undefined ? "" : "…";
     const stop = () => {
       window.clearTimeout(wordTimer);
       if (target) {
@@ -174,14 +195,14 @@ function PlayfulActivity({ compacting }: { compacting: boolean }): ReactNode {
       motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [compacting]);
+  }, [fixedText]);
 
   return (
     <span className="omp-activity-playful" ref={ref} aria-hidden="true">
       <span className="omp-activity-glyph">
-        <WalkingPi squash={compacting} />
+        <WalkingPi squash={squash} />
       </span>{" "}
-      <span className="omp-activity-word">{compacting ? compactionWord(0) : `${words[0]}…`}</span>
+      <span className="omp-activity-word">{fixedText ?? `${words[0]}…`}</span>
     </span>
   );
 }
@@ -197,6 +218,7 @@ type ActivitySnapshot = Pick<
   | "pendingGenericRequests"
   | "sessionState"
   | "isStreaming"
+  | "advisorWait"
 >;
 
 /**
@@ -226,6 +248,9 @@ export function activityLabel(snapshot: ActivitySnapshot): string | undefined {
   if (snapshot.sessionState?.isCompacting) {
     return l10n.t("Compacting context");
   }
+  if (snapshot.advisorWait) {
+    return advisorWaitLabel(snapshot.advisorWait);
+  }
 
   return snapshot.isStreaming ? l10n.t("Working") : undefined;
 }
@@ -244,11 +269,14 @@ export function ActivityIndicator({ snapshot }: { snapshot: ActivitySnapshot }):
   }
   const isWaiting =
     snapshot.pendingApprovals.length > 0 || snapshot.pendingGenericRequests.length > 0;
+  const compacting = !!snapshot.sessionState?.isCompacting;
+  // Compaction and advisor review keep the walk but show their own text instead of whimsical words.
+  const fixedText = compacting ? l10n.t("Compacting") : snapshot.advisorWait ? label : undefined;
 
   // Only descriptive state enters the live region; decimal motion is decorative.
   return (
     <div className="omp-activity" data-running={!isWaiting} role="status" aria-atomic="true">
-      {!isWaiting ? <PlayfulActivity compacting={!!snapshot.sessionState?.isCompacting} /> : null}
+      {!isWaiting ? <PlayfulActivity fixedText={fixedText} squash={compacting} /> : null}
       <span className={`omp-activity-label${!isWaiting ? " omp-activity-label-hidden" : ""}`}>
         {label}
       </span>

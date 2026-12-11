@@ -66,6 +66,8 @@ export function applyDelta(snapshot: HostSnapshot, delta: HostDelta): HostSnapsh
       return { ...snapshot, skills: delta.value };
     case "statusLine":
       return { ...snapshot, statusLine: delta.value };
+    case "advisorWait":
+      return { ...snapshot, advisorWait: delta.value };
     case "pendingApprovals":
       return { ...snapshot, pendingApprovals: delta.value };
     case "pendingAsk":

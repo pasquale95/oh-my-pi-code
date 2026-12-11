@@ -5101,6 +5101,24 @@ describe("SessionController — session management (new/switch/abort)", () => {
     expect(writtenFrames(transport, "get_entries")).toEqual([]);
   });
 
+  test("an advisor review pause shows its advisors until it ends or the run ends", async () => {
+    // omp announces the pause with the named advisors it waits for.
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: ["security"] });
+    expect(controller.snapshot().advisorWait).toEqual(["security"]);
+
+    // The end event lifts the pause while the run goes on.
+    transport.emitFrame({ type: "advisor_catchup_end" });
+    expect(controller.snapshot().advisorWait).toBeUndefined();
+
+    // A run that ends without the end event still drops the pause.
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: [] });
+    expect(controller.snapshot().advisorWait).toEqual([]);
+    transport.emitFrame({ type: "agent_end", isTerminal: true });
+    expect(controller.snapshot().advisorWait).toBeUndefined();
+  });
+
   test("handoff sends the handoff command, refreshes sessionState, and rehydrates the transcript", async () => {
     const { controller, transport } = await connectedHarness();
 

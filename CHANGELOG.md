@@ -7,6 +7,12 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Added
 
 - Pressing Shift+Enter on a list line in the message box starts the next item for you (`-`, `2.`, `- [ ]`, `>`), renumbers the items below, and ends the list on an empty item ([#25](https://github.com/pasquale95/oh-my-pi-code/pull/25)).
+- While omp pauses the agent for advisor review, the activity row says so and names the advisors it waits for, instead of showing the usual working words.
+
+### Changed
+
+- Advisor notes open by default at every severity, not only blockers.
+- The session totals add a `+` to tokens and cost when a provider call reported no token counts, because those totals are then incomplete.
 
 ## [1.0.1] - 2026-12-08
 

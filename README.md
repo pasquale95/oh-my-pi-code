@@ -129,7 +129,7 @@ The extension also has these features:
 The extension needs an editor and a working `omp`.
 
 - VS Code 1.90 or later, or VSCodium 1.90 or later.
-- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.4.9 recommended, with a model and provider already configured.
+- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.4.11 recommended, with a model and provider already configured.
 
 ## Install
 

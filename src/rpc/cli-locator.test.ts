@@ -89,14 +89,14 @@ describe("ProcessCliLocatorAdapter", () => {
     async () => {
       const dir = temporaryDir();
       const file = path.join(dir, "omp with spaces");
-      script(file, 'if [ "$1" = "--version" ]; then echo omp/19.4.9; else exit 1; fi');
+      script(file, 'if [ "$1" = "--version" ]; then echo omp/19.4.11; else exit 1; fi');
       const spec = await new ProcessCliLocatorAdapter().locate(file);
       expect(spec).toEqual({
         command: file,
         args: [],
         cwd: process.cwd(),
         env: {},
-        version: "19.4.9",
+        version: "19.4.11",
       });
     },
   );
@@ -116,7 +116,7 @@ describe("ProcessCliLocatorAdapter", () => {
 
   test.skipIf(process.platform === "win32")("expands a leading ~ in the setting", async () => {
     const home = temporaryDir();
-    script(path.join(home, "omp"), "echo omp/19.4.9");
+    script(path.join(home, "omp"), "echo omp/19.4.11");
     const spec = await new ProcessCliLocatorAdapter(home).locate("~/omp");
     expect(spec.command).toBe(path.join(home, "omp"));
   });
@@ -140,12 +140,12 @@ describe("ProcessCliLocatorAdapter", () => {
       const entry = path.join(dir, "source", "cli.ts");
       mkdirSync(path.dirname(entry), { recursive: true });
       writeFileSync(entry, "");
-      script(bun, `if [ "$1" = '${entry}' ] && [ "$2" = '--version' ]; then echo omp/19.4.9; fi`);
+      script(bun, `if [ "$1" = '${entry}' ] && [ "$2" = '--version' ]; then echo omp/19.4.11; fi`);
       await withEnv({ PATH: dir }, async () => {
         const spec = await new ProcessCliLocatorAdapter().locate(entry);
         expect(spec.command).toBe(bun);
         expect(spec.args).toEqual([entry]);
-        expect(spec.version).toBe("19.4.9");
+        expect(spec.version).toBe("19.4.11");
       });
     },
   );
@@ -164,7 +164,7 @@ describe("ProcessCliLocatorAdapter", () => {
         JSON.stringify({ bin: { omp: "dist/main.ts" } }),
       );
       const bun = path.join(dir, "bun");
-      script(bun, `if [ "$1" = '${entry}' ] && [ "$2" = '--version' ]; then echo omp/19.4.9; fi`);
+      script(bun, `if [ "$1" = '${entry}' ] && [ "$2" = '--version' ]; then echo omp/19.4.11; fi`);
       await withEnv(
         {
           PATH: dir,
@@ -176,7 +176,7 @@ describe("ProcessCliLocatorAdapter", () => {
           const spec = await new ProcessCliLocatorAdapter(dir).locate("");
           expect(spec.command).toBe(bun);
           expect(spec.args).toEqual([entry]);
-          expect(spec.version).toBe("19.4.9");
+          expect(spec.version).toBe("19.4.11");
         },
       );
     },

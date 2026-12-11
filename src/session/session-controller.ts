@@ -87,6 +87,7 @@ function toSessionStatsSummary(stats: {
   };
   cost: number;
   aiu?: { nano: number; unknownCalls: number };
+  tokensMissingCalls?: number;
 }): SessionStatsSummary {
   return {
     userMessages: stats.userMessages,
@@ -97,6 +98,8 @@ function toSessionStatsSummary(stats: {
     cost: stats.cost,
     // Only providers that bill in AI credits report them.
     ...(stats.aiu ? { aiu: { nano: stats.aiu.nano, unknownCalls: stats.aiu.unknownCalls } } : {}),
+    // Only sessions where some provider call reported no token counts carry the count.
+    ...(stats.tokensMissingCalls ? { tokensMissingCalls: stats.tokensMissingCalls } : {}),
   };
 }
 
@@ -374,6 +377,7 @@ export class SessionController implements Disposable {
    */
   snapshot(): HostSnapshot {
     const statusLine = this.#router.statusLine();
+    const advisorWait = this.#router.advisorWait();
     const subagentView = this.#viewer.snapshot();
     const btwOpenTopicId = this.#btw.openTopicId();
     const dictation = this.#dictation.snapshot();
@@ -392,6 +396,7 @@ export class SessionController implements Disposable {
       ...(btwOpenTopicId === undefined ? {} : { btwOpenTopicId }),
       ...(this.transcript.skills.size > 0 ? { skills: [...this.transcript.skills.keys()] } : {}),
       ...(statusLine.length > 0 ? { statusLine } : {}),
+      ...(advisorWait ? { advisorWait } : {}),
       pendingApprovals: this.#pendingRequests.snapshot().approvals,
       pendingAsk: this.#pendingRequests.snapshot().ask,
       pendingQueue: this.#queue.snapshot(),

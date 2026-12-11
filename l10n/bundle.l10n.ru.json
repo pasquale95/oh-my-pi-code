@@ -124,6 +124,8 @@
   "Galumphing": "Топает",
   "Flibbertigibbeting": "Щебечет",
   "Compacting": "Сжимает",
+  "Waiting for review by {0}": "Ожидание проверки: {0}",
+  "Waiting for advisor review": "Ожидание проверки советником",
   "Compacting context": "Сжатие контекста",
   "Working": "Работает",
   "Settings pages": "Страницы параметров",

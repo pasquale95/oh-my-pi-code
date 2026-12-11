@@ -47,6 +47,9 @@ export function SessionTotals({ store }: { store: HostStore }): ReactNode {
     return <div className="omp-popover-empty">{l10n.t("Loading stats…")}</div>;
   }
 
+  // Some provider calls reported no token counts, so the token and cost totals are only a minimum.
+  const plus = stats.tokensMissingCalls ? "+" : "";
+
   return (
     <div className="omp-stat-section">
       <h3 className="omp-stat-heading">{l10n.t("Session totals")}</h3>
@@ -55,17 +58,17 @@ export function SessionTotals({ store }: { store: HostStore }): ReactNode {
       <StatRow
         icon="arrow-swap"
         label={l10n.t("Input / Output")}
-        value={`${formatTokens(stats.tokens.input)} / ${formatTokens(stats.tokens.output)}`}
+        value={`${formatTokens(stats.tokens.input)}${plus} / ${formatTokens(stats.tokens.output)}${plus}`}
       />
       <StatRow
         icon="save"
         label={l10n.t("Cache read / write")}
-        value={`${formatTokens(stats.tokens.cacheRead)} / ${formatTokens(stats.tokens.cacheWrite)}`}
+        value={`${formatTokens(stats.tokens.cacheRead)}${plus} / ${formatTokens(stats.tokens.cacheWrite)}${plus}`}
       />
       <StatRow
         icon="credit-card"
         label={l10n.t("Cost")}
-        value={stats.cost > 0 ? `$${stats.cost.toFixed(4)}` : "—"}
+        value={stats.cost > 0 || plus ? `$${stats.cost.toFixed(4)}${plus}` : "—"}
       />
       {stats.aiu && (
         <StatRow icon="sparkle" label={l10n.t("AI credits")} value={formatAiCredits(stats.aiu)} />

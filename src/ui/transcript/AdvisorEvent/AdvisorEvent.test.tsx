@@ -39,9 +39,9 @@ test("renders structured advisor notes with their highest severity", () => {
   // Structured notes take precedence over the agent-facing envelope.
   const view = render(<AdvisorEvent entries={concernEntries} />);
 
-  // Concern severity stays collapsed while preserving sanitized Markdown and source labels.
+  // Concern advice opens too, with sanitized Markdown and source labels.
   const event = view.container.querySelector<HTMLDetailsElement>(".omp-advisor")!;
-  expect(event.open).toBe(false);
+  expect(event.open).toBe(true);
   expect(event.querySelector("summary .codicon-warning")).not.toBeNull();
   expect(event.querySelector("summary")?.textContent).toContain("2 notes");
   expect(event.querySelector("strong")?.textContent).toBe("cancellation");
@@ -68,7 +68,7 @@ test("opens blocker advice by default", () => {
     />,
   );
 
-  // The native disclosure starts open only at blocker severity, marked with the stop icon.
+  // The native disclosure starts open, marked with the stop icon at blocker severity.
   const event = view.container.querySelector<HTMLDetailsElement>(".omp-advisor")!;
   expect(event.open).toBe(true);
   expect(event.querySelector(".codicon-stop-circle")).not.toBeNull();

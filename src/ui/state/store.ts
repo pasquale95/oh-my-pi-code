@@ -67,6 +67,8 @@ function withSubagentTranscript(view: HostSnapshot, subagent: SubagentView): Hos
     streamingMessage: subagent.streamingMessage,
     activeTools: subagent.activeTools,
     isStreaming: status === "running" || status === "pending",
+    // An advisor review pause belongs to the main run, not to the subagent shown.
+    advisorWait: undefined,
     // A subagent's messages cannot be branched from, and it has no queue or hidden history.
     branchableEntryIds: NO_IDS,
     pendingQueue: NO_QUEUE,

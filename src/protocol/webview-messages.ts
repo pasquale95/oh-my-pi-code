@@ -849,4 +849,6 @@ export interface SessionStatsSummary {
     // Calls whose charge never arrived; above zero, `nano` is a lower bound.
     unknownCalls: number;
   };
+  // Calls whose provider reported no token counts; above zero, the token and cost totals are incomplete.
+  tokensMissingCalls?: number;
 }

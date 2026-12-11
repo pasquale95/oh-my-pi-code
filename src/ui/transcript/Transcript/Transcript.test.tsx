@@ -57,7 +57,6 @@ test("advisor batches stay on the timeline and do not group across a reply", () 
   // Verify adjacent notes group while notes after the reply remain separate.
   const events = view.container.querySelectorAll<HTMLDetailsElement>(".omp-advisor");
   expect(events).toHaveLength(2);
-  expect(events[0]?.open).toBe(false);
   expect(events[0]?.querySelector("summary")?.textContent).toContain("2 notes");
   expect(events[0]?.querySelector("strong")?.textContent).toBe("cancellation");
   expect(events[0]?.textContent).toContain("Safety");
@@ -335,6 +334,26 @@ test("distinguishes interrupted history, live tools, and failed results without 
   expect(view.getByRole("img", { name: "read: Failed" })).toBeTruthy();
   expect(view.queryByRole("img", { name: "read: Running" })).toBeNull();
   expect(view.getByRole("img", { name: "ask: Interrupted" })).toBeTruthy();
+});
+
+test("names the advisor review pause the host reports in the activity row", () => {
+  // A running turn shows the usual activity row.
+  const store = new HostStore();
+  store.handleMessage({ kind: "snapshot", state: readySnapshot({ isStreaming: true }) });
+  const view = render(<Transcript store={store} density="comfortable" collapseThinking />);
+  expect(view.getByRole("status").textContent).not.toContain("Waiting");
+
+  // The host's pause delta names the advisors in the mounted transcript.
+  act(() => {
+    store.handleMessage({ kind: "delta", delta: { kind: "advisorWait", value: ["security"] } });
+  });
+  expect(view.getByRole("status").textContent).toContain("Waiting for review by security");
+
+  // The end of the pause returns to the usual row.
+  act(() => {
+    store.handleMessage({ kind: "delta", delta: { kind: "advisorWait", value: undefined } });
+  });
+  expect(view.getByRole("status").textContent).not.toContain("Waiting");
 });
 
 // Deferred tool rendering can grow content before a programmatic scroll event arrives.

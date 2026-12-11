@@ -57,3 +57,20 @@ describe("SessionTotals AI credits", () => {
     expect(screen.queryByText("AI credits")).toBeNull();
   });
 });
+
+describe("SessionTotals missing token counts", () => {
+  test("marks token and cost totals as a minimum, even when no cost was reported", async () => {
+    render(<SessionTotals store={storeWith({ ...BASE_STATS, tokensMissingCalls: 1 })} />);
+
+    expect(await screen.findByText("10+ / 20+")).toBeDefined();
+    expect(screen.getByText("0+ / 0+")).toBeDefined();
+    expect(screen.getByText("$0.0000+")).toBeDefined();
+  });
+
+  test("shows exact totals when every call reported its token counts", async () => {
+    render(<SessionTotals store={storeWith(BASE_STATS)} />);
+
+    expect(await screen.findByText("10 / 20")).toBeDefined();
+    expect(screen.getByText("—")).toBeDefined();
+  });
+});

@@ -75,6 +75,8 @@ export class SessionEventRouter {
   #pendingHostUris = new Map<string, symbol>();
   // Status texts CLI extensions set, by key; omp keeps them for the process, so session changes keep them too.
   #statuses = new Map<string, string>();
+  // Advisors the agent is paused for at a turn boundary, or undefined when it is not paused.
+  #advisorWait: readonly string[] | undefined;
 
   /**
    * Creates a router bound to the active session collaborators.
@@ -133,6 +135,7 @@ export class SessionEventRouter {
    */
   clearStreaming(): void {
     this.#isStreaming = false;
+    this.#setAdvisorWait(undefined);
   }
 
   /**
@@ -141,6 +144,7 @@ export class SessionEventRouter {
   interrupt(): void {
     // Discard streaming state when interrupted work can no longer finish.
     this.#isStreaming = false;
+    this.#setAdvisorWait(undefined);
 
     // Settle each request once and invalidate its token before an editor result can arrive.
     for (const id of this.#pendingHostTools.keys()) {
@@ -191,6 +195,28 @@ export class SessionEventRouter {
       this.#statuses.set(key, value);
     }
     this.emit({ kind: "statusLine", value: this.statusLine() });
+  }
+
+  /**
+   * Lists the advisors the agent is paused for.
+   *
+   * @returns the named advisors, empty for the default advisor, or undefined when the agent is not paused
+   */
+  advisorWait(): readonly string[] | undefined {
+    return this.#advisorWait;
+  }
+
+  /**
+   * Stores the advisor review pause and publishes it when it changed.
+   *
+   * @param advisors the named advisors the agent waits for, or undefined when the pause ended
+   */
+  #setAdvisorWait(advisors: readonly string[] | undefined): void {
+    if (this.#advisorWait === advisors) {
+      return;
+    }
+    this.#advisorWait = advisors;
+    this.emit({ kind: "advisorWait", value: advisors });
   }
 
   /**
@@ -305,6 +331,15 @@ export class SessionEventRouter {
         return;
       case "agent_end":
         this.#handleAgentEnd(event);
+
+        return;
+      // The agent pauses inside its run until its advisors catch up on review.
+      case "advisor_catchup_start":
+        this.#setAdvisorWait(event.advisors);
+
+        return;
+      case "advisor_catchup_end":
+        this.#setAdvisorWait(undefined);
 
         return;
       // A resume omp admitted but never ran ends with the session settling instead of an agent_end.
@@ -527,6 +562,8 @@ export class SessionEventRouter {
     // Publish the streaming transition; a yielded pause still keeps the turn open.
     this.#isStreaming = false;
     this.emit({ kind: "streaming", value: false });
+    // A pause for advisor review never outlives the run, even if its end event is lost.
+    this.#setAdvisorWait(undefined);
     if (!yielded) {
       return;
     }
