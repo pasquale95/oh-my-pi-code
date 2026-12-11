@@ -792,7 +792,13 @@ test("a subagent view does not show the main run's advisor review pause", () => 
     kind: "snapshot",
     state: readySnapshot({
       advisorWait: ["security"],
-      subagentView: { path: ["Explore"], available: true, entries: [], activeTools: [], senders: {} },
+      subagentView: {
+        path: ["Explore"],
+        available: true,
+        entries: [],
+        activeTools: [],
+        senders: {},
+      },
     }),
   });
   expect(store.getSnapshot()?.advisorWait).toBeUndefined();

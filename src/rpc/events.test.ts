@@ -77,3 +77,23 @@ test("dictation frames need a capture id and their text, and a state omp writes"
     decodeOmpEvent({ type: "dictation_end", captureId: "c", text: "hi", error: 1 }, logger),
   ).toBeUndefined();
 });
+
+test("advisor catch-up start requires a list of advisor names and end accepts its bare frame", () => {
+  const logger = fakeLogger();
+
+  // Named advisors, the empty list for the default advisor, and the end frame pass.
+  expect(
+    decodeOmpEvent({ type: "advisor_catchup_start", advisors: ["security", "perf"] }, logger),
+  ).toBeDefined();
+  expect(decodeOmpEvent({ type: "advisor_catchup_start", advisors: [] }, logger)).toBeDefined();
+  expect(decodeOmpEvent({ type: "advisor_catchup_end" }, logger)).toBeDefined();
+
+  // Missing or non-string advisor lists are dropped before reaching session state.
+  expect(decodeOmpEvent({ type: "advisor_catchup_start" }, logger)).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "advisor_catchup_start", advisors: "security" }, logger),
+  ).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "advisor_catchup_start", advisors: ["security", 1] }, logger),
+  ).toBeUndefined();
+});

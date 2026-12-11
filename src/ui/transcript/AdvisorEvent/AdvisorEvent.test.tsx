@@ -49,7 +49,7 @@ test("renders structured advisor notes with their highest severity", () => {
   expect(event.textContent).not.toContain("Ignored advisory envelope");
 });
 
-test("opens blocker advice by default", () => {
+test("marks blocker advice with the stop icon and opens it by default", () => {
   // Blockers need immediate visibility when they arrive.
   const view = render(
     <AdvisorEvent

@@ -212,9 +212,12 @@ export class SessionEventRouter {
    * @param advisors the named advisors the agent waits for, or undefined when the pause ended
    */
   #setAdvisorWait(advisors: readonly string[] | undefined): void {
+    // Skip redundant updates when the pause state did not change.
     if (this.#advisorWait === advisors) {
       return;
     }
+
+    // Record the new pause state and notify the view.
     this.#advisorWait = advisors;
     this.emit({ kind: "advisorWait", value: advisors });
   }
