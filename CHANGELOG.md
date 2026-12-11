@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-11
+
 ### Added
 
 - Pressing Shift+Enter on a list line in the message box starts the next item for you (`-`, `2.`, `- [ ]`, `>`), renumbers the items below, and ends the list on an empty item ([#25](https://github.com/pasquale95/oh-my-pi-code/pull/25)).

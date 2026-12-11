@@ -69,14 +69,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: vsix
+
+      # Use the changelog section of this version as the release notes, and fail when it is missing.
+      - name: Extract release notes from changelog
+        run: |
+          awk -v head="## [${GITHUB_REF_NAME}]" '
+            /^## \[/ { found = index($0, head) == 1; next }
+            found
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "ERROR: CHANGELOG.md has no entries for ${GITHUB_REF_NAME}."
+            exit 1
+          fi
 
       - name: Upload VSIX to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
+          body_path: release-notes.md
           files: ${{ needs.package.outputs.vsix }}
           fail_on_unmatched_files: true
 
