@@ -16,6 +16,7 @@ const TRANSCRIPT_FIELDS = [
   "pendingAsk",
   "pendingGenericRequests",
   "isStreaming",
+  "advisorWait",
   "connectionState",
   "sessionState",
   "earlierHistory",

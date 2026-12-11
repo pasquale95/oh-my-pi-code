@@ -118,6 +118,28 @@ describe("ActivityIndicator", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  test("names the advisors a paused run waits for and walks with cycling dots", () => {
+    // A named advisor pause replaces the whimsical words with its own text.
+    const view = render(
+      <ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: ["security", "perf"] }} />,
+    );
+    expect(screen.getByRole("status").textContent).toContain(
+      "Waiting for review by security, perf",
+    );
+    expect(view.container.querySelector(".omp-activity-word")?.textContent).toMatch(
+      /^Waiting for review by security, perf\.{0,3}$/,
+    );
+    expect(view.container.querySelector(".omp-activity-glyph")).not.toBeNull();
+
+    // The unnamed default advisor gets the generic text.
+    view.rerender(<ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: [] }} />);
+    expect(screen.getByRole("status").textContent).toContain("Waiting for advisor review");
+
+    // The end of the pause returns to normal work.
+    view.rerender(<ActivityIndicator snapshot={SNAPSHOT} />);
+    expect(screen.getByRole("status").textContent).not.toContain("Waiting");
+  });
+
   test("replaces processing with static waiting states for every blocking request kind", () => {
     // Generic requests block processing even during compaction.
     const { rerender, container } = render(

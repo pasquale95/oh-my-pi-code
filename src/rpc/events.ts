@@ -72,6 +72,10 @@ const EVENT_HANDLING = {
   advisor_cost_changed: null,
   // The advisor handed control back.
   advisor_yielded: null,
+  // The agent pauses at a turn boundary until the named advisors finish their review.
+  advisor_catchup_start: (frame) => isStringArray(frame.advisors),
+  // The advisor review pause ended.
+  advisor_catchup_end: () => true,
   // A stream rule (TTSR) fired during generation.
   ttsr_triggered: null,
   // The CLI reminds the agent about open todos.

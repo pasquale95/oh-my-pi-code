@@ -785,6 +785,29 @@ test("subagent deltas extend the open view and are dropped once it closes", () =
   expect(store.getSnapshot()?.entries).toEqual(BASE_SNAPSHOT.entries);
 });
 
+test("a subagent view does not show the main run's advisor review pause", () => {
+  // The main run is paused for advisor review while a subagent view is open.
+  const store = new HostStore();
+  store.handleMessage({
+    kind: "snapshot",
+    state: readySnapshot({
+      advisorWait: ["security"],
+      subagentView: {
+        path: ["Explore"],
+        available: true,
+        entries: [],
+        activeTools: [],
+        senders: {},
+      },
+    }),
+  });
+  expect(store.getSnapshot()?.advisorWait).toBeUndefined();
+
+  // Closing the view shows the main run's pause again.
+  store.handleMessage({ kind: "delta", delta: { kind: "subagentView", value: undefined } });
+  expect(store.getSnapshot()?.advisorWait).toEqual(["security"]);
+});
+
 test("model lookups reuse the kept catalog and ask again only for a model it lacks", async () => {
   // A connected store whose host answers each catalog request with the current list.
   const luna = {

@@ -124,6 +124,8 @@
   "Galumphing": "笨拙前行",
   "Flibbertigibbeting": "闲聊",
   "Compacting": "压缩中",
+  "Waiting for review by {0}": "等待 {0} 审查",
+  "Waiting for advisor review": "等待顾问审查",
   "Compacting context": "正在压缩上下文",
   "Working": "工作中",
   "Settings pages": "设置页面",

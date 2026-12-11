@@ -124,6 +124,8 @@
   "Galumphing": "Stampft",
   "Flibbertigibbeting": "Plappert",
   "Compacting": "Komprimiert",
+  "Waiting for review by {0}": "Warten auf Prüfung durch {0}",
+  "Waiting for advisor review": "Warten auf Prüfung durch den Berater",
   "Compacting context": "Kontext wird komprimiert",
   "Working": "Arbeitet",
   "Settings pages": "Einstellungsseiten",

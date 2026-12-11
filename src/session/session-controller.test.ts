@@ -2675,6 +2675,52 @@ describe("SessionController — live transcript events", () => {
     expect(JSON.stringify(outbound[0])).not.toContain("sessionFile");
   });
 
+  test("requestSessionStats forwards tokensMissingCalls only when positive", async () => {
+    // Prepare a connected session and collect outbound webview messages.
+    const { controller, transport } = await connectedHarness();
+    const outbound: ConversationMessage[] = [];
+    controller.onOutboundMessage((message) => outbound.push(message));
+    const baseStats = {
+      sessionId: "s1",
+      userMessages: 1,
+      assistantMessages: 1,
+      toolCalls: 0,
+      toolResults: 0,
+      totalMessages: 2,
+      tokens: { input: 10, output: 20, reasoning: 0, cacheRead: 0, cacheWrite: 0, total: 30 },
+      premiumRequests: 0,
+      cost: 0,
+    };
+
+    // Request stats when some provider calls omitted token counts.
+    const withMissing = controller.handleIntent({ kind: "requestSessionStats", requestId: "r1" });
+    await answerNextCommand(transport, "get_session_stats", {
+      ...baseStats,
+      tokensMissingCalls: 2,
+    });
+    await withMissing;
+
+    // Request stats again when every call reported token counts.
+    const withoutMissing = controller.handleIntent({
+      kind: "requestSessionStats",
+      requestId: "r2",
+    });
+    await answerNextCommand(transport, "get_session_stats", {
+      ...baseStats,
+      tokensMissingCalls: 0,
+    });
+    await withoutMissing;
+
+    // Verify positive counts are forwarded and zero counts are omitted.
+    expect(outbound[0]).toMatchObject({
+      kind: "sessionStats",
+      requestId: "r1",
+      stats: { tokensMissingCalls: 2 },
+    });
+    expect(outbound[1]).toMatchObject({ kind: "sessionStats", requestId: "r2" });
+    expect("tokensMissingCalls" in (outbound[1] as { stats: object }).stats).toBe(false);
+  });
+
   test("a session tree request answers with the projection of get_entries", async () => {
     const { controller, transport } = await connectedHarness();
     const outbound: ConversationMessage[] = [];
@@ -5099,6 +5145,54 @@ describe("SessionController — session management (new/switch/abort)", () => {
     expect(controller.snapshot().sessionState?.isCompacting).toBe(false);
     expect(writtenFrames(transport, "get_state")).toEqual([]);
     expect(writtenFrames(transport, "get_entries")).toEqual([]);
+  });
+
+  test("an advisor review pause shows its advisors until it ends or the run ends", async () => {
+    // omp announces the pause with the named advisors it waits for.
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: ["security"] });
+    expect(controller.snapshot().advisorWait).toEqual(["security"]);
+
+    // The end event lifts the pause while the run goes on.
+    transport.emitFrame({ type: "advisor_catchup_end" });
+    expect(controller.snapshot().advisorWait).toBeUndefined();
+
+    // A run that ends without the end event still drops the pause.
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: [] });
+    expect(controller.snapshot().advisorWait).toEqual([]);
+    transport.emitFrame({ type: "agent_end", isTerminal: true });
+    expect(controller.snapshot().advisorWait).toBeUndefined();
+  });
+
+  test("an advisor review pause clears on session change and on disconnect", async () => {
+    // Pause a running turn, then replace the session with a new one.
+    const { controller, transport } = await connectedHarness();
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: ["security"] });
+    expect(controller.snapshot().advisorWait).toEqual(["security"]);
+
+    const replacing = controller.newSession();
+    await answerNextCommand(transport, "new_session", { cancelled: false });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
+    await replacing;
+
+    // The new session starts without the old advisor pause.
+    expect(controller.snapshot().advisorWait).toBeUndefined();
+    expect(deltas).toContainEqual({ kind: "advisorWait", value: undefined });
+
+    // Start another pause and drop the CLI process mid-pause.
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "advisor_catchup_start", advisors: ["perf"] });
+    expect(controller.snapshot().advisorWait).toEqual(["perf"]);
+
+    transport.emitExit(1);
+
+    // The interrupted snapshot clears the advisor pause too.
+    expect(controller.snapshot().advisorWait).toBeUndefined();
   });
 
   test("handoff sends the handoff command, refreshes sessionState, and rehydrates the transcript", async () => {

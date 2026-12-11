@@ -124,6 +124,8 @@
   "Galumphing": "どたどた中",
   "Flibbertigibbeting": "おしゃべり中",
   "Compacting": "圧縮中",
+  "Waiting for review by {0}": "{0} のレビュー待ち",
+  "Waiting for advisor review": "アドバイザーのレビュー待ち",
   "Compacting context": "コンテキストを圧縮中",
   "Working": "作業中",
   "Settings pages": "設定ページ",

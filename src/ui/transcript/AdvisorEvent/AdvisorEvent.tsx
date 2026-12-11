@@ -98,7 +98,7 @@ export const AdvisorEvent = memo(function AdvisorEvent({
     [notes, syntaxThemeRevision],
   );
 
-  // Use the existing rail and native disclosure; only blockers open initially.
+  // Use the existing rail and native disclosure; every batch opens so advice is read when it arrives.
   return (
     <div
       className="omp-message-row"
@@ -111,7 +111,7 @@ export const AdvisorEvent = memo(function AdvisorEvent({
           role="img"
           aria-label={l10n.t("Advisor: {0}", severityLabel(severity))}
         />
-        <details className="omp-tool-details omp-advisor" open={severity === "blocker"}>
+        <details className="omp-tool-details omp-advisor" open>
           <summary className="omp-operation-heading">
             <span className="omp-tool-name">{l10n.t("Advisor")}</span>
             {severity === "blocker" ? <Icon name="stop-circle" /> : null}

@@ -124,6 +124,8 @@
   "Galumphing": "Bringuebalant",
   "Flibbertigibbeting": "Papillonnant",
   "Compacting": "Compactage",
+  "Waiting for review by {0}": "En attente de la revue de {0}",
+  "Waiting for advisor review": "En attente de la revue du conseiller",
   "Compacting context": "Compactage du contexte",
   "Working": "Au travail",
   "Settings pages": "Pages de paramètres",

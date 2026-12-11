@@ -206,7 +206,9 @@ export type OmpEvent =
             | "command_output"
             | "config_update"
             | "queue_update"
-            | "session_settled";
+            | "session_settled"
+            | "advisor_catchup_start"
+            | "advisor_catchup_end";
         }
       | {
           type: "extension_ui_request";

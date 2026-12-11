@@ -350,6 +350,8 @@ export interface HostSnapshot<Form extends PendingForm = PendingForm> {
   readonly skills?: readonly string[];
   // Status texts CLI extensions set, in the order their keys first arrived, without terminal colors; absent when none.
   readonly statusLine?: readonly string[];
+  // Advisors the agent is paused for at a turn boundary, empty for the unnamed default advisor; absent when not paused.
+  readonly advisorWait?: readonly string[];
 }
 
 /**
@@ -477,6 +479,12 @@ export type HostDelta<Form extends PendingForm = PendingForm> =
       kind: "statusLine";
       // Status texts in the order their keys first arrived.
       value: readonly string[];
+    }
+  | {
+      // Starts or ends the pause for advisor review.
+      kind: "advisorWait";
+      // Named advisors the agent waits for, or undefined once the pause ended.
+      value: readonly string[] | undefined;
     }
   | {
       // Changes pending approvals.
