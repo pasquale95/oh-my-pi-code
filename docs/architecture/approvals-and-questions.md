@@ -87,6 +87,7 @@ The user's click is forwarded exactly, and nothing else is sent. The card shows 
 
 - **Approve** lets the CLI run the tool. **Deny** tells it not to; the card shows the tool as denied and not executed.
 - Extra choices are sent with the label the CLI gave them. The CLI decides what they mean.
+- The card can also be dismissed with its close button or Escape, without picking a choice. The CLI receives a cancellation and decides what it means; for a tool approval it means the tool does not run.
 - Only an open approval and one of its own choices are accepted. A repeated, unknown or unoffered answer is dropped and sends nothing.
 - What happens after the answer is up to the CLI. The extension never runs or skips a tool itself.
 

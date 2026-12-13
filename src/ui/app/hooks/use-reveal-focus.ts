@@ -38,6 +38,7 @@ export function useRevealFocus(store: HostStore, appRoot: RefObject<HTMLElement 
     const target =
       requestRoot?.querySelector<HTMLElement>("input:not(:disabled), textarea:not(:disabled)") ??
       requestRoot?.querySelector<HTMLElement>(".omp-generic-choice:not(:disabled)") ??
+      requestRoot?.querySelector<HTMLElement>(".omp-approval-actions > button:not(:disabled)") ??
       requestRoot?.querySelector<HTMLElement>("button:not(:disabled)") ??
       root?.querySelector<HTMLElement>(".omp-composer-input");
     target?.scrollIntoView?.({ block: "center" });

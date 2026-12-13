@@ -324,8 +324,15 @@ export function toolInputPreview(element: HTMLElement, name: string, args?: unkn
     const patch = values.input ?? values._input;
     const paths = new Set<string>();
     if (typeof patch === "string") {
+      // omp's apply_patch parser accepts a heredoc wrapper that its path reader does not, so drop it first.
+      const lines = patch.trim().split("\n");
+      const wrapped =
+        lines.length >= 2 &&
+        ["<<EOF", "<<'EOF'", '<<"EOF"'].includes(lines[0]!.trim()) &&
+        lines.at(-1)!.trim() === "EOF";
+      const unwrapped = wrapped ? lines.slice(1, -1).join("\n") : patch;
       // omp's own reader covers the sloppy and apply_patch dialects; hashline headers are read here.
-      for (const path of patchInputPaths(patch)) {
+      for (const path of patchInputPaths(unwrapped)) {
         paths.add(path);
       }
       if (paths.size === 0) {

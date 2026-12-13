@@ -913,9 +913,13 @@ export class SessionController implements Disposable {
         return;
       // Answers to requests the CLI is blocking on.
       case "answerApproval":
-        // Forward only the user's literal choice, and only for a pending approval:
-        // omp decides what each choice means.
-        this.#pendingRequests.answerApproval(intent.requestId, intent.value);
+        // Forward only the user's literal choice or dismissal, and only for a pending approval:
+        // omp decides what each answer means.
+        if ("cancelled" in intent) {
+          this.#pendingRequests.cancelApproval(intent.requestId);
+        } else {
+          this.#pendingRequests.answerApproval(intent.requestId, intent.value);
+        }
 
         return;
       case "answerForm":

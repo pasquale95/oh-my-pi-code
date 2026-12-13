@@ -163,6 +163,21 @@ export class PendingRequests {
     this.sendResponse({ type: "extension_ui_response", id: requestId, value });
   }
 
+  /**
+   * Dismisses one pending approval without picking an option. An unknown id
+   * sends nothing, so a repeated dismissal is harmless.
+   *
+   * @param requestId the approval request id
+   */
+  cancelApproval(requestId: string): void {
+    // Retire the request before replying, so a second answer finds nothing.
+    if (!this.#approvals.delete(requestId)) {
+      return;
+    }
+    this.#emitApprovals();
+    this.sendResponse({ type: "extension_ui_response", id: requestId, cancelled: true });
+  }
+
   /** Cancels every open approval; omp treats a cancelled approval as a denial. */
   cancelApprovals(): void {
     if (this.#approvals.size === 0) {

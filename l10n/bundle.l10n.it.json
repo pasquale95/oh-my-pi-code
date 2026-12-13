@@ -485,6 +485,7 @@
   "The conversation and its files are removed from disk. This cannot be undone.": "La conversazione e i suoi file vengono rimossi dal disco. L'operazione non può essere annullata.",
   "Delete the session \"{0}\" and start a new one?": "Eliminare la sessione \"{0}\" e avviarne una nuova?",
   "Pick a thinking level": "Scegli un livello di pensiero",
+  "The current model has no thinking levels.": "Il modello attuale non ha livelli di pensiero.",
   "omp is not running. Use Connect to start it.": "omp non è in esecuzione. Usa Connetti per avviarlo.",
   "{0}: could not restore the session — {1}. The current session is still available.": "{0}: impossibile ripristinare la sessione — {1}. La sessione corrente è ancora disponibile.",
   "{0}: saved model {1} is unavailable. Resumed using {2}/{3}.": "{0}: il modello salvato {1} non è disponibile. Ripresa con {2}/{3}.",

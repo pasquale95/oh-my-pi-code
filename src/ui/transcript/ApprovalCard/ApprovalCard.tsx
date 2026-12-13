@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import { useState, type ReactNode } from "react";
 import type { PendingApproval } from "../../../protocol/host-state";
 import { Icon } from "../../components/Icon/Icon";
@@ -9,21 +10,28 @@ import { splitApprovalTitle } from "../helpers/approval-title";
 /**
  * One permission question from the agent: what it wants to do, the
  * command or file involved, and one button per choice omp offers. The
- * agent stays paused until one is pressed; the buttons lock after the
- * first press so a double click sends a single answer.
+ * agent stays paused until one is pressed or the card is dismissed with its
+ * close button or Escape; the buttons lock after the first answer so a
+ * double click sends a single one.
  *
- * @param props the approval and its answer callback
+ * @param props the approval, its answer callback and its dismiss callback
  * @returns the approval card
  */
 export function ApprovalCard({
   approval,
   onAnswer,
+  onCancel,
 }: {
   approval: PendingApproval;
   onAnswer: (value: string) => void;
+  onCancel: () => void;
 }): ReactNode {
   // Lock every button once an answer has been sent.
   const [answered, setAnswered] = useState(false);
+  const cancel = (): void => {
+    setAnswered(true);
+    onCancel();
+  };
 
   // Keep bash command lines together while rendering all content as text.
   const { toolLine, detailLines, command } = splitApprovalTitle(approval.title);
@@ -33,10 +41,29 @@ export function ApprovalCard({
       role="alertdialog"
       aria-label={toolLine}
       data-omp-request-id={approval.requestId}
+      onKeyDown={(event) => {
+        // Claim Escape so it does not also cancel a pending question batch.
+        if (event.key === "Escape" && !event.nativeEvent.isComposing && !answered) {
+          event.preventDefault();
+          cancel();
+        }
+      }}
     >
-      <div className="omp-approval-title">
-        <Icon name="shield" />
-        {toolLine}
+      <div className="omp-approval-header">
+        <div className="omp-approval-title">
+          <Icon name="shield" />
+          {toolLine}
+        </div>
+        <button
+          type="button"
+          className="omp-icon-button"
+          aria-label={l10n.t("Cancel")}
+          title={l10n.t("Cancel")}
+          disabled={answered}
+          onClick={cancel}
+        >
+          <Icon name="close" />
+        </button>
       </div>
       {command !== undefined ? (
         <pre className="omp-approval-command">

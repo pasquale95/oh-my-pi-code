@@ -58,7 +58,8 @@ describe("ApprovalList", () => {
     const store = fakeStore();
     const options = ["Always Approve", "Approve Once", "Deny"];
     render(<ApprovalList approvals={[{ ...BASH_APPROVAL, options }]} store={store as never} />);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(options);
+    const choices = screen.getAllByRole("button").filter((button) => button.title !== "Cancel");
+    expect(choices.map((button) => button.textContent)).toEqual(options);
     fireEvent.click(screen.getByRole("button", { name: "Always Approve" }));
     expect(store.sentIntents).toEqual([
       { kind: "answerApproval", requestId: "req-1", value: "Always Approve" },

@@ -44,3 +44,12 @@
 [data-advisor-severity="blocker"] > details > summary > :is(.omp-tool-name, .codicon) {
   color: var(--omp-error-fg);
 }
+
+/* The note body's border repeats the severity color, so the note stands out when read. */
+[data-advisor-severity="concern"] > .omp-advisor > .omp-tool-io {
+  border-color: var(--omp-warning-fg);
+}
+
+[data-advisor-severity="blocker"] > .omp-advisor > .omp-tool-io {
+  border-color: var(--omp-error-fg);
+}

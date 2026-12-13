@@ -485,6 +485,7 @@
   "The conversation and its files are removed from disk. This cannot be undone.": "Беседа и её файлы удаляются с диска. Это действие нельзя отменить.",
   "Delete the session \"{0}\" and start a new one?": "Удалить сеанс \"{0}\" и начать новый?",
   "Pick a thinking level": "Выберите уровень мышления",
+  "The current model has no thinking levels.": "У текущей модели нет уровней рассуждения.",
   "omp is not running. Use Connect to start it.": "omp не запущен. Используйте «Подключить», чтобы запустить его.",
   "{0}: could not restore the session — {1}. The current session is still available.": "{0}: не удалось восстановить сеанс — {1}. Текущий сеанс по-прежнему доступен.",
   "{0}: saved model {1} is unavailable. Resumed using {2}/{3}.": "{0}: сохранённая модель {1} недоступна. Возобновлено с {2}/{3}.",
