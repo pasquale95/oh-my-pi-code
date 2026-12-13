@@ -1,10 +1,10 @@
 diff --git a/src/dirs.ts b/src/dirs.ts
-index 8b0ee5f07707092d0989d50608121e69b94aa0e8..ea81a55ca6afa9ba48f01e1e650431fe9df67092 100644
+index 4df22bfec5736fc49ebf6cdda5129a3e1c82bf26..f940cba6f1d7e20e555cefa299f57aea5d1e5810 100644
 --- a/src/dirs.ts
 +++ b/src/dirs.ts
-@@ -15,10 +15,12 @@ import * as fs from "node:fs";
- import * as os from "node:os";
+@@ -16,10 +16,12 @@ import * as os from "node:os";
  import * as path from "node:path";
+ import { isMainThread } from "node:worker_threads";
  import { expandWindowsLongPath } from "@oh-my-pi/pi-natives/path";
 -import { engines, version } from "../package.json" with { type: "json" };
 +import packageJson from "../package.json" with { type: "json" };

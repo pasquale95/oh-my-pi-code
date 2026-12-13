@@ -617,7 +617,7 @@
     }
   },
   "patchedDependencies": {
-    "@oh-my-pi/pi-utils@19.4.11": "patches/@oh-my-pi%2Fpi-utils@19.4.11.patch",
-    "@oh-my-pi/pi-coding-agent@19.4.11": "patches/@oh-my-pi%2Fpi-coding-agent@19.4.11.patch"
+    "@oh-my-pi/pi-coding-agent@19.6.0": "patches/@oh-my-pi%2Fpi-coding-agent@19.6.0.patch",
+    "@oh-my-pi/pi-utils@19.6.0": "patches/@oh-my-pi%2Fpi-utils@19.6.0.patch"
   }
 }
