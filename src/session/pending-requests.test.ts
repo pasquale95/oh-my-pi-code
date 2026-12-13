@@ -56,6 +56,28 @@ test("a second answer, an unknown id and an unoffered option send nothing", () =
   expect(responses).toEqual([{ type: "extension_ui_response", id: "a1", value: "Approve" }]);
 });
 
+test("cancelApproval dismisses one approval once and picks no option", () => {
+  const responses: unknown[] = [];
+  const pending = new PendingRequests(
+    new ApprovalRouter(),
+    () => [],
+    (response: RpcExtensionUIResponse) => responses.push(response),
+    () => {},
+    () => {},
+  );
+  pending.addApproval({ id: "a1", title: "Allow plugin", options: ["Allow"], approval: true });
+  pending.addApproval({ id: "a2", title: "Allow plugin", options: ["Allow"], approval: true });
+
+  pending.cancelApproval("missing");
+  pending.cancelApproval("a1");
+  pending.cancelApproval("a1");
+
+  // Only the dismissed request is answered, once, and the other stays open.
+  expect(responses).toEqual([{ type: "extension_ui_response", id: "a1", cancelled: true }]);
+  pending.answerApproval("a2", "Allow");
+  expect(responses.at(-1)).toEqual({ type: "extension_ui_response", id: "a2", value: "Allow" });
+});
+
 test("an approval keeps a tool call to itself once it claims it", () => {
   const tools = [
     { toolCallId: "tc1", name: "bash", args: { command: "ls" } },

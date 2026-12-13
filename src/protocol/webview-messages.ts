@@ -421,6 +421,14 @@ export type ConversationIntent =
       value: string;
     }
   | {
+      // Dismisses an approval without picking any of its options.
+      kind: "answerApproval";
+      // Identifier of the approval request.
+      requestId: string;
+      // Indicates that the user dismissed the approval.
+      cancelled: true;
+    }
+  | {
       // Submits answers to an HTML form request.
       kind: "answerForm";
       // Identifier of the form request.

@@ -38,6 +38,13 @@ export function ApprovalList({
           onAnswer={(value) =>
             store.sendIntent({ kind: "answerApproval", requestId: approval.requestId, value })
           }
+          onCancel={() =>
+            store.sendIntent({
+              kind: "answerApproval",
+              requestId: approval.requestId,
+              cancelled: true,
+            })
+          }
         />
       ))}
     </div>

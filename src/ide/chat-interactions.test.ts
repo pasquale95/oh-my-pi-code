@@ -53,6 +53,10 @@ function setup(post?: (message: ConversationMessage) => void) {
     options?: { placeHolder?: string },
   ) => Promise<unknown> = async () => undefined;
   let workingFolder = "/workspace";
+  // The thinking levels omp reports for the model; undefined stands for an omp that reports none.
+  let thinkingLevels: string[] | undefined;
+  let sessionId = "session-1";
+  const infos: string[] = [];
   const terminalCommands: string[] = [];
   const terminals: Array<{ name: string; show(): void; sendText(text: string): void }> = [];
   const terminalFolders: (string | undefined)[] = [];
@@ -74,7 +78,7 @@ function setup(post?: (message: ConversationMessage) => void) {
       showQuickPick: (items: readonly unknown[], options?: { placeHolder?: string }) =>
         showQuickPick(items, options),
       showOpenDialog: async () => pickedFiles?.map((fsPath) => ({ fsPath })),
-      showInformationMessage: () => {},
+      showInformationMessage: (message: string) => infos.push(message),
       showErrorMessage: (message: string) => popups.push(message),
       // The dialog answers with the item whose stable id the test picked, label aside.
       showWarningMessage: async (
@@ -131,6 +135,7 @@ function setup(post?: (message: ConversationMessage) => void) {
       isStreaming: busy,
       pendingApprovals: [],
       pendingGenericRequests: [],
+      sessionState: { sessionId, thinkingLevels },
     }),
     getAvailableModels: async () => [{ name: "Example", provider: "provider", id: "model" }],
     setModel: async (provider: string, model: string) => {
@@ -206,6 +211,13 @@ function setup(post?: (message: ConversationMessage) => void) {
     setConnection: (value: string) => {
       connection = value;
     },
+    setThinkingLevels: (value: string[] | undefined) => {
+      thinkingLevels = value;
+    },
+    setSessionId: (value: string) => {
+      sessionId = value;
+    },
+    infos,
     setAnswer: (value: string | undefined | (() => string | undefined)) => {
       answer = value;
     },
@@ -358,6 +370,76 @@ test("the thinking picker shows translated labels and applies the level", async 
   } finally {
     l10n.config({ contents: {} });
   }
+});
+
+test("the thinking picker offers omp's levels for the model, in omp's order", async () => {
+  const state = setup();
+  state.setThinkingLevels(["off", "low", "high", "persistent", "auto"]);
+  let levels: string[] = [];
+  state.setPicker((picked) => {
+    const items = picked as readonly { label: string; level: string }[];
+    levels = items.map((item) => item.level);
+    return Promise.resolve(items.find((item) => item.level === "persistent"));
+  });
+
+  await state.handlers.get("omp.pickThinkingLevel")!();
+
+  expect(levels).toEqual(["off", "low", "high", "persistent", "auto"]);
+  expect(state.modelChanges).toEqual(["first:persistent"]);
+  state.interactions.dispose();
+});
+
+test("a model without thinking levels gets a notice instead of a picker", async () => {
+  const state = setup();
+  state.setThinkingLevels([]);
+  let opened = false;
+  state.setPicker(() => {
+    opened = true;
+    return Promise.resolve(undefined);
+  });
+
+  await state.handlers.get("omp.pickThinkingLevel")!();
+
+  expect(opened).toBe(false);
+  expect(state.infos).toEqual(["The current model has no thinking levels."]);
+  expect(state.modelChanges).toEqual([]);
+  state.interactions.dispose();
+});
+
+test("a pick is dropped when the model or session changes while the picker is open", async () => {
+  // The model switches and no longer offers the picked level.
+  const dropped = setup();
+  dropped.setThinkingLevels(["off", "high", "max"]);
+  dropped.setPicker((picked) => {
+    dropped.setThinkingLevels(["off", "high"]);
+    const items = picked as readonly { level: string }[];
+    return Promise.resolve(items.find((item) => item.level === "max"));
+  });
+  await dropped.handlers.get("omp.pickThinkingLevel")!();
+  expect(dropped.modelChanges).toEqual([]);
+  dropped.interactions.dispose();
+
+  // The conversation moves to another session controller.
+  const swapped = setup();
+  swapped.setPicker((picked) => {
+    swapped.runtime.controller = swapped.controller("second");
+    const items = picked as readonly { level: string }[];
+    return Promise.resolve(items.find((item) => item.level === "high"));
+  });
+  await swapped.handlers.get("omp.pickThinkingLevel")!();
+  expect(swapped.modelChanges).toEqual([]);
+  swapped.interactions.dispose();
+
+  // The same controller switches to another session that offers the same levels.
+  const switched = setup();
+  switched.setPicker((picked) => {
+    switched.setSessionId("session-2");
+    const items = picked as readonly { level: string }[];
+    return Promise.resolve(items.find((item) => item.level === "high"));
+  });
+  await switched.handlers.get("omp.pickThinkingLevel")!();
+  expect(switched.modelChanges).toEqual([]);
+  switched.interactions.dispose();
 });
 
 test("the model picker translates its hint and applies the picked model", async () => {

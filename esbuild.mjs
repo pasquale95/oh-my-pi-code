@@ -108,6 +108,21 @@ async function run() {
     console.log("watching for changes...");
   } else {
     await Promise.all(allOptions.map((options) => build(options)));
+    assertNoBunGlobals();
+  }
+}
+
+/**
+ * Fails the build when the extension bundle reads the `Bun` global, which
+ * does not exist in VS Code's Node extension host.
+ */
+function assertNoBunGlobals() {
+  const bundle = readFileSync(extensionOptions.outfile, "utf8");
+  const uses = [...new Set(bundle.match(/\bBun\.[A-Za-z_$][\w$]*/g))];
+  if (uses.length > 0) {
+    throw new Error(
+      `dist/extension.js uses Bun globals that Node lacks: ${uses.join(", ")}. Patch the omp source that uses them.`,
+    );
   }
 }
 

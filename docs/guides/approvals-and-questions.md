@@ -21,6 +21,7 @@ When a tool needs approval, the agent waits for your choice. Your omp settings d
 | **Approve** (or **Approve Once**) | The tool runs and its card continues as normal. |
 | **Deny** | The tool does not run. The card shows **Denied — not executed**. |
 | An extra choice | Follow its label, for example to approve for the rest of the session. |
+| The close button, or ++escape++ | Dismiss the request without choosing. A tool does not run. |
 
 If several approvals are open, answer them in any order.
 

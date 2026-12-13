@@ -10,7 +10,7 @@ import { EXTENSION_DISPLAY_NAME } from "../protocol/branding";
 import { errorMessage, SessionDeletionError } from "../protocol/errors";
 import { paneConversationIds } from "../protocol/pane-tree";
 import { tabStatus } from "../protocol/tab-status";
-import type { ThinkingLevelSetting } from "../protocol/thinking";
+import { asThinkingLevelSetting, type ThinkingLevelSetting } from "../protocol/thinking";
 import type {
   ConversationIntent,
   HostCommandName,
@@ -44,7 +44,8 @@ const HOST_COMMANDS: Record<HostCommandName, string> = {
   showHotkeys: "omp.showHotkeys",
 };
 
-const THINKING_LEVELS = [
+// Levels offered when omp does not report the model's own list.
+const THINKING_LEVELS: readonly ThinkingLevelSetting[] = [
   "auto",
   "off",
   "minimal",
@@ -53,18 +54,36 @@ const THINKING_LEVELS = [
   "high",
   "xhigh",
   "max",
-] as const satisfies readonly ThinkingLevelSetting[];
-
-/** A thinking level the picker offers. */
-type PickerLevel = (typeof THINKING_LEVELS)[number];
+];
 
 /**
- * Builds the thinking levels with their labels, translated when the picker opens.
+ * Lists the thinking levels a session can switch to: the ones omp reports
+ * for the model, in omp's order, or the fixed list when omp reports none.
  *
+ * @param controller the session controller to read the levels from
+ * @returns the levels the picker may offer; empty when the model has none
+ */
+function offeredThinkingLevels(
+  controller: NonNullable<Conversation["runtime"]["controller"]>,
+): ThinkingLevelSetting[] {
+  // An empty list is omp's answer for a model without thinking, not a missing one.
+  const reported = controller.snapshot().sessionState?.thinkingLevels;
+  if (!reported) {
+    return [...THINKING_LEVELS];
+  }
+  return reported.flatMap((level) => asThinkingLevelSetting(level) ?? []);
+}
+
+/**
+ * Builds the picker items for the given levels, with labels translated when the picker opens.
+ *
+ * @param levels the levels to offer, in display order
  * @returns one picker item per level, carrying the level the pick applies
  */
-function thinkingLevelOptions(): Array<{ label: string; level: PickerLevel }> {
-  const labels: Record<PickerLevel, string> = {
+function thinkingLevelOptions(
+  levels: readonly ThinkingLevelSetting[],
+): Array<{ label: string; level: ThinkingLevelSetting }> {
+  const labels: Partial<Record<ThinkingLevelSetting, string>> = {
     auto: l10n.t("Auto"),
     off: l10n.t("Off"),
     minimal: l10n.t("Minimal"),
@@ -73,9 +92,10 @@ function thinkingLevelOptions(): Array<{ label: string; level: PickerLevel }> {
     high: l10n.t("High"),
     xhigh: l10n.t("Extra High"),
     max: l10n.t("Max"),
+    persistent: l10n.t("Persistent"),
   };
 
-  return THINKING_LEVELS.map((level) => ({ label: labels[level], level }));
+  return levels.map((level) => ({ label: labels[level] ?? level, level }));
 }
 
 /**
@@ -747,17 +767,34 @@ export class ChatInteractions implements vscode.Disposable {
    * @returns resolves when the picker closes and any level change completes
    */
   async #pickThinkingLevel(conversation: Conversation): Promise<void> {
-    // The picker offers only known levels, although its overload returns string.
-    if (!conversation.runtime.controller) {
+    // Offer only the levels the current model accepts; a model without any gets a notice instead.
+    const controller = conversation.runtime.controller;
+    if (!controller) {
       return;
     }
-    const picked = await this.env.window.showQuickPick(thinkingLevelOptions(), {
+    const sessionId = controller.snapshot().sessionState?.sessionId;
+    const levels = offeredThinkingLevels(controller);
+    if (levels.length === 0) {
+      this.env.window.showInformationMessage(l10n.t("The current model has no thinking levels."));
+      return;
+    }
+    const picked = await this.env.window.showQuickPick(thinkingLevelOptions(levels), {
       placeHolder: l10n.t("Pick a thinking level"),
     });
     if (!picked) {
       return;
     }
-    await conversation.runtime.controller?.setThinkingLevel(picked.level);
+
+    // The session or its model can change while the picker is open, even on the same controller,
+    // so apply only a level still offered to the session the picker opened for.
+    if (
+      conversation.runtime.controller !== controller ||
+      controller.snapshot().sessionState?.sessionId !== sessionId ||
+      !offeredThinkingLevels(controller).includes(picked.level)
+    ) {
+      return;
+    }
+    await controller.setThinkingLevel(picked.level);
   }
 
   /**

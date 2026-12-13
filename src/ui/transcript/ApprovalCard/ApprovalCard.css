@@ -15,6 +15,16 @@
   background: var(--omp-widget-bg);
 }
 
+.omp-approval-header {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+}
+
+.omp-approval-header > .omp-icon-button {
+  margin-left: auto;
+}
+
 .omp-approval-title {
   font-weight: 600;
 }

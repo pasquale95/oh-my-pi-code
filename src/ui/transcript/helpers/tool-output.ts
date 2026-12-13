@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { patchInputPaths } from "@oh-my-pi/pi-utils/edit-input-paths";
 import { isRecord } from "../../../protocol/json";
 
 // The pinned native views mix invocation fields into their result bodies.
@@ -323,12 +324,24 @@ export function toolInputPreview(element: HTMLElement, name: string, args?: unkn
     const patch = values.input ?? values._input;
     const paths = new Set<string>();
     if (typeof patch === "string") {
-      for (const line of patch.split("\n")) {
-        const header =
-          /^\s*\[(.+)\]\s*$/.exec(line) ??
-          /^\s*\*\*\* (?:Update|Add|Delete) File:\s*(.+)$/.exec(line);
-        if (header?.[1]) {
-          paths.add(header[1].replace(/#[0-9a-fA-F]{4}$/, "").replace(/^(["'])(.*)\1$/, "$2"));
+      // omp's apply_patch parser accepts a heredoc wrapper that its path reader does not, so drop it first.
+      const lines = patch.trim().split("\n");
+      const wrapped =
+        lines.length >= 2 &&
+        ["<<EOF", "<<'EOF'", '<<"EOF"'].includes(lines[0]!.trim()) &&
+        lines.at(-1)!.trim() === "EOF";
+      // The parser trims the marker line too, so an indented "*** Begin Patch" still opens the patch.
+      const unwrapped = wrapped ? lines.slice(1, -1).join("\n").trimStart() : patch;
+      // omp's own reader covers the sloppy and apply_patch dialects; hashline headers are read here.
+      for (const path of patchInputPaths(unwrapped)) {
+        paths.add(path);
+      }
+      if (paths.size === 0) {
+        for (const line of patch.split("\n")) {
+          const header = /^\s*\[(.+)\]\s*$/.exec(line);
+          if (header?.[1]) {
+            paths.add(header[1].replace(/#[0-9a-fA-F]{4}$/, "").replace(/^(["'])(.*)\1$/, "$2"));
+          }
         }
       }
     }

@@ -1,18 +1,28 @@
 diff --git a/src/tiny/message-preproc.ts b/src/tiny/message-preproc.ts
-index b448116fdfc5bee238594dbb80d1feb4da40d318..a643777ca14ee0f1ef9846b41b222ee06472e92a 100644
+index 7644d3a663d450cf7985d63a73f0e6fc0f73ac9e..ee48cca6a34750effe2665fe49472eb365adb17c 100644
 --- a/src/tiny/message-preproc.ts
 +++ b/src/tiny/message-preproc.ts
-@@ -8,7 +8,7 @@
+@@ -8,7 +8,8 @@
   * and the title benchmark MUST use this same policy; `archive.transcript`
   * reuses it with placeholders to compact archived messages.
   */
 -import { countNewlines, formatCount } from "@oh-my-pi/pi-utils";
++import { stripVTControlCharacters } from "node:util";
 +import { countNewlines, formatCount } from "@oh-my-pi/pi-utils/format";
  
  /** Maximum characters emitted by {@link preprocessTinyMessage}. */
  export const MAX_TINY_MESSAGE_CHARS = 2000;
+@@ -141,7 +142,7 @@ function collapseWhitespace(message: string): string {
+  * between large code blocks is preserved.
+  */
+ export function cleanTinyMessage(message: string, options?: CleanMessageOptions): string {
+-	const fenceStripped = stripCodeBlocks(Bun.stripANSI(windowEdges(message, RAW_SCAN_EDGE_CHARS)), options);
++	const fenceStripped = stripCodeBlocks(stripVTControlCharacters(windowEdges(message, RAW_SCAN_EDGE_CHARS)), options);
+ 	return collapseWhitespace(
+ 		shortenHashes(stripXmlBlocks(windowEdges(fenceStripped, CLEAN_WINDOW_EDGE_CHARS), options)),
+ 	);
 diff --git a/src/tools/html-form/data.ts b/src/tools/html-form/data.ts
-index d3dfdf733fed746e20d940353f30c984153c5336..9993c7a9a8560caa42eff31000b6d87974fbfd75 100644
+index b0d9cb0b71e3b17d03c9be36002a8a4b145e8974..a1863615ef428816b7e0fb48ad12036a8cd84522 100644
 --- a/src/tools/html-form/data.ts
 +++ b/src/tools/html-form/data.ts
 @@ -1,5 +1,4 @@

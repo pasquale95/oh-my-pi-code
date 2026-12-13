@@ -1781,6 +1781,7 @@ describe("SessionController — unexpected process exit", () => {
       transport.emitFrame({
         type: "extension_ui_request",
         method: "select",
+        approval: true,
         id: "approval-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
@@ -2951,6 +2952,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -2973,6 +2975,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -3007,6 +3010,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -3026,6 +3030,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -3044,6 +3049,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -3051,6 +3057,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-2",
       method: "select",
+      approval: true,
       title: "Allow tool: write",
       options: ["Approve", "Deny"],
     });
@@ -3081,6 +3088,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -3267,6 +3275,7 @@ describe("SessionController — pending question lifecycle", () => {
     transport.emitFrame({
       type: "extension_ui_request",
       method: "select",
+      approval: true,
       id: "approval-1",
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
@@ -3592,6 +3601,7 @@ test("question cancellation leaves independent approval and generic requests unt
     type: "extension_ui_request",
     id: "approval-1",
     method: "select",
+    approval: true,
     title: "Allow tool: bash",
     options: ["Approve", "Deny"],
   });
@@ -4244,6 +4254,7 @@ describe("SessionController.handleIntent", () => {
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -4269,6 +4280,7 @@ describe("SessionController.handleIntent", () => {
       type: "extension_ui_request" as const,
       id,
       method: "select" as const,
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -4318,6 +4330,7 @@ describe("SessionController.handleIntent", () => {
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -4336,6 +4349,7 @@ describe("SessionController.handleIntent", () => {
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
     });
@@ -4353,6 +4367,7 @@ describe("SessionController.handleIntent", () => {
       type: "extension_ui_request",
       id: "req-1",
       method: "select",
+      approval: true,
       title: "Allow tool: bash",
       options,
     });
