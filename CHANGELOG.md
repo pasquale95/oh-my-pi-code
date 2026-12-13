@@ -4,6 +4,12 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Permission requests from omp plugins now show as approval cards, like tool approvals, because the extension follows omp's own approval marker instead of reading the request text. This needs omp 19.5.1 or later.
+- The Edit card lists every edited file for edits in omp's new default edit format.
+- The thinking control offers Persistent on models that support it, and shows its name when it is active.
+
 ## [1.0.2] - 2026-12-11
 
 ### Added

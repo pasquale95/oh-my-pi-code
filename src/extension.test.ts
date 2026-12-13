@@ -218,7 +218,7 @@ for (const [failure, midTurn] of [
           send({ type: "agent_start" });
           send({ type: "message_start", message: { role: "assistant", content: [{ type: "text", text: "Keep the partial reply" }], timestamp: 2 } });
           send({ type: "tool_execution_start", toolCallId: "tool", toolName: "bash", args: {} });
-          send({ type: "extension_ui_request", id: "approval", method: "select", title: "Allow tool: bash", options: ["Approve", "Deny"] });
+          send({ type: "extension_ui_request", id: "approval", method: "select", approval: true, title: "Allow tool: bash", options: ["Approve", "Deny"] });
           send({ type: "extension_ui_request", id: "ask", method: "form", html: '<form><label>Name <input name="n"></label></form>' });
           send({ type: "extension_ui_request", id: "input", method: "input", title: "Input" });
         }

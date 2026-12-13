@@ -11,7 +11,7 @@ import type { ActiveTool } from "./transcript-store";
  */
 export type SelectUiRequest = Pick<
   Extract<OmpEvent, { type: "extension_ui_request"; method: "select" }>,
-  "id" | "title" | "options" | "timeout"
+  "id" | "title" | "options" | "timeout" | "approval"
 >;
 
 /**
@@ -38,24 +38,6 @@ const APPROVAL_TITLE_PATTERN = /^Allow tool: (.+)$/;
  * Maximum argument text length omp shows in an approval prompt before eliding it.
  */
 const PROMPT_TRUNCATE_CHARS = 2000;
-
-/**
- * True when a select request is a tool approval: the omp title shape, the
- * Deny answer last, and an approve answer ("Approve" or "Approve Once")
- * among the options. Extra grant and session choices are allowed.
- *
- * @param request the select request's title and option labels
- * @returns true if the request is a tool approval
- */
-export function isApprovalRequest(request: Pick<SelectUiRequest, "title" | "options">): boolean {
-  const { options } = request;
-
-  return (
-    parseToolName(request.title) !== undefined &&
-    options.at(-1) === "Deny" &&
-    (options.includes("Approve") || options.includes("Approve Once"))
-  );
-}
 
 /**
  * Renders a string the way omp shows it in an approval prompt, so a tool
@@ -127,7 +109,7 @@ function shownArgCount(details: string, tool: ActiveTool): number {
  * Extracts the tool name from a frame title's first line.
  *
  * @param title the full multi-line select frame title
- * @returns the tool name, or undefined if the frame isn't an approval request
+ * @returns the tool name, or undefined if the title names no tool
  */
 function parseToolName(title: string): string | undefined {
   const firstLine = title.split("\n", 1)[0] ?? "";
@@ -153,13 +135,6 @@ export class ApprovalRouter {
     pending: readonly ActiveTool[],
     claimed: ReadonlySet<string> = new Set(),
   ): ApprovalAttachment {
-    // Only tool approvals are attachable.
-    if (!isApprovalRequest(request)) {
-      return {
-        requestId: request.id,
-      };
-    }
-
     // The title's first line names the tool.
     const toolName = parseToolName(request.title);
     if (!toolName) {

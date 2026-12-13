@@ -14,7 +14,6 @@ import { isRecord } from "../protocol/json";
 import type { OmpEvent, RpcAvailableSlashCommand, SessionEntry } from "../protocol/omp";
 import { hasCommittedTodo } from "../protocol/todo";
 import type { OmpClient } from "../rpc/client";
-import { isApprovalRequest } from "./approval-router";
 import type { BtwStore } from "./btw-store";
 import type { PendingRequests } from "./pending-requests";
 import type { PromptQueue } from "./prompt-queue";
@@ -653,7 +652,8 @@ export class SessionEventRouter {
    * @param request the select request frame to correlate
    */
   #handleSelect(request: Extract<ExtensionUiRequestEvent, { method: "select" }>): void {
-    if (isApprovalRequest(request)) {
+    // omp flags every select that asks for a permission; any other select is a plain choice.
+    if (request.approval === true) {
       this.pendingRequests.addApproval(request);
 
       return;

@@ -38,7 +38,7 @@ flowchart LR
 
 ## Tool approvals
 
-An approval request is a choice the CLI raises before running a gated tool. It always offers **Approve** (or **Approve Once**) and **Deny**, and may add choices that remember the decision, such as approving for the session. The agent's turn waits until the user answers.
+An approval request is a choice the CLI raises before running a gated tool, or when a CLI extension asks for a permission. The CLI marks it as an approval itself; the extension never guesses from its text. A tool approval offers **Approve** (or **Approve Once**) and **Deny**, and may add choices that remember the decision, such as approving for the session. The agent's turn waits until the user answers.
 
 ```mermaid
 sequenceDiagram
@@ -62,7 +62,7 @@ sequenceDiagram
 
 ### Placing an approval
 
-The request carries the tool name and the tool's detail text in its title but no tool call id. The extension uses them only to decide where to show the approval.
+The request carries the tool name and the tool's detail text in its title but no tool call id. The extension uses them only to decide where to show the approval. A permission request whose title names no tool shows on its own.
 
 ```mermaid
 flowchart TD
@@ -181,7 +181,7 @@ Other prompts the CLI can raise use one generic form: a choice from a list, a ye
 - The form shows the CLI's title and options as they are, without interpreting them.
 - Several requests can be open at once and are answered independently.
 - Each answer goes back in the shape its kind expects: the chosen value, a yes or no, or the typed text. Closing the form cancels the request.
-- A choice is treated as a tool approval instead when its title starts with `Allow tool:`, its last option is **Deny**, and it offers **Approve** or **Approve Once**.
+- A choice the CLI marks as an approval shows as an approval card instead.
 - Focus and keys follow the question form's rules: a request takes focus when it appears, keeps a typed draft's focus, returns focus to the composer when it closes while holding it, and does not submit or cancel while an input method is composing. Escape cancels; Enter submits a line of text, and in an editor field Ctrl or Cmd with Enter submits.
 
 ## Requests while omp starts

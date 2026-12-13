@@ -13,7 +13,16 @@
  * select a known value or a model's supported thinking.efforts entry.
  */
 export type ThinkingLevelSetting =
-  "inherit" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "auto";
+  | "inherit"
+  | "off"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max"
+  | "persistent"
+  | "auto";
 
 const THINKING_LEVEL_SETTINGS: readonly ThinkingLevelSetting[] = [
   "inherit",
@@ -24,6 +33,7 @@ const THINKING_LEVEL_SETTINGS: readonly ThinkingLevelSetting[] = [
   "high",
   "xhigh",
   "max",
+  "persistent",
   "auto",
 ];
 

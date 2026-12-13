@@ -44,6 +44,8 @@ export function levelLabel(level: string): string {
       return l10n.t("Extra High");
     case "max":
       return l10n.t("Max");
+    case "persistent":
+      return l10n.t("Persistent");
     case "auto":
       return l10n.t("Auto");
     default:

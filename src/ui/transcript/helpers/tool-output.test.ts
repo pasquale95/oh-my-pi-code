@@ -292,3 +292,28 @@ test("separates evaluated cells in copied input", async () => {
     await window.happyDOM.close();
   }
 });
+
+test("lists every file of a sloppy edit in the input preview", async () => {
+  // Arrange a sloppy edit that touches two files, with a find line that looks like a header.
+  const window = new Window();
+  try {
+    const element = window.document.createElement("div") as unknown as HTMLElement;
+    const input = [
+      "@@:open src/a.ts",
+      "@@:find",
+      "[src/c.ts]",
+      "@@:rep",
+      "const x = 1;",
+      "@@:open src/b.ts",
+      "@@:find",
+      "return 0;",
+      "@@:rep",
+      "return x;",
+    ].join("\n");
+
+    // Act and assert that only the opened files are listed, in order.
+    expect(toolInputPreview(element, "edit", { input }).textContent).toBe("src/a.ts\nsrc/b.ts");
+  } finally {
+    await window.happyDOM.close();
+  }
+});

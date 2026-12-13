@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { describe, expect, test } from "bun:test";
-import { ApprovalRouter, isApprovalRequest, type SelectUiRequest } from "./approval-router";
+import { ApprovalRouter, type SelectUiRequest } from "./approval-router";
 import type { ActiveTool } from "./transcript-store";
 
 function approvalRequest(title: string, id = "req-1"): SelectUiRequest {
-  return { id, title, options: ["Approve", "Deny"] };
+  return { id, title, options: ["Approve", "Deny"], approval: true };
 }
 
 function activeTool(toolCallId: string, name: string): ActiveTool {
@@ -89,25 +89,6 @@ describe("ApprovalRouter.attach — an unparseable title", () => {
   });
 });
 
-describe("ApprovalRouter.attach — non-approval-shaped select requests", () => {
-  test("renders unattached when options aren't exactly [Approve, Deny] (e.g. an ask-tool select)", () => {
-    const router = new ApprovalRouter();
-    const request: SelectUiRequest = {
-      id: "req-1",
-      title: "Allow tool: bash",
-      options: ["Yes", "No", "Other (type your own)"],
-    };
-    const attachment = router.attach(request, [activeTool("tc1", "bash")]);
-    expect(attachment).toEqual({ requestId: "req-1" });
-  });
-
-  test("renders unattached when there's only one option", () => {
-    const router = new ApprovalRouter();
-    const request: SelectUiRequest = { id: "req-1", title: "Allow tool: bash", options: ["OK"] };
-    expect(router.attach(request, [activeTool("tc1", "bash")])).toEqual({ requestId: "req-1" });
-  });
-});
-
 function bashTool(toolCallId: string, command: string): ActiveTool {
   return { toolCallId, name: "bash", args: { command } };
 }
@@ -167,28 +148,6 @@ describe("ApprovalRouter.attach — parallel calls of one tool", () => {
     const head = "a".repeat(2000);
     const tools = [bashTool("tc1", `${head}x`), bashTool("tc2", `${head}y`)];
     expect(router.attach(approvalRequest(bashTitle(`${head}x`)), tools).toolCallId).toBeUndefined();
-  });
-});
-
-describe("isApprovalRequest", () => {
-  const title = "Allow tool: bash";
-
-  test("accepts the plain pair and the grant and session variants", () => {
-    expect(isApprovalRequest({ title, options: ["Approve", "Deny"] })).toBe(true);
-    expect(
-      isApprovalRequest({
-        title,
-        options: ["Always Approve", "Approve Once", "Approve bash for this session", "Deny"],
-      }),
-    ).toBe(true);
-  });
-
-  test("rejects other prompts, including ones that offer Approve", () => {
-    expect(
-      isApprovalRequest({ title: "Plan ready", options: ["Approve", "Revise", "Abort"] }),
-    ).toBe(false);
-    expect(isApprovalRequest({ title: "Pick", options: ["Approve", "Deny"] })).toBe(false);
-    expect(isApprovalRequest({ title, options: ["Yes", "No"] })).toBe(false);
   });
 });
 

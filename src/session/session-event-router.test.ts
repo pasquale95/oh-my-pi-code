@@ -261,12 +261,13 @@ test("an eval completion refreshes committed Todo changes even when a later cell
   }
 });
 
-test("an approval-shaped select becomes a pending approval, an ordinary one stays generic", () => {
+test("only a select omp flags as an approval becomes one, whatever its text", () => {
   const { router, deltas } = buildRouter();
 
   router.handle({
     type: "extension_ui_request",
     method: "select",
+    approval: true,
     id: "approval-1",
     title: "Allow tool: bash",
     options: ["Approve", "Deny"],
@@ -275,8 +276,8 @@ test("an approval-shaped select becomes a pending approval, an ordinary one stay
     type: "extension_ui_request",
     method: "select",
     id: "question-1",
-    title: "Pick one",
-    options: ["a", "b"],
+    title: "Allow tool: bash",
+    options: ["Approve", "Deny"],
   });
 
   expect(deltas).toContainEqual({
@@ -293,7 +294,14 @@ test("an approval-shaped select becomes a pending approval, an ordinary one stay
   });
   expect(deltas).toContainEqual({
     kind: "pendingGenericRequests",
-    value: [{ method: "select", requestId: "question-1", title: "Pick one", options: ["a", "b"] }],
+    value: [
+      {
+        method: "select",
+        requestId: "question-1",
+        title: "Allow tool: bash",
+        options: ["Approve", "Deny"],
+      },
+    ],
   });
 });
 
