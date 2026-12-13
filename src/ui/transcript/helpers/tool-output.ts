@@ -330,7 +330,8 @@ export function toolInputPreview(element: HTMLElement, name: string, args?: unkn
         lines.length >= 2 &&
         ["<<EOF", "<<'EOF'", '<<"EOF"'].includes(lines[0]!.trim()) &&
         lines.at(-1)!.trim() === "EOF";
-      const unwrapped = wrapped ? lines.slice(1, -1).join("\n") : patch;
+      // The parser trims the marker line too, so an indented "*** Begin Patch" still opens the patch.
+      const unwrapped = wrapped ? lines.slice(1, -1).join("\n").trimStart() : patch;
       // omp's own reader covers the sloppy and apply_patch dialects; hashline headers are read here.
       for (const path of patchInputPaths(unwrapped)) {
         paths.add(path);

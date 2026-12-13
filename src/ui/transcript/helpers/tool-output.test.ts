@@ -323,23 +323,26 @@ test("lists every file of a heredoc-wrapped apply_patch in the input preview", a
   const window = new Window();
   try {
     const element = window.document.createElement("div") as unknown as HTMLElement;
-    const input = [
-      "<<'EOF'",
-      "*** Begin Patch",
-      "*** Update File: src/a.ts",
-      "@@",
-      "-const x = 0;",
-      "+const x = 1;",
-      "*** Add File: src/b.ts",
-      "+export {};",
-      "*** End Patch",
-      "EOF",
-    ].join("\n");
+    // The parser also accepts an indented Begin marker inside the wrapper.
+    for (const begin of ["*** Begin Patch", "  *** Begin Patch"]) {
+      const input = [
+        "<<'EOF'",
+        begin,
+        "*** Update File: src/a.ts",
+        "@@",
+        "-const x = 0;",
+        "+const x = 1;",
+        "*** Add File: src/b.ts",
+        "+export {};",
+        "*** End Patch",
+        "EOF",
+      ].join("\n");
 
-    // Act and assert that both targets are listed.
-    expect(toolInputPreview(element, "apply_patch", { input }).textContent).toBe(
-      "src/a.ts\nsrc/b.ts",
-    );
+      // Act and assert that both targets are listed.
+      expect(toolInputPreview(element, "apply_patch", { input }).textContent).toBe(
+        "src/a.ts\nsrc/b.ts",
+      );
+    }
   } finally {
     await window.happyDOM.close();
   }
