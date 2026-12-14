@@ -138,7 +138,7 @@ function ThinkingPart({
  * @param isTurnActive whether this message belongs to the active user turn
  * @param isStreaming whether this message is currently receiving content
  * @param onOpenFile opens a file reference in the editor
- * @param onOpenToolOutput opens a tool output snapshot in the editor
+ * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the rendered assistant message
  */
@@ -164,7 +164,7 @@ export function AssistantMessage({
   isTurnActive?: boolean;
   isStreaming?: boolean;
   onOpenFile?: (path: string, line?: number) => void;
-  onOpenToolOutput?: (toolCallId: string) => void;
+  onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
 }): ReactNode {
   // Keep clipboard text stable across unrelated updates and exclude reasoning and tool content.

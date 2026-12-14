@@ -465,10 +465,12 @@ export type ConversationIntent =
       line?: number;
     }
   | {
-      // Opens captured tool output.
+      // Opens a tool call's captured input or output.
       kind: "openToolOutput";
       // Identifier of the tool call.
       toolCallId: string;
+      // Which side of the call to open.
+      section: "input" | "output";
       // Subagent path of the transcript that shows the call; empty for the main chat.
       path: readonly string[];
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { readySnapshot } from "../../../../test/fixtures/host-state";
 import { HostStore } from "../../state/store";
@@ -49,6 +49,25 @@ function lastContent(): unknown {
 }
 
 describe("ToolCard", () => {
+  test("offers to open the input only when the call's arguments are known", () => {
+    const opened: [string, string][] = [];
+    const onOpen = (toolCallId: string, section: string) => opened.push([toolCallId, section]);
+
+    // A result whose call is missing has no input to open.
+    const orphan = render(
+      <ToolCard toolCallId="orphan" name="bash" args={undefined} onOpenToolOutput={onOpen} />,
+    );
+    expect(orphan.queryByRole("button", { name: "Open input in editor" })).toBeNull();
+    orphan.unmount();
+
+    // A known call asks the host for its input, not its output.
+    const view = render(
+      <ToolCard toolCallId="call" name="bash" args={{ command: "ls" }} onOpenToolOutput={onOpen} />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Open input in editor" }));
+    expect(opened).toEqual([["call", "input"]]);
+  });
+
   test("a failed Todo starts closed and shows only the CLI output when opened", () => {
     // A rejected append retains the completed snapshot returned by the CLI.
     const output =

@@ -94,8 +94,8 @@ export function useTranscriptState(store: HostStore) {
     [store],
   );
   const onOpenToolOutput = useCallback(
-    (toolCallId: string) =>
-      store.sendIntent({ kind: "openToolOutput", toolCallId, path: store.viewPath() }),
+    (toolCallId: string, section: "input" | "output") =>
+      store.sendIntent({ kind: "openToolOutput", toolCallId, section, path: store.viewPath() }),
     [store],
   );
   const onBranchMessage = useCallback(

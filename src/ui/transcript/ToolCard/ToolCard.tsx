@@ -38,7 +38,7 @@ import { toText } from "../helpers/tool-text";
  * @param approval the pending approval controls rendered inside the card
  * @param subagents workers attached to this tool call
  * @param executionState authoritative activity for a call without a result
- * @param onOpenToolOutput opens the tool output snapshot in the editor
+ * @param onOpenToolOutput opens the tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the timeline operation with its tool presentation and approval controls
  */
@@ -66,7 +66,7 @@ export const ToolCard = memo(function ToolCard({
   approval?: ReactNode;
   subagents?: readonly SubagentSnapshot[];
   executionState?: "running" | "pending" | "interrupted";
-  onOpenToolOutput?: (toolCallId: string) => void;
+  onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
 }): ReactNode {
   // Prepare the shared lifecycle state before choosing a specialized body.
@@ -156,8 +156,13 @@ export const ToolCard = memo(function ToolCard({
       } else if (name === "wait") {
         toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
       }
+      // A result without its call has no arguments, so it offers no input to open.
+      const onOpenInput =
+        onOpenToolOutput === undefined || args === undefined
+          ? undefined
+          : () => onOpenToolOutput(toolCallId, "input");
       const onOpenOutput =
-        onOpenToolOutput === undefined ? undefined : () => onOpenToolOutput(toolCallId);
+        onOpenToolOutput === undefined ? undefined : () => onOpenToolOutput(toolCallId, "output");
       body = (
         <ToolIOCard
           name={name}
@@ -170,6 +175,7 @@ export const ToolCard = memo(function ToolCard({
           defaultOpen={presentation.defaultOpen}
           markdownOutput={presentation.markdownOutput}
           intent={toolIoIntent}
+          onOpenInput={onOpenInput}
           onOpenOutput={onOpenOutput}
         />
       );
