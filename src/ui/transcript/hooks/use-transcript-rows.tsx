@@ -59,7 +59,7 @@ interface TranscriptRowsOptions {
   attentionToolCallIds: ReadonlySet<string>;
   // Stable editor navigation callback used by message content.
   onOpenFile: (path: string, line?: number) => void;
-  // Stable request for a tool's read-only output snapshot.
+  // Stable request for a read-only snapshot of a tool's input or output.
   onOpenToolOutput: (toolCallId: string, section: "input" | "output") => void;
   // Catalog that names the models of Task workers.
   catalog: ModelCatalog;
@@ -234,7 +234,7 @@ function renderLiveTail({
  * @param collapseThinking initial expanded state for readable reasoning disclosures
  * @param attentionToolCallIds calls waiting for explicit approval, including standalone active calls
  * @param onOpenFile stable callback opening message file references in the editor
- * @param onOpenToolOutput stable callback opening a read-only tool-output snapshot
+ * @param onOpenToolOutput stable callback opening a read-only snapshot of a tool's input or output
  * @param catalog stable catalog naming the models of Task workers
  * @param onBranchMessage stable callback starting a new session from a persisted user message
  * @param branchDisabled whether session changes are closed right now

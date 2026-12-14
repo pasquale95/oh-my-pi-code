@@ -28,7 +28,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * @param timestamp the entry's ISO timestamp, when the caller has one —
  * streaming messages do not, and the meta row simply omits the time
  * @param onOpenFile opens a file reference in the editor
- * @param onOpenToolOutput opens a tool output snapshot in the editor
+ * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @param onBranch starts a new session from a persisted user message
  * @param branchDisabled whether branching is unavailable right now

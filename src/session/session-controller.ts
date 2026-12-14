@@ -1180,6 +1180,7 @@ export class SessionController implements Disposable {
           if (part.type === "toolCall" && part.id === toolCallId) {
             name = part.name;
             args = part.arguments;
+            break;
           }
         }
       }
@@ -1200,13 +1201,27 @@ export class SessionController implements Disposable {
       return;
     }
 
-    // Commands and code read as written; other tools show their arguments as formatted JSON.
-    let text = JSON.stringify(args ?? {}, null, 2);
-    if (isRecord(args) && typeof args.command === "string") {
-      text = args.command;
-    } else if (isRecord(args) && typeof args.code === "string") {
-      text = args.code;
+    // A bash command and eval code, including eval's older cell formats, read as written.
+    const values = isRecord(args) ? args : {};
+    let text: string | undefined;
+    if (name === "bash" && typeof values.command === "string") {
+      text = values.command;
+    } else if (["eval", "js", "python", "notebook"].includes(name)) {
+      if (typeof values.code === "string") {
+        text = values.code;
+      } else if (typeof values.input === "string") {
+        text = values.input;
+      } else if (Array.isArray(values.cells)) {
+        text = values.cells
+          .map((cell: unknown) =>
+            isRecord(cell) && typeof cell.code === "string" ? cell.code : "",
+          )
+          .join("\n\n");
+      }
     }
+
+    // Every other tool, and any argument shape not read above, shows all arguments as formatted JSON.
+    text ??= JSON.stringify(args ?? {}, null, 2);
 
     // Report editor failures without including the arguments in the error.
     try {

@@ -156,8 +156,11 @@ export const ToolCard = memo(function ToolCard({
       } else if (name === "wait") {
         toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
       }
+      // A result without its call has no arguments, so it offers no input to open.
       const onOpenInput =
-        onOpenToolOutput === undefined ? undefined : () => onOpenToolOutput(toolCallId, "input");
+        onOpenToolOutput === undefined || args === undefined
+          ? undefined
+          : () => onOpenToolOutput(toolCallId, "input");
       const onOpenOutput =
         onOpenToolOutput === undefined ? undefined : () => onOpenToolOutput(toolCallId, "output");
       body = (

@@ -138,7 +138,7 @@ function ThinkingPart({
  * @param isTurnActive whether this message belongs to the active user turn
  * @param isStreaming whether this message is currently receiving content
  * @param onOpenFile opens a file reference in the editor
- * @param onOpenToolOutput opens a tool output snapshot in the editor
+ * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the rendered assistant message
  */

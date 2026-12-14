@@ -4476,6 +4476,67 @@ describe("SessionController.handleIntent", () => {
     controller.dispose();
   });
 
+  test("openToolOutput opens eval code in every saved format and other tools' commands as JSON", async () => {
+    const { controller, transport, editor, notifier } = buildHarness();
+    // Eval calls in the current and older argument formats, and a debug call with a command field.
+    const calls = [
+      { id: "eval-code", name: "eval", arguments: { language: "py", code: "print(1)" } },
+      { id: "eval-input", name: "python", arguments: { input: "*** Cell py\nprint(2)" } },
+      {
+        id: "eval-cells",
+        name: "eval",
+        arguments: { cells: [{ code: "a = 1" }, { language: "js", code: "b = 2" }] },
+      },
+      { id: "debug", name: "debug", arguments: { action: "custom_request", command: "threads" } },
+    ];
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "assistant",
+        content: calls.map((call) => ({ type: "toolCall", ...call })),
+        timestamp: 1,
+      },
+    });
+    for (const { id } of calls) {
+      await controller.handleIntent({
+        kind: "openToolOutput",
+        toolCallId: id,
+        section: "input",
+        path: [],
+      });
+    }
+
+    // A path that is not on screen opens nothing.
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "eval-code",
+      section: "input",
+      path: ["Explore"],
+    });
+    expect(editor.openedOutputs).toEqual([
+      { title: "eval tool input", content: "print(1)" },
+      { title: "python tool input", content: "*** Cell py\nprint(2)" },
+      { title: "eval tool input", content: "a = 1\n\nb = 2" },
+      {
+        title: "debug tool input",
+        content: '{\n  "action": "custom_request",\n  "command": "threads"\n}',
+      },
+    ]);
+
+    // An editor failure tells the user without repeating the arguments.
+    editor.openToolOutput = async () => {
+      throw new Error("no editor");
+    };
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "eval-code",
+      section: "input",
+      path: [],
+    });
+    expect(notifier.errors).toEqual(["Unable to open tool input in the editor."]);
+    controller.dispose();
+  });
+
   test("openSkill opens the host's stored skill, never webview text, and ignores unknown or stale requests", async () => {
     const { controller, transport, editor } = buildHarness();
     transport.emitFrame({
