@@ -164,7 +164,7 @@ export function AssistantMessage({
   isTurnActive?: boolean;
   isStreaming?: boolean;
   onOpenFile?: (path: string, line?: number) => void;
-  onOpenToolOutput?: (toolCallId: string) => void;
+  onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
 }): ReactNode {
   // Keep clipboard text stable across unrelated updates and exclude reasoning and tool content.

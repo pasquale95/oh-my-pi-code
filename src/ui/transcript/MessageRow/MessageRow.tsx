@@ -65,7 +65,7 @@ export const MessageRow = memo(function MessageRow({
   isStreaming?: boolean;
   timestamp?: string;
   onOpenFile?: (path: string, line?: number) => void;
-  onOpenToolOutput?: (toolCallId: string) => void;
+  onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
   onBranch?: () => void;
   branchDisabled?: boolean;

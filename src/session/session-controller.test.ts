@@ -4414,11 +4414,64 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "output-1",
+      section: "output",
       path: [],
       content: "untrusted replacement",
     } as never);
     expect(editor.openedOutputs).toEqual([
       { title: "bash tool output", content: `${output}\nlast line` },
+    ]);
+    controller.dispose();
+  });
+
+  test("openToolOutput opens a call's input as written for commands and as JSON otherwise", async () => {
+    const { controller, transport, editor } = buildHarness();
+    // A running command and a finished read whose arguments live in the assistant message.
+    transport.emitFrame({
+      type: "tool_execution_start",
+      toolCallId: "running-bash",
+      toolName: "bash",
+      args: { command: "ls -la" },
+    });
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "assistant",
+        content: [{ type: "toolCall", id: "done-read", name: "read", arguments: { path: "a.ts" } }],
+        timestamp: 1,
+      },
+    });
+
+    // A pending command is still in the streaming message, before its execution starts.
+    transport.emitFrame({
+      type: "message_update",
+      message: {
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: "pending-bash",
+            name: "bash",
+            arguments: { command: "rm -rf build" },
+          },
+        ],
+        timestamp: 2,
+      },
+    });
+
+    for (const toolCallId of ["running-bash", "done-read", "pending-bash", "missing"]) {
+      await controller.handleIntent({
+        kind: "openToolOutput",
+        toolCallId,
+        section: "input",
+        path: [],
+      });
+    }
+
+    expect(editor.openedOutputs).toEqual([
+      { title: "bash tool input", content: "ls -la" },
+      { title: "read tool input", content: '{\n  "path": "a.ts"\n}' },
+      { title: "bash tool input", content: "rm -rf build" },
     ]);
     controller.dispose();
   });
@@ -4549,6 +4602,7 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "running-output",
+      section: "output",
       path: [],
     });
     transport.emitFrame({
@@ -4564,9 +4618,15 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "running-output",
+      section: "output",
       path: [],
     });
-    await controller.handleIntent({ kind: "openToolOutput", toolCallId: "missing", path: [] });
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "missing",
+      section: "output",
+      path: [],
+    });
 
     expect(editor.openedOutputs).toEqual([
       { title: "eval tool output", content: "partial" },
@@ -4607,10 +4667,16 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({ kind: "openSubagent", id: "Explore", path: [], revision: 0 });
 
     // A request from the main chat no longer names the transcript on screen; the subagent's does.
-    await controller.handleIntent({ kind: "openToolOutput", toolCallId: "child-call", path: [] });
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "child-call",
+      section: "output",
+      path: [],
+    });
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "child-call",
+      section: "output",
       path: ["Explore"],
     });
 

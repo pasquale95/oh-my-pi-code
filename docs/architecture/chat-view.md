@@ -74,7 +74,7 @@ sequenceDiagram
 | Conversation | Send, queue, steer, stop; answer an approval, question or generic request |
 | Session | New, switch, rename, branch, fork, restart |
 | Layout | New tab, split, close, focus, resize |
-| Editor | Open a file, open tool output in an editor tab, attach a file or image |
+| Editor | Open a file, open tool input or output in an editor tab, attach a file or image |
 | Queries | File search, model list, session list, statistics, GitHub issues, theme colors |
 
 - An intent that names a conversation the host has already left is not sent anywhere else. A stale message or stop shows a warning; a stale open or back (for example the second click of a double click) is dropped silently because nothing is lost.

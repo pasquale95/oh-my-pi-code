@@ -25,6 +25,7 @@ import { useNativeToolView } from "../hooks/use-native-tool-view";
  * @param intent the heading's supporting text or specialized label
  * @param defaultOpen whether the disclosure starts expanded
  * @param markdownOutput whether output is rendered as Markdown without an IN section
+ * @param onOpenInput opens the complete input in the editor
  * @param onOpenOutput opens the complete output snapshot in the editor
  * @returns the shared tool disclosure with its native input and output
  */
@@ -39,6 +40,7 @@ export function ToolIOCard({
   intent,
   defaultOpen,
   markdownOutput = false,
+  onOpenInput,
   onOpenOutput,
 }: {
   name: string;
@@ -51,6 +53,7 @@ export function ToolIOCard({
   intent: ReactNode;
   defaultOpen: boolean;
   markdownOutput?: boolean;
+  onOpenInput?: () => void;
   onOpenOutput?: () => void;
 }): ReactNode {
   // A section without a preview size always shows all of its content.
@@ -121,6 +124,17 @@ export function ToolIOCard({
             >
               <Icon name="copy" />
             </button>
+            {onOpenInput ? (
+              <button
+                type="button"
+                className="omp-icon-button omp-tool-open-input"
+                aria-label={l10n.t("Open input in editor")}
+                title={l10n.t("Open input in editor")}
+                onClick={onOpenInput}
+              >
+                <Icon name="link-external" />
+              </button>
+            ) : null}
             {inputCollapses && inputHasMore ? (
               <ExpandCollapseButton
                 expanded={inputExpanded}

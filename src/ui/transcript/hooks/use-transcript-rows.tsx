@@ -60,7 +60,7 @@ interface TranscriptRowsOptions {
   // Stable editor navigation callback used by message content.
   onOpenFile: (path: string, line?: number) => void;
   // Stable request for a tool's read-only output snapshot.
-  onOpenToolOutput: (toolCallId: string) => void;
+  onOpenToolOutput: (toolCallId: string, section: "input" | "output") => void;
   // Catalog that names the models of Task workers.
   catalog: ModelCatalog;
   // Stable request to start a new session from a persisted user message.
@@ -140,7 +140,7 @@ interface LiveTailOptions {
   collapseThinking: boolean;
   attentionToolCallIds: ReadonlySet<string>;
   onOpenFile: (path: string, line?: number) => void;
-  onOpenToolOutput: (toolCallId: string) => void;
+  onOpenToolOutput: (toolCallId: string, section: "input" | "output") => void;
   catalog: ModelCatalog;
   fileIconsRevision: number;
 }

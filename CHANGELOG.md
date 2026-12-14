@@ -4,6 +4,14 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- A tool card's IN section has an **Open input in editor** button, so a long command or argument list can be read in full on a narrow view.
+
+### Fixed
+
+- Scrolling a tool card's IN or OUT section sideways no longer hides its text behind a fading scrollbar.
+
 ## [1.0.3] - 2026-12-14
 
 ### Changed
