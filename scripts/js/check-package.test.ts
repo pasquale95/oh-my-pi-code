@@ -21,6 +21,7 @@ const runtimeFiles = [
   "dist/webview/file-icons/file.svg",
   "resources/icon.png",
   "resources/icon.svg",
+  "resources/icon-color.svg",
 ];
 
 // These checks catch broad prefix matching and accidentally optional runtime files.

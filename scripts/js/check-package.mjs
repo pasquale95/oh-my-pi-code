@@ -40,6 +40,7 @@ export function packageViolations(files, main) {
     "dist/webview/file-icons/file.svg",
     "resources/icon.png",
     "resources/icon.svg",
+    "resources/icon-color.svg",
   ];
   const inventory = new Set(files);
   for (const file of required) {
