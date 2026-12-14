@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-14
+
 ### Changed
 
 - Permission requests from omp plugins now show as approval cards, like tool approvals, because the extension follows omp's own approval marker instead of reading the request text. This needs omp 19.5.1 or later.
