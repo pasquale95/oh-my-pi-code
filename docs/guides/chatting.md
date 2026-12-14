@@ -11,7 +11,7 @@ Learn how to open the chat, send a message, and change direction while the agent
 
 ## Send a message
 
-In a trusted workspace, click the **Oh My Pi Code** icon in the Activity Bar to open the chat.
+In a trusted workspace, click the **Oh My Pi Code** icon in the Activity Bar, or the same icon at the top right of any open editor, to open the chat.
 
 Type in the message box and press ++enter++ to send, or press ++shift+enter++ to add a new line. Use the shortcuts below or run **Focus Chat Input** or **Focus Chat** from the Command Palette.
 

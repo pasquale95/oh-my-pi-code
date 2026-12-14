@@ -4,7 +4,7 @@
   "command.omp.addFileToChat.title": "ファイルをチャットに追加",
   "command.omp.addSelectionToChat.title": "選択範囲をチャットに追加",
   "command.omp.addToChat.title": "ファイルまたは選択範囲をチャットに追加",
-  "command.omp.chat.focus.title": "チャットにフォーカス",
+  "command.omp.chat.focus.title": "Oh My Pi Code: チャットにフォーカス",
   "command.omp.closePane.title": "ペインを閉じる",
   "command.omp.closeTab.title": "タブを閉じる",
   "command.omp.compact.title": "セッションを圧縮",

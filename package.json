@@ -135,7 +135,7 @@
       {
         "command": "omp.chat.focus",
         "title": "%command.omp.chat.focus.title%",
-        "category": "%category.main%"
+        "icon": "resources/icon-color.svg"
       },
       {
         "command": "omp.focusChatInput",
@@ -408,6 +408,12 @@
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "omp.chat.focus",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "omp.addSelectionToChat",
