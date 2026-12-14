@@ -4414,12 +4414,126 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "output-1",
+      section: "output",
       path: [],
       content: "untrusted replacement",
     } as never);
     expect(editor.openedOutputs).toEqual([
       { title: "bash tool output", content: `${output}\nlast line` },
     ]);
+    controller.dispose();
+  });
+
+  test("openToolOutput opens a call's input as written for commands and as JSON otherwise", async () => {
+    const { controller, transport, editor } = buildHarness();
+    // A running command and a finished read whose arguments live in the assistant message.
+    transport.emitFrame({
+      type: "tool_execution_start",
+      toolCallId: "running-bash",
+      toolName: "bash",
+      args: { command: "ls -la" },
+    });
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "assistant",
+        content: [{ type: "toolCall", id: "done-read", name: "read", arguments: { path: "a.ts" } }],
+        timestamp: 1,
+      },
+    });
+
+    // A pending command is still in the streaming message, before its execution starts.
+    transport.emitFrame({
+      type: "message_update",
+      message: {
+        role: "assistant",
+        content: [
+          {
+            type: "toolCall",
+            id: "pending-bash",
+            name: "bash",
+            arguments: { command: "rm -rf build" },
+          },
+        ],
+        timestamp: 2,
+      },
+    });
+
+    for (const toolCallId of ["running-bash", "done-read", "pending-bash", "missing"]) {
+      await controller.handleIntent({
+        kind: "openToolOutput",
+        toolCallId,
+        section: "input",
+        path: [],
+      });
+    }
+
+    expect(editor.openedOutputs).toEqual([
+      { title: "bash tool input", content: "ls -la" },
+      { title: "read tool input", content: '{\n  "path": "a.ts"\n}' },
+      { title: "bash tool input", content: "rm -rf build" },
+    ]);
+    controller.dispose();
+  });
+
+  test("openToolOutput opens eval code in every saved format and other tools' commands as JSON", async () => {
+    const { controller, transport, editor, notifier } = buildHarness();
+    // Eval calls in the current and older argument formats, and a debug call with a command field.
+    const calls = [
+      { id: "eval-code", name: "eval", arguments: { language: "py", code: "print(1)" } },
+      { id: "eval-input", name: "python", arguments: { input: "*** Cell py\nprint(2)" } },
+      {
+        id: "eval-cells",
+        name: "eval",
+        arguments: { cells: [{ code: "a = 1" }, { language: "js", code: "b = 2" }] },
+      },
+      { id: "debug", name: "debug", arguments: { action: "custom_request", command: "threads" } },
+    ];
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "assistant",
+        content: calls.map((call) => ({ type: "toolCall", ...call })),
+        timestamp: 1,
+      },
+    });
+    for (const { id } of calls) {
+      await controller.handleIntent({
+        kind: "openToolOutput",
+        toolCallId: id,
+        section: "input",
+        path: [],
+      });
+    }
+
+    // A path that is not on screen opens nothing.
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "eval-code",
+      section: "input",
+      path: ["Explore"],
+    });
+    expect(editor.openedOutputs).toEqual([
+      { title: "eval tool input", content: "print(1)" },
+      { title: "python tool input", content: "*** Cell py\nprint(2)" },
+      { title: "eval tool input", content: "a = 1\n\nb = 2" },
+      {
+        title: "debug tool input",
+        content: '{\n  "action": "custom_request",\n  "command": "threads"\n}',
+      },
+    ]);
+
+    // An editor failure tells the user without repeating the arguments.
+    editor.openToolOutput = async () => {
+      throw new Error("no editor");
+    };
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "eval-code",
+      section: "input",
+      path: [],
+    });
+    expect(notifier.errors).toEqual(["Unable to open tool input in the editor."]);
     controller.dispose();
   });
 
@@ -4549,6 +4663,7 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "running-output",
+      section: "output",
       path: [],
     });
     transport.emitFrame({
@@ -4564,9 +4679,15 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "running-output",
+      section: "output",
       path: [],
     });
-    await controller.handleIntent({ kind: "openToolOutput", toolCallId: "missing", path: [] });
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "missing",
+      section: "output",
+      path: [],
+    });
 
     expect(editor.openedOutputs).toEqual([
       { title: "eval tool output", content: "partial" },
@@ -4607,10 +4728,16 @@ describe("SessionController.handleIntent", () => {
     await controller.handleIntent({ kind: "openSubagent", id: "Explore", path: [], revision: 0 });
 
     // A request from the main chat no longer names the transcript on screen; the subagent's does.
-    await controller.handleIntent({ kind: "openToolOutput", toolCallId: "child-call", path: [] });
     await controller.handleIntent({
       kind: "openToolOutput",
       toolCallId: "child-call",
+      section: "output",
+      path: [],
+    });
+    await controller.handleIntent({
+      kind: "openToolOutput",
+      toolCallId: "child-call",
+      section: "output",
       path: ["Explore"],
     });
 

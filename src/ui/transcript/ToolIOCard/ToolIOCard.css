@@ -145,6 +145,14 @@
   white-space: pre;
 }
 
+/* IN and OUT, including omp's own code and diff blocks, scroll sideways without a scrollbar:
+   the overlay bar would cover their bottom line while it fades. */
+.omp-tool-summary,
+.omp-tool-output-content,
+.omp-tool-output-content :is(.tv-pre, .tv-diff) {
+  scrollbar-width: none;
+}
+
 /* Compact native summaries keep their chips aligned without expanding arguments. */
 .omp-tool-summary .tv-sum {
   display: inline-flex;

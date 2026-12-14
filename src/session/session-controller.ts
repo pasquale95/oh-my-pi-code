@@ -936,7 +936,11 @@ export class SessionController implements Disposable {
 
         return;
       case "openToolOutput":
-        await this.#openToolOutput(intent.toolCallId, intent.path);
+        if (intent.section === "input") {
+          await this.#openToolInput(intent.toolCallId, intent.path);
+        } else {
+          await this.#openToolOutput(intent.toolCallId, intent.path);
+        }
 
         return;
       case "openSkill":
@@ -1149,6 +1153,81 @@ export class SessionController implements Disposable {
       await this.editor.openToolOutput(l10n.t("{0} tool output", name), text);
     } catch {
       this.notifier.error(l10n.t("Unable to open tool output in the editor."));
+    }
+  }
+
+  /**
+   * Opens a tool call's arguments from the host transcript, never text supplied by the webview.
+   *
+   * @param toolCallId the completed or currently running call to inspect
+   * @param path the subagent path of the transcript that shows the call; empty for the main chat
+   */
+  async #openToolInput(toolCallId: string, path: unknown): Promise<void> {
+    // An empty id cannot identify a call, and a view that is no longer open cannot name one.
+    if (typeof toolCallId !== "string" || !toolCallId || !this.#viewer.isShowing(path)) {
+      return;
+    }
+
+    // A running call carries its arguments; others keep them in the assistant message that made them.
+    const transcript = this.#viewer.openTranscript() ?? this.transcript;
+    const active = transcript.activeTools.get(toolCallId);
+    let name = active?.name;
+    let args = active?.args;
+    // Takes the call's name and arguments from an assistant message that made it.
+    const readCall = (message: typeof transcript.streamingMessage) => {
+      if (message?.role === "assistant") {
+        for (const part of message.content) {
+          if (part.type === "toolCall" && part.id === toolCallId) {
+            name = part.name;
+            args = part.arguments;
+            break;
+          }
+        }
+      }
+    };
+
+    // A pending call is still in the streaming message; a finished one is in a saved entry.
+    if (name === undefined) {
+      readCall(transcript.streamingMessage);
+    }
+    for (let index = transcript.entries.length - 1; name === undefined && index >= 0; index--) {
+      const entry = transcript.entries[index];
+      if (entry?.type === "message") {
+        readCall(entry.message);
+      }
+    }
+    // A call the transcript does not know has nothing to open.
+    if (!name) {
+      return;
+    }
+
+    // A bash command and eval code, including eval's older cell formats, read as written.
+    const values = isRecord(args) ? args : {};
+    let text: string | undefined;
+    if (name === "bash" && typeof values.command === "string") {
+      text = values.command;
+    } else if (["eval", "js", "python", "notebook"].includes(name)) {
+      if (typeof values.code === "string") {
+        text = values.code;
+      } else if (typeof values.input === "string") {
+        text = values.input;
+      } else if (Array.isArray(values.cells)) {
+        text = values.cells
+          .map((cell: unknown) =>
+            isRecord(cell) && typeof cell.code === "string" ? cell.code : "",
+          )
+          .join("\n\n");
+      }
+    }
+
+    // Every other tool, and any argument shape not read above, shows all arguments as formatted JSON.
+    text ??= JSON.stringify(args ?? {}, null, 2);
+
+    // Report editor failures without including the arguments in the error.
+    try {
+      await this.editor.openToolOutput(l10n.t("{0} tool input", name), text);
+    } catch {
+      this.notifier.error(l10n.t("Unable to open tool input in the editor."));
     }
   }
 
