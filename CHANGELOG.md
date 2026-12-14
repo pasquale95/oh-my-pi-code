@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-14
+
 ### Added
 
 - The editor title bar shows an **Oh My Pi Code** button that opens the chat ([#32](https://github.com/pasquale95/oh-my-pi-code/issues/32)).
