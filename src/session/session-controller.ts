@@ -8,6 +8,7 @@ import type { HostToolHandlerPort, HostUriHandlerPort } from "../ports/host-brid
 import type { LoggerPort } from "../ports/platform";
 import type { NotifierPort } from "../ports/ui";
 import type { WorkspacePort } from "../ports/workspace";
+import { isCommandPrompt, splitInject } from "../protocol/btw-inject";
 import { errorMessage } from "../protocol/errors";
 import type { ComposerRestore, HostDelta, HostSnapshot } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
@@ -877,6 +878,13 @@ export class SessionController implements Disposable {
         });
 
         return;
+      case "sendBtwPrompt":
+        await this.#sendSideQuestionPrompt(intent.recordId, intent.turn, {
+          sessionId: intent.sessionId,
+          revision: intent.revision,
+        });
+
+        return;
       case "btwCancel":
         // The webview is untrusted: only a topic id can name a question to stop.
         if (typeof intent.recordId === "string" && intent.recordId) {
@@ -1095,6 +1103,52 @@ export class SessionController implements Disposable {
       this.notifier.error(l10n.t("Side question failed: {0}", errorMessage(error)));
       this.#emitOutbound({ kind: "requestFailed", requestId });
     }
+  }
+
+  /**
+   * Sends the steering prompt the latest turn of the open topic drafted to the main agent, as
+   * text. The prompt is read from the host's own copy of the topic, never from the webview. The
+   * topic closes before anything is awaited, so a second click is refused even before the webview
+   * learns of the close, while reopening the topic and sending again still works.
+   *
+   * @param recordId the topic the popup showed
+   * @param turn the index of the turn the popup showed as latest
+   * @param shown the session and conversation revision the popup showed when the user clicked
+   */
+  async #sendSideQuestionPrompt(
+    recordId: unknown,
+    turn: unknown,
+    shown: { sessionId: unknown; revision: unknown },
+  ): Promise<void> {
+    // A click from a stale view, a closed popup or an older turn sends nothing.
+    const topic = this.#btw.snapshot().find((candidate) => candidate.id === recordId);
+    const latest = topic?.followUps?.at(-1) ?? topic;
+    if (
+      !topic ||
+      !latest ||
+      recordId !== this.#btw.openTopicId() ||
+      turn !== (topic.followUps?.length ?? 0) ||
+      latest.status !== "complete" ||
+      this.#lifecycle.connectionState !== "ready" ||
+      shown.sessionId !== this.#commands.sessionState?.sessionId ||
+      shown.revision !== this.#viewer.revision
+    ) {
+      this.logger.warn("Ignoring a side-question prompt the view no longer shows.");
+
+      return;
+    }
+
+    // Only a prompt omp would take as text is sent; the card shows the others without a button.
+    const prompt = splitInject(latest.answer)?.prompt;
+    if (prompt === undefined || isCommandPrompt(prompt)) {
+      this.logger.warn("Ignoring a side-question prompt that is missing or a command.");
+
+      return;
+    }
+
+    // Close first, then send it as typed text that never turns into the continue shortcut.
+    this.#btw.setOpenTopic(undefined);
+    await this.#queue.submit({ kind: "prompt", text: prompt }, { literal: true });
   }
 
   /**

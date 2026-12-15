@@ -477,6 +477,25 @@ export class HostStore {
   }
 
   /**
+   * Asks the host to send a side answer's steering prompt to the main agent. The host checks that
+   * the session, the open topic and its latest turn are still the ones on screen.
+   *
+   * @param recordId the open topic
+   * @param turn the index of the turn whose prompt to send: 0 for the opening one
+   */
+  sendBtwPrompt(recordId: string, turn: number): void {
+    // No session on screen names none, so the host refuses the prompt.
+    const sessionId = this.snapshot?.sessionState?.sessionId ?? "";
+    this.sendIntent({
+      kind: "sendBtwPrompt",
+      recordId,
+      turn,
+      sessionId,
+      revision: this.conversationRevision(),
+    });
+  }
+
+  /**
    * Stops the running side question of a topic.
    *
    * @param recordId the topic whose question to stop

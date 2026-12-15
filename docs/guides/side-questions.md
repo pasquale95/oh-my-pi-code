@@ -24,4 +24,4 @@ An answer can also draft a prompt for the main agent, for example when you ask h
 - The prompt shows in a **Prompt for the agent** card under the latest answer.
 - **Send to agent** closes the popup and sends the prompt like a typed message: at once when the agent is idle, queued while it works.
 - Nothing reaches the main agent until you click **Send to agent**.
-- A prompt that starts with `/` shows without **Send to agent**, because omp would run it as a command.
+- A prompt that starts with `/` or names a `/skill:` shows without **Send to agent**, because omp would run it as a command.

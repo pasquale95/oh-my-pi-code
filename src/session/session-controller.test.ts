@@ -25,7 +25,7 @@ import type { SettingsStorePort } from "../ports/settings";
 import type { NotifierPort } from "../ports/ui";
 import type { WorkspacePort } from "../ports/workspace";
 import type { HostDelta } from "../protocol/host-state";
-import type { RawFrame } from "../protocol/omp";
+import type { BtwTopic, RawFrame } from "../protocol/omp";
 import type { ConversationMessage } from "../protocol/webview-messages";
 import { OmpClient } from "../rpc/client";
 import { HostStore } from "../ui/state/store";
@@ -1554,12 +1554,15 @@ function buildStreamingHarness(workspaceRoots?: readonly string[]): Harness {
  *
  * @returns the connected harness
  */
-async function connectedHarness(workspaceRoots?: readonly string[]): Promise<Harness> {
+async function connectedHarness(
+  workspaceRoots?: readonly string[],
+  state: object = MINIMAL_SESSION_STATE,
+): Promise<Harness> {
   // Complete negotiation and answer the connection setup requests.
   const harness = buildHarness(workspaceRoots);
   driveHandshake(harness.transport);
   const connectPromise = harness.controller.connect();
-  await answerNextCommand(harness.transport, "get_state", MINIMAL_SESSION_STATE);
+  await answerNextCommand(harness.transport, "get_state", state);
   await answerNextCommand(
     harness.transport,
     "get_entries",
@@ -6102,6 +6105,61 @@ describe("side questions", () => {
 
     expect(outbound).toEqual([{ kind: "btwStarted", requestId: "r1" }]);
     expect(controller.snapshot().btwOpenTopicId).toBeUndefined();
+  });
+
+  test("a drafted prompt is sent as text, even a continue shortcut, and a second click is refused", async () => {
+    // The open topic's answer drafted `c`, which omp's continue shortcut would swallow.
+    const { controller, transport } = await connectedHarness(undefined, {
+      ...MINIMAL_SESSION_STATE,
+      continueShortcuts: ["c"],
+    });
+    transport.emitFrame({ type: "btw_record", record: btwTopic({ answer: "<inject>c</inject>" }) });
+    await controller.handleIntent({ kind: "setBtwOpenTopic", recordId: "topic-1" });
+    const send = { kind: "sendBtwPrompt", recordId: "topic-1", turn: 0, ...SHOWN } as const;
+
+    // The first click closes the topic at once, so a second click before the webview hears of it sends nothing.
+    const sent = controller.handleIntent(send);
+    expect(controller.snapshot().btwOpenTopicId).toBeUndefined();
+    await controller.handleIntent(send);
+    await waitForCommand(transport, "prompt");
+    expect(writtenFrames(transport, "prompt")).toMatchObject([{ type: "prompt", message: "c" }]);
+    await answerNextCommand(transport, "prompt", undefined);
+    await sent;
+  });
+
+  test("a drafted prompt from a stale view, an unfinished turn or a command is not sent", async () => {
+    const { controller, transport } = await connectedHarness();
+    const open = async (answer: string, patch: Partial<BtwTopic> = {}) => {
+      transport.emitFrame({ type: "btw_record", record: btwTopic({ answer, ...patch }) });
+      await controller.handleIntent({ kind: "setBtwOpenTopic", recordId: "topic-1" });
+    };
+    const send = (patch: object = {}) =>
+      controller.handleIntent({
+        kind: "sendBtwPrompt",
+        recordId: "topic-1",
+        turn: 0,
+        ...SHOWN,
+        ...patch,
+      });
+
+    // A view of another session or revision, an older turn, or a closed popup.
+    await open("<inject>run the tests</inject>");
+    await send({ sessionId: "other" });
+    await send({ revision: 1 });
+    await send({ turn: 1 });
+    await controller.handleIntent({ kind: "setBtwOpenTopic" });
+    await send();
+
+    // A turn still answering, and prompts omp would run as a command.
+    await open("<inject>run the tests</inject>", { status: "running" });
+    await send();
+    await open("<inject>/session delete</inject>");
+    await send();
+    await open("<inject>Check with /skill:review first</inject>");
+    await send();
+
+    expect(writtenFrames(transport, "prompt")).toEqual([]);
+    expect(controller.snapshot().btwOpenTopicId).toBe("topic-1");
   });
 
   test("a new topic is asked without a topic id and its popup opens before the reply", async () => {

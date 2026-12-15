@@ -3,6 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import { useMemo, type ReactNode, type Ref, type RefCallback } from "react";
+import { isCommandPrompt, splitInject } from "../../../protocol/btw-inject";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { BtwTopic, BtwTurn, ToolResultMessage } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
@@ -11,13 +12,7 @@ import { useHostSelector } from "../../state/use-host-selector";
 import { ActivityIndicator } from "../../transcript/ActivityIndicator/ActivityIndicator";
 import { MessageRow } from "../../transcript/MessageRow/MessageRow";
 import { useFollowScroll } from "../../transcript/hooks/use-transcript-scroll";
-import {
-  isTopicRunning,
-  splitInject,
-  statusLabel,
-  topicTurns,
-  turnMessages,
-} from "../helpers/side-questions";
+import { isTopicRunning, statusLabel, topicTurns, turnMessages } from "../helpers/side-questions";
 
 const NO_TURNS: readonly BtwTurn[] = [];
 
@@ -40,7 +35,7 @@ const RUNNING_ACTIVITY = {
  * A finished latest answer that drafted a steering prompt shows it as a card the user can send.
  *
  * @param turn the question and the answer so far
- * @param onSendPrompt sends a steering prompt to the main agent; only the latest turn gets it
+ * @param onSendPrompt asks the host to send this turn's steering prompt; only the latest turn gets it
  * @returns the rendered turn
  */
 function ThreadTurn({
@@ -48,7 +43,7 @@ function ThreadTurn({
   onSendPrompt,
 }: {
   turn: BtwTurn;
-  onSendPrompt?: (prompt: string) => void;
+  onSendPrompt?: () => void;
 }): ReactNode {
   // Only the latest finished answer offers its block; earlier blocks stay plain text, as in omp.
   const offersPrompt = onSendPrompt !== undefined && turn.status === "complete";
@@ -86,8 +81,7 @@ function ThreadTurn({
                 {l10n.t("Prompt for the agent")}
               </span>
               <p className="omp-side-question-inject-text">{inject.prompt}</p>
-              {/* omp runs a prompt that starts with a slash as a command, and RPC has no literal send. */}
-              {inject.prompt.startsWith("/") ? (
+              {isCommandPrompt(inject.prompt) ? (
                 <span className="omp-side-question-inject-label">
                   {l10n.t("A command is not sent from a side question.")}
                 </span>
@@ -95,7 +89,7 @@ function ThreadTurn({
                 <button
                   type="button"
                   className="omp-primary-button omp-side-question-inject-send"
-                  onClick={() => onSendPrompt(inject.prompt)}
+                  onClick={onSendPrompt}
                 >
                   <Icon name="send" />
                   {l10n.t("Send to agent")}
@@ -169,12 +163,11 @@ export function SideQuestionPopover({
   const running = isTopicRunning(topic);
 
   /**
-   * Sends a steering prompt to the main agent like a typed message, then closes the topic.
-   *
-   * @param prompt the prompt the side answer drafted
+   * Asks the host to send the latest turn's steering prompt to the main agent, then closes the
+   * topic. The host reads the prompt from its own copy and closes the topic itself on accepting.
    */
-  const sendPrompt = (prompt: string) => {
-    store.sendIntent({ kind: "prompt", text: prompt });
+  const sendPrompt = () => {
+    store.sendBtwPrompt(topic.id, turns.length - 1);
     onClose();
   };
 

@@ -95,9 +95,9 @@ describe("SideQuestionPopover", () => {
       "run the tests",
     );
 
-    // Send prompts the main agent with it and closes the topic.
+    // Send asks the host to send this turn's prompt, and closes the topic.
     fireEvent.click(screen.getByRole("button", { name: "Send to agent" }));
-    expect(sent).toMatchObject([{ kind: "prompt", text: "run the tests" }]);
+    expect(sent).toMatchObject([{ kind: "sendBtwPrompt", recordId: "t1", turn: 0 }]);
     expect(calls.close).toBe(1);
   });
 
