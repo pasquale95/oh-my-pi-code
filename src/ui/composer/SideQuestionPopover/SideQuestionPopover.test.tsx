@@ -63,18 +63,61 @@ describe("SideQuestionPopover", () => {
     );
   });
 
-  test("shows an inject block as plain answer text, tags included", () => {
-    // The answer carries a steering block and mentions the tag in code.
+  test("shows an earlier turn's inject block as plain answer text, tags included", () => {
+    // An earlier answer carries a steering block and mentions the tag in code.
     const { view } = setup(
-      topic({ answer: "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`" }),
+      topic({
+        answer: "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`",
+        followUps: [turn("and then?")],
+      }),
     );
 
     // The tags and the text between them are on screen, with no stray escape, and nothing is swallowed.
+    expect(view.container.querySelector(".omp-side-question-inject")).toBeNull();
     const answer = view.container.querySelector('[data-role="assistant"]');
     expect(answer?.querySelector("inject")).toBeNull();
     expect(answer?.textContent).toContain("<inject>run the tests</inject>");
     expect(answer?.textContent).not.toContain("\\");
     expect(answer?.querySelector("code")?.textContent).toBe("<inject>");
+  });
+
+  test("the latest finished answer offers its steering prompt, and Send prompts the agent", () => {
+    // The latest answer drafted a steering prompt.
+    const { view, sent, calls } = setup(
+      topic({ answer: "Do this:\n\n<inject>\n  run the tests\n</inject>\n\nThen check." }),
+    );
+
+    // The block leaves the answer text and shows as a card with the trimmed prompt.
+    const answer = view.container.querySelector('[data-role="assistant"]');
+    expect(answer?.textContent).not.toContain("run the tests");
+    expect(answer?.textContent).toContain("Then check.");
+    expect(view.container.querySelector(".omp-side-question-inject-text")?.textContent).toBe(
+      "run the tests",
+    );
+
+    // Send prompts the main agent with it and closes the topic.
+    fireEvent.click(screen.getByRole("button", { name: "Send to agent" }));
+    expect(sent).toMatchObject([{ kind: "prompt", text: "run the tests" }]);
+    expect(calls.close).toBe(1);
+  });
+
+  test("a steering prompt that is a slash command shows but cannot be sent", () => {
+    // The drafted prompt would run as an omp command, such as deleting the session.
+    const { view, sent } = setup(topic({ answer: "<inject>/session delete</inject>" }));
+
+    // The card shows the text, with no way to send it.
+    expect(view.container.querySelector(".omp-side-question-inject-text")?.textContent).toBe(
+      "/session delete",
+    );
+    expect(screen.queryByRole("button", { name: "Send to agent" })).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  test("a running answer offers no steering prompt yet", () => {
+    // The block is closed, but the answer still streams.
+    setup(topic({ status: "running", answer: "<inject>run the tests</inject>" }));
+
+    expect(screen.queryByRole("button", { name: "Send to agent" })).toBeNull();
   });
 
   test("lays each turn out as a transcript turn, with one trailing activity row while running", () => {

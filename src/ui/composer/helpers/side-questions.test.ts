@@ -7,6 +7,7 @@ import {
   isAnyTopicRunning,
   isTopicRunning,
   latestTurn,
+  splitInject,
   statusLabel,
   topicTurns,
   turnMessages,
@@ -70,6 +71,25 @@ describe("side-question helpers", () => {
     expect(turnMessages(turn("why", "error")).assistant.errorMessage).toBe("Failed");
     expect(turnMessages(turn("why")).assistant).toMatchObject({ stopReason: "stop" });
     expect(turnMessages(turn("why")).assistant.errorMessage).toBeUndefined();
+  });
+
+  test("an answer splits at its last closed steering block, which a mentioned tag cannot capture", () => {
+    // Prose mentions the opener before the block, and a closer after it.
+    expect(splitInject("Use <inject> tags. <inject> run it </inject> done </inject>")).toEqual({
+      before: "Use <inject> tags. ",
+      prompt: "run it",
+      after: " done </inject>",
+    });
+
+    // Of two blocks the last one wins.
+    expect(splitInject("<inject>a</inject><inject>b</inject>")?.prompt).toBe("b");
+  });
+
+  test("an answer without a closed, non-blank block has no steering prompt", () => {
+    expect(splitInject("plain answer")).toBeUndefined();
+    expect(splitInject("<inject>still streaming")).toBeUndefined();
+    expect(splitInject("stray </inject>")).toBeUndefined();
+    expect(splitInject("<inject>  \n </inject>")).toBeUndefined();
   });
 
   test("every status but complete has a label", () => {

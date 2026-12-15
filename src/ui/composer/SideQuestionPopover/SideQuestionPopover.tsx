@@ -11,7 +11,13 @@ import { useHostSelector } from "../../state/use-host-selector";
 import { ActivityIndicator } from "../../transcript/ActivityIndicator/ActivityIndicator";
 import { MessageRow } from "../../transcript/MessageRow/MessageRow";
 import { useFollowScroll } from "../../transcript/hooks/use-transcript-scroll";
-import { isTopicRunning, statusLabel, topicTurns, turnMessages } from "../helpers/side-questions";
+import {
+  isTopicRunning,
+  splitInject,
+  statusLabel,
+  topicTurns,
+  turnMessages,
+} from "../helpers/side-questions";
 
 const NO_TURNS: readonly BtwTurn[] = [];
 
@@ -31,12 +37,27 @@ const RUNNING_ACTIVITY = {
 /**
  * Renders one question and its answer as a transcript turn, with the transcript's own message
  * components, which also show a failure, then a stopped turn's status as the flow's last operation.
+ * A finished latest answer that drafted a steering prompt shows it as a card the user can send.
  *
  * @param turn the question and the answer so far
+ * @param onSendPrompt sends a steering prompt to the main agent; only the latest turn gets it
  * @returns the rendered turn
  */
-function ThreadTurn({ turn }: { turn: BtwTurn }): ReactNode {
-  const { user, assistant } = useMemo(() => turnMessages(turn), [turn]);
+function ThreadTurn({
+  turn,
+  onSendPrompt,
+}: {
+  turn: BtwTurn;
+  onSendPrompt?: (prompt: string) => void;
+}): ReactNode {
+  // Only the latest finished answer offers its block; earlier blocks stay plain text, as in omp.
+  const offersPrompt = onSendPrompt !== undefined && turn.status === "complete";
+  const { user, assistant, inject } = useMemo(() => {
+    const inject = offersPrompt ? splitInject(turn.answer) : undefined;
+    const shown = inject ? { ...turn, answer: inject.before + inject.after } : turn;
+
+    return { ...turnMessages(shown), inject };
+  }, [turn, offersPrompt]);
   // The transcript has no stopped-answer line, so only these statuses get one here.
   const ending =
     turn.status === "cancelled" || turn.status === "interrupted"
@@ -58,6 +79,31 @@ function ThreadTurn({ turn }: { turn: BtwTurn }): ReactNode {
           collapseThinking={false}
           isStreaming={turn.status === "running"}
         />
+        {inject && onSendPrompt ? (
+          <div className="omp-message-row" data-role="assistant">
+            <div className="omp-side-question-inject">
+              <span className="omp-side-question-inject-label">
+                {l10n.t("Prompt for the agent")}
+              </span>
+              <p className="omp-side-question-inject-text">{inject.prompt}</p>
+              {/* omp runs a prompt that starts with a slash as a command, and RPC has no literal send. */}
+              {inject.prompt.startsWith("/") ? (
+                <span className="omp-side-question-inject-label">
+                  {l10n.t("A command is not sent from a side question.")}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="omp-primary-button omp-side-question-inject-send"
+                  onClick={() => onSendPrompt(inject.prompt)}
+                >
+                  <Icon name="send" />
+                  {l10n.t("Send to agent")}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
         {ending ? (
           <div className="omp-message-row" data-role="assistant">
             <div className="omp-operation" data-omp-card-state="neutral">
@@ -122,6 +168,16 @@ export function SideQuestionPopover({
   }
   const running = isTopicRunning(topic);
 
+  /**
+   * Sends a steering prompt to the main agent like a typed message, then closes the topic.
+   *
+   * @param prompt the prompt the side answer drafted
+   */
+  const sendPrompt = (prompt: string) => {
+    store.sendIntent({ kind: "prompt", text: prompt });
+    onClose();
+  };
+
   return (
     <div
       className="omp-popover omp-side-question-popover"
@@ -171,7 +227,11 @@ export function SideQuestionPopover({
           data-activity={running ? "" : undefined}
         >
           {turns.map((turn, index) => (
-            <ThreadTurn key={index} turn={turn} />
+            <ThreadTurn
+              key={index}
+              turn={turn}
+              onSendPrompt={index === turns.length - 1 ? sendPrompt : undefined}
+            />
           ))}
         </div>
         {running ? <ActivityIndicator snapshot={RUNNING_ACTIVITY} /> : null}

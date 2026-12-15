@@ -1074,10 +1074,12 @@ export class SessionController implements Disposable {
 
         return;
       }
+      // Every turn may draft a steering prompt; it reaches the agent only when the user sends it.
       const { record } = await this.client.send({
         type: "btw",
         question,
         ...(recordId === undefined ? {} : { recordId }),
+        inject: true,
       });
       // A new topic opens its popup, unless a session change or a subagent view came meanwhile; omp
       // sent its first record before this reply, so the store knows it.

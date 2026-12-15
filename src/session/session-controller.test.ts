@@ -6095,6 +6095,7 @@ describe("side questions", () => {
       type: "btw",
       question: "What is this?",
       recordId: "topic-1",
+      inject: true,
     });
     respondToNextCommand(transport, "btw", { record: btwTopic({ id: "topic-1" }) });
     await handled;

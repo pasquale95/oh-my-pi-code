@@ -42,6 +42,34 @@
   background: color-mix(in oklch, var(--omp-error-fg) 24%, transparent);
 }
 
+/* The drafted steering prompt reads as a quoted card, with its Send button under the text. */
+.omp-side-question-inject {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--omp-s2);
+  padding: var(--omp-s2) var(--omp-s3);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+}
+
+.omp-side-question-inject-label {
+  color: var(--omp-description-fg);
+  font-size: var(--omp-control-font-size);
+}
+
+.omp-side-question-inject-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.omp-side-question-inject-send {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s1);
+}
+
 /* Keep the activity glyph's overhang inside the thread's scroll box. */
 .omp-side-question-thread {
   /* In a very short pane the outer panel can scroll to a thread that still shows text. */
