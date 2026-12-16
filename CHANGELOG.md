@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-16
+
 ### Added
 
 - A side-question answer can draft a prompt for the main agent, shown as a card with a **Send to agent** button ([#13](https://github.com/pasquale95/oh-my-pi-code/issues/13)).
