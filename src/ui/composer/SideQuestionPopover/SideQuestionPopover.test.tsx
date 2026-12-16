@@ -3,7 +3,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
-import { readySnapshot } from "../../../../test/fixtures/host-state";
+import { readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import type { BtwTopic, BtwTurn } from "../../../protocol/omp";
 import type { ConversationIntent } from "../../../protocol/webview-messages";
 import { HostStore } from "../../state/store";
@@ -28,12 +28,18 @@ function topic(patch: Partial<BtwTopic> = {}): BtwTopic {
 
 // Renders the popover over a store whose open topic is the given one.
 function setup(value: BtwTopic) {
-  const calls = { close: 0 };
+  const calls = { close: 0, sent: 0 };
   const sent: ConversationIntent[] = [];
   const store = new HostStore((intent) => sent.push(intent));
   store.handleMessage({
     kind: "snapshot",
-    state: readySnapshot({ btwTopics: [value], btwOpenTopicId: value.id }),
+    // A real session and a revision past zero, so the intent's scope is checked, not defaulted.
+    state: readySnapshot({
+      sessionState: settledSession(),
+      conversationRevision: 7,
+      btwTopics: [value],
+      btwOpenTopicId: value.id,
+    }),
   });
   const view = render(
     <SideQuestionPopover
@@ -41,6 +47,9 @@ function setup(value: BtwTopic) {
       density="comfortable"
       onClose={() => {
         calls.close += 1;
+      }}
+      onSent={() => {
+        calls.sent += 1;
       }}
     />,
   );
@@ -95,10 +104,19 @@ describe("SideQuestionPopover", () => {
       "run the tests",
     );
 
-    // Send asks the host to send this turn's prompt, and closes the topic.
+    // Send posts only the host intent, which closes the topic once accepted, and returns focus.
     fireEvent.click(screen.getByRole("button", { name: "Send to agent" }));
-    expect(sent).toMatchObject([{ kind: "sendBtwPrompt", recordId: "t1", turn: 0 }]);
-    expect(calls.close).toBe(1);
+    expect(sent).toEqual([
+      {
+        kind: "sendBtwPrompt",
+        recordId: "t1",
+        turn: 0,
+        sessionId: "session-1",
+        revision: 7,
+      },
+    ]);
+    expect(calls.close).toBe(0);
+    expect(calls.sent).toBe(1);
   });
 
   test("a steering prompt that is a slash command shows but cannot be sent", () => {

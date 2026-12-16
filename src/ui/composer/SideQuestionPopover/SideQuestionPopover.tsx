@@ -131,6 +131,7 @@ function selectOpenTopic(snapshot: HostSnapshot | undefined): BtwTopic | undefin
  * @param store the host store holding the open topic and receiving Stop
  * @param density the transcript's spacing preset, so the thread matches the main chat
  * @param onClose closes the popover
+ * @param onSent returns focus to the composer after a steering prompt is sent
  * @param stopRef hands off focus when the Stop button goes away
  * @param closeRef receives focus when the focused Stop button goes away
  * @returns the thread popover, or nothing while no topic is open
@@ -139,12 +140,14 @@ export function SideQuestionPopover({
   store,
   density,
   onClose,
+  onSent,
   stopRef,
   closeRef,
 }: {
   store: HostStore;
   density: "comfortable" | "compact";
   onClose: () => void;
+  onSent: () => void;
   stopRef?: RefCallback<HTMLButtonElement>;
   closeRef?: Ref<HTMLButtonElement>;
 }): ReactNode {
@@ -163,12 +166,12 @@ export function SideQuestionPopover({
   const running = isTopicRunning(topic);
 
   /**
-   * Asks the host to send the latest turn's steering prompt to the main agent, then closes the
-   * topic. The host reads the prompt from its own copy and closes the topic itself on accepting.
+   * Asks the host to send the latest turn's steering prompt to the main agent. Only the host closes
+   * the topic, and only when it accepts, so a refused stale click never closes a newer popup.
    */
   const sendPrompt = () => {
     store.sendBtwPrompt(topic.id, turns.length - 1);
-    onClose();
+    onSent();
   };
 
   return (

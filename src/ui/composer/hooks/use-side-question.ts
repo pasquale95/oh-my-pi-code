@@ -154,6 +154,7 @@ export function useSideQuestion(
     pickerRequest,
     openPicker: () => setPickerRequest((request) => request + 1),
     closeTopic,
+    focusInput: () => textareaRef.current?.focus(),
     closeButtonRef,
     stopButtonRef,
     onBoundaryKeyDown,
