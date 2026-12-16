@@ -69,6 +69,7 @@ These commands free context space or show how much the conversation uses.
 | `/usage` | Show token usage |
 | `/retry` | Retry the last failed turn |
 | `/fresh` | Reset the provider's stream state without changing the transcript |
+| `/refresh` | Apply held context changes (tools, MCP, skills, settings) now, at the cost of one prompt-cache break |
 
 ## Models and modes
 
