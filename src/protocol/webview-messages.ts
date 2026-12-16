@@ -681,6 +681,18 @@ export type ConversationIntent =
       revision: number;
     }
   | {
+      // Sends the steering prompt a side answer drafted to the main agent, and closes its topic.
+      kind: "sendBtwPrompt";
+      // Topic whose popup showed the prompt.
+      recordId: string;
+      // Index of the turn that drafted it: 0 for the opening question.
+      turn: number;
+      // Session the popup showed when the user clicked.
+      sessionId: string;
+      // Conversation revision the popup showed when the user clicked.
+      revision: number;
+    }
+  | {
       // Stops the running side question of a topic.
       kind: "btwCancel";
       // Topic whose running question to stop.

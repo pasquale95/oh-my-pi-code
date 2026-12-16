@@ -187,9 +187,13 @@ export class PromptQueue {
    * locally and delivered one-at-a-time, each after the prior turn ends.
    *
    * @param intent the prompt intent from the webview
+   * @param options `literal` sends the text even when it matches omp's continue shortcut
    * @returns resolves once the prompt has been delivered or queued
    */
-  async submit(intent: Extract<ConversationIntent, { kind: "prompt" }>): Promise<void> {
+  async submit(
+    intent: Extract<ConversationIntent, { kind: "prompt" }>,
+    options?: { literal?: boolean },
+  ): Promise<void> {
     // Reject prompts until the CLI can admit them.
     if (!this.isReady()) {
       if (intent.echoId) {
@@ -199,7 +203,11 @@ export class PromptQueue {
     }
 
     // omp's continue shortcut resumes the agent and shows no user message.
-    if (!intent.images?.length && this.continueShortcuts().includes(intent.text)) {
+    if (
+      !options?.literal &&
+      !intent.images?.length &&
+      this.continueShortcuts().includes(intent.text)
+    ) {
       if (intent.echoId) {
         this.outbound({ kind: "promptSettled", echoId: intent.echoId });
       }
