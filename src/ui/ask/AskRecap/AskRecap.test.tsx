@@ -35,6 +35,19 @@ describe("ask recap", () => {
     expect(screen.getByText("✎ SQLite: fast local")).toBeTruthy();
   });
 
+  test("flags a note on an option the user left unchosen", () => {
+    // Arrange a note on an option the user did not pick.
+    const notes = [
+      { name: "db", question: "DB", option: "Postgres", text: "too heavy", unchosen: true },
+    ];
+
+    // Act by rendering the recap.
+    render(<AskRecap args={{ html }} result={{ details: { answers, notes } }} />);
+
+    // Assert the note says it is not the chosen answer.
+    expect(screen.getByText("✎ Postgres: too heavy (not chosen)")).toBeTruthy();
+  });
+
   test.each([
     ["an empty answer list", { details: { answers: [] }, content: [{ text: "Nope" }] }],
     ["malformed details", { details: { results: [] }, content: [{ text: "Nope" }] }],

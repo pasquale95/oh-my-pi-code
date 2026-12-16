@@ -404,6 +404,7 @@
   "1 question": "1 question",
   "{0} questions": "{0} questions",
   "(no answer)": "(no answer)",
+  "{0} (not chosen)": "{0} (not chosen)",
   "Auto-selected after timeout — not a user choice": "Auto-selected after timeout — not a user choice",
   "No answers recorded.": "No answers recorded.",
   "Expand questions": "Expand questions",

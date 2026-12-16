@@ -69,6 +69,7 @@ These commands free context space or show how much the conversation uses.
 | `/usage` | Show token usage |
 | `/retry` | Retry the last failed turn |
 | `/fresh` | Reset the provider's stream state without changing the transcript |
+| `/refresh` | Apply held context changes (tools, MCP, skills, settings) now, at the cost of one prompt-cache break |
 
 ## Models and modes
 
@@ -85,7 +86,7 @@ These commands change the model, its effort and the modes of the session.
 | `/advisor` | Turn the advisor model on or off |
 | `/extended-context` | Turn extended context on or off |
 | `/computer` | Turn computer use on or off for this session |
-| `/modelpreset` | Manage model presets: `list`, `save`, `switch` or `delete` |
+| `/modelpreset` | Manage model presets: `list`, `save`, `switch`, `clear` or `delete` |
 | `/sampling [parameter] [value]` | Show or set sampling overrides for this session |
 | `/prewalk` | Arm, restart or cancel prewalk |
 | `/skillful` | Turn the skill listing on or off |
