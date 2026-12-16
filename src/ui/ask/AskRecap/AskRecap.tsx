@@ -63,8 +63,9 @@ export function AskRecap({
               {entry.answer || l10n.t("(no answer)")}
             </div>
             {entry.notes.map((note) => (
-              <div className="omp-ask-option-description" key={note}>
-                ✎ {note}
+              <div className="omp-ask-option-description" key={note.text}>
+                ✎ {note.text}
+                {note.unchosen ? ` ${l10n.t("(not chosen)")}` : ""}
               </div>
             ))}
           </section>

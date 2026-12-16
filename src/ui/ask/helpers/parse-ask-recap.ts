@@ -8,8 +8,8 @@ type FormRecapAnswer = {
   question: string;
   // The shown answer; masked for password fields.
   answer: string;
-  // Notes attached to the options the user picked, as "option: text".
-  notes: string[];
+  // Notes attached to options, as "option: text"; `unchosen` marks a remark on an option the user left out.
+  notes: { text: string; unchosen: boolean }[];
 };
 
 type ParsedAskRecap = {
@@ -89,7 +89,10 @@ function parseAnswers(
             typeof note.option === "string" &&
             typeof note.text === "string",
         )
-        .map((note) => `${note.option}: ${String(note.text).replace(/\s+/g, " ").trim()}`),
+        .map((note) => ({
+          text: `${note.option}: ${String(note.text).replace(/\s+/g, " ").trim()}`,
+          unchosen: note.unchosen === true,
+        })),
     });
   }
   return answers;

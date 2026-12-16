@@ -4,6 +4,14 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The recap of an answered question marks a note on an option you did not pick with "(not chosen)".
+
+### Fixed
+
+- The file list of an edit tool card is correct for an indented or heredoc-wrapped `apply_patch` ([#29](https://github.com/pasquale95/oh-my-pi-code/issues/29)).
+
 ## [1.0.4] - 2026-12-14
 
 ### Added

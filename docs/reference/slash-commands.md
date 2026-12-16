@@ -85,7 +85,7 @@ These commands change the model, its effort and the modes of the session.
 | `/advisor` | Turn the advisor model on or off |
 | `/extended-context` | Turn extended context on or off |
 | `/computer` | Turn computer use on or off for this session |
-| `/modelpreset` | Manage model presets: `list`, `save`, `switch` or `delete` |
+| `/modelpreset` | Manage model presets: `list`, `save`, `switch`, `clear` or `delete` |
 | `/sampling [parameter] [value]` | Show or set sampling overrides for this session |
 | `/prewalk` | Arm, restart or cancel prewalk |
 | `/skillful` | Turn the skill listing on or off |
