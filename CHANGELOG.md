@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- A side-question answer can draft a prompt for the main agent, shown as a card with a **Send to agent** button ([#13](https://github.com/pasquale95/oh-my-pi-code/issues/13)).
+
 ### Changed
 
 - The recap of an answered question marks a note on an option you did not pick with "(not chosen)".

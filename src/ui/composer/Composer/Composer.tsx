@@ -524,6 +524,7 @@ export const Composer = memo(function Composer({
           store={store}
           density={density}
           onClose={side.closeTopic}
+          onSent={side.focusInput}
           stopRef={side.stopButtonRef}
           closeRef={side.closeButtonRef}
         />
