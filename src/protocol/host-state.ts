@@ -229,10 +229,8 @@ export interface PendingApproval {
   readonly title: string;
   // Options the user picks from; the reply echoes the chosen string.
   readonly options: readonly string[];
-  // Tool call associated with the approval, when correlation succeeded.
+  // Tool call associated with the approval, when omp names one.
   readonly toolCallId?: string;
-  // Tool name shown for context, when known.
-  readonly toolName?: string;
 }
 
 /**

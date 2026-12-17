@@ -17,7 +17,6 @@ const BASH_APPROVAL: PendingApproval = {
   title: "Allow tool: bash",
   options: ["Approve", "Deny"],
   toolCallId: "tc1",
-  toolName: "bash",
 };
 
 describe("ApprovalList", () => {
@@ -73,7 +72,6 @@ describe("ApprovalList", () => {
       title: "Allow tool: write",
       options: ["Approve", "Deny"],
       toolCallId: "tc2",
-      toolName: "write",
     };
     render(<ApprovalList approvals={[BASH_APPROVAL, second]} store={store as never} />);
 

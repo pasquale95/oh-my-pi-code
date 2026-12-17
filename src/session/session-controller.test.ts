@@ -2958,6 +2958,7 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
       approval: true,
       title: "Allow tool: bash",
       options: ["Approve", "Deny"],
+      toolCallId: "tc1",
     });
 
     expect(controller.snapshot().pendingApprovals).toEqual([
@@ -2966,12 +2967,11 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
         toolCallId: "tc1",
-        toolName: "bash",
       },
     ]);
   });
 
-  test("an approval with no matching active tool still renders, just unattached", async () => {
+  test("an approval that names no tool call still renders, just unattached", async () => {
     const { controller, transport } = await connectedHarness();
 
     transport.emitFrame({
@@ -2988,7 +2988,6 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         requestId: "req-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
-        toolName: "bash",
       },
     ]);
   });
@@ -3073,7 +3072,6 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         requestId: "req-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
-        toolName: "bash",
       },
     ]);
   });

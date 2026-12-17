@@ -51,7 +51,7 @@ sequenceDiagram
     H->>C: prompt
     C-->>H: tool started (may come before or after the request)
     C-->>H: approval request (Approve / Deny / more choices)
-    H->>H: match the request to a running tool
+    H->>H: place the request on the tool call it names
     H-->>W: pending approval
     U->>W: Approve
     W->>H: answer intent with the chosen option
@@ -62,22 +62,19 @@ sequenceDiagram
 
 ### Placing an approval
 
-The request carries the tool name and the tool's detail text in its title but no tool call id. The extension uses them only to decide where to show the approval. A permission request whose title names no tool shows on its own.
+A tool approval names the tool call it gates. A call made from an Eval cell or a shell command has no card of its own, so its approval also names that enclosing call. The extension uses these ids only to decide where to show the approval, and never reads the title to guess.
 
 ```mermaid
 flowchart TD
-    R[Approval request] --> N[Running tools with that name, minus those holding another open approval]
-    N --> Q{How many left?}
-    Q -->|one| IN[Show inside that tool's card]
-    Q -->|several| M{Exactly one whose arguments appear in the request text?}
-    M -->|yes| IN
-    M -->|no| SA[Show on its own with its own title]
-    Q -->|none| SA
+    R[Approval request] --> P{Names an enclosing call?}
+    P -->|yes| EN[Show inside the enclosing call's card]
+    P -->|no| T{Names a tool call?}
+    T -->|yes| IN[Show inside that tool's card]
+    T -->|no| SA[Show on its own with its own title]
 ```
 
-- A text the CLI shortened is matched by its shown start and its total length.
-- A chained shell command that the CLI lists part by part never contains the whole command, so with several shell commands running its approval is shown on its own. Identical commands match several tools and are also shown on their own.
-- The CLI may send the request before the tool appears as started. A separate approval is therefore common, not a sign of a fault.
+- Parallel calls with the same arguments each get their own approval in their own card.
+- A permission request that names no tool call, or whose tool card is not visible, shows on its own.
 - **Wrong placement costs a label, never a decision.** A request that cannot be placed is still shown, so it fails closed. The user can always answer it.
 - Several approvals can be open at once and are answered in any order.
 
