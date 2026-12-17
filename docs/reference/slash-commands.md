@@ -69,7 +69,7 @@ These commands free context space or show how much the conversation uses.
 | `/usage` | Show token usage |
 | `/retry` | Retry the last failed turn |
 | `/fresh` | Reset the provider's stream state without changing the transcript |
-| `/refresh` | Apply held context changes (tools, MCP, skills, settings) now, at the cost of one prompt-cache break |
+| `/reload` | Reload prompt files, rules, skills, agents, commands, plugins and MCP and apply them now, at the cost of one prompt-cache break. Add `keep` to keep the prompt cache, or `tree` to include live subagents. `/refresh` is an alias |
 
 ## Models and modes
 
@@ -115,13 +115,12 @@ These commands control the agent's tools and the folders it works in.
 
 ## Plugins
 
-These commands install and reload plugins.
+These commands install and manage plugins. `/reload keep` reloads them without breaking the prompt cache.
 
 | Command | What it does |
 | --- | --- |
 | `/plugins` | Manage plugins: `list`, `enable` or `disable` |
 | `/marketplace` | Manage plugins from marketplaces |
-| `/reload-plugins` | Reload plugin skills and commands |
 
 ## Help
 
