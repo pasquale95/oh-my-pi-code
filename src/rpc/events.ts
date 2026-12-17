@@ -175,6 +175,9 @@ const UI_METHOD_HANDLING = {
   select: (frame) =>
     typeof frame.title === "string" &&
     isStringArray(frame.options) &&
+    (frame.approval === undefined || typeof frame.approval === "boolean") &&
+    optionalString(frame.toolCallId) &&
+    optionalString(frame.parentToolCallId) &&
     (frame.optionDetails === undefined ||
       (Array.isArray(frame.optionDetails) &&
         frame.optionDetails.every(

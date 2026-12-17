@@ -21,25 +21,6 @@ interface ApprovalAttachment {
   readonly requestId: string;
   // Tool call whose card shows the request.
   readonly toolCallId?: string;
-  // Tool name extracted from the request title, when available.
-  readonly toolName?: string;
-}
-
-/**
- * Matches the first line of omp's approval title: `Allow tool: <name>`.
- */
-const APPROVAL_TITLE_PATTERN = /^Allow tool: (.+)$/;
-
-/**
- * Extracts the tool name from a frame title's first line.
- *
- * @param title the full multi-line select frame title
- * @returns the tool name, or undefined if the title names no tool
- */
-function parseToolName(title: string): string | undefined {
-  const firstLine = title.split("\n", 1)[0] ?? "";
-
-  return APPROVAL_TITLE_PATTERN.exec(firstLine)?.[1];
 }
 
 /**
@@ -55,12 +36,10 @@ export class ApprovalRouter {
    */
   attach(request: SelectUiRequest): ApprovalAttachment {
     // A call made from an eval cell or a bash command has no card of its own, so it shows on the enclosing call.
-    const toolCallId = request.parentToolCallId ?? request.toolCallId;
-    const toolName = parseToolName(request.title);
+    const toolCallId = request.parentToolCallId || request.toolCallId || undefined;
 
     return {
       requestId: request.id,
-      ...(toolName === undefined ? {} : { toolName }),
       ...(toolCallId === undefined ? {} : { toolCallId }),
     };
   }

@@ -96,6 +96,35 @@ test("parallel approvals each land on the call omp names", () => {
   expect(pending.snapshot().approvals.map((a) => a.toolCallId)).toEqual(["tc2", "tc1"]);
 });
 
+test("concurrent approvals from one enclosing call both attach to that call", () => {
+  // Set up a request owner for two nested calls inside one Eval card.
+  const pending = new PendingRequests(
+    new ApprovalRouter(),
+    () => {},
+    () => {},
+    () => {},
+  );
+
+  // Add two approvals sharing the same enclosing call id.
+  pending.addApproval({
+    id: "a1",
+    title: "Allow tool: bash\nCommand: ls",
+    options: ["Approve", "Deny"],
+    toolCallId: "inner-1",
+    parentToolCallId: "eval-1",
+  });
+  pending.addApproval({
+    id: "a2",
+    title: "Allow tool: bash\nCommand: pwd",
+    options: ["Approve", "Deny"],
+    toolCallId: "inner-2",
+    parentToolCallId: "eval-1",
+  });
+
+  // Expect both approvals to land on the enclosing Eval card.
+  expect(pending.snapshot().approvals.map((a) => a.toolCallId)).toEqual(["eval-1", "eval-1"]);
+});
+
 test("cancelApprovals cancels each open approval once and leaves other requests", () => {
   const responses: unknown[] = [];
   const pending = new PendingRequests(

@@ -287,7 +287,6 @@ test("only a select omp flags as an approval becomes one, whatever its text", ()
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
         toolCallId: undefined,
-        toolName: "bash",
       },
     ],
   });

@@ -97,3 +97,31 @@ test("advisor catch-up start requires a list of advisor names and end accepts it
     decodeOmpEvent({ type: "advisor_catchup_start", advisors: ["security", 1] }, logger),
   ).toBeUndefined();
 });
+
+test("a select request accepts optional approval flags and call ids, dropping malformed ones", () => {
+  // Build a minimal valid select UI request to vary optional approval fields on.
+  const logger = fakeLogger();
+  const base = {
+    type: "extension_ui_request",
+    method: "select",
+    id: "req-1",
+    title: "Allow tool: bash",
+    options: ["Approve", "Deny"],
+  };
+
+  // Plain selects and approvals with optional string call ids pass.
+  expect(decodeOmpEvent(base, logger)).toBeDefined();
+  expect(
+    decodeOmpEvent(
+      { ...base, approval: true, toolCallId: "inner", parentToolCallId: "eval-1" },
+      logger,
+    ),
+  ).toBeDefined();
+
+  // Non-boolean approval markers or non-string call ids are rejected at the boundary.
+  expect(decodeOmpEvent({ ...base, approval: "yes" }, logger)).toBeUndefined();
+  expect(decodeOmpEvent({ ...base, approval: true, toolCallId: 42 }, logger)).toBeUndefined();
+  expect(
+    decodeOmpEvent({ ...base, approval: true, parentToolCallId: null }, logger),
+  ).toBeUndefined();
+});

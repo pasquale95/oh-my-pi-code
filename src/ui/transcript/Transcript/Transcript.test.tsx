@@ -235,7 +235,6 @@ test("places matched approvals on their tool and keeps unmatched requests answer
       {
         requestId: "matched",
         toolCallId: "second",
-        toolName: "bash",
         title: "Allow tool: bash\nReason: explicit policy\nCommand: printf second",
         options: ["Approve", "Deny"],
       },

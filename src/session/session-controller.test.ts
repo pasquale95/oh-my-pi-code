@@ -2967,7 +2967,6 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
         toolCallId: "tc1",
-        toolName: "bash",
       },
     ]);
   });
@@ -2989,7 +2988,6 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         requestId: "req-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
-        toolName: "bash",
       },
     ]);
   });
@@ -3074,7 +3072,6 @@ describe("SessionController — approvals (pass-through, never a decision)", () 
         requestId: "req-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
-        toolName: "bash",
       },
     ]);
   });
