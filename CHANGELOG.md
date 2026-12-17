@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool approval always shows on the card of the call it gates, also for parallel calls with the same arguments, and an approval for a call made from Eval shows on the Eval card ([#5](https://github.com/pasquale95/oh-my-pi-code/issues/5)).
+
 ## [1.0.5] - 2026-12-16
 
 ### Added

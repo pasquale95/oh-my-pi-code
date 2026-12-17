@@ -68,7 +68,6 @@ function buildLifecycle(responses: Record<string, unknown>) {
   const btw = new BtwStore((delta) => deltas.push(delta), logger);
   const pendingRequests = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     () => {},
     () => {},
     () => {},

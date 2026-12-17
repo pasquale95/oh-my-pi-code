@@ -52,15 +52,13 @@ export class PendingRequests {
   /**
    * Creates a session-scoped request owner.
    *
-   * @param approvals correlates approval cards to active tools
-   * @param activeTools supplies the current active tool calls
+   * @param approvals correlates approval cards to tool calls
    * @param sendResponse answers a CLI request
    * @param emit publishes request-state deltas
    * @param warn records invalid or stale webview answers
    */
   constructor(
     private readonly approvals: ApprovalRouter,
-    private readonly activeTools: () => Parameters<ApprovalRouter["attach"]>[1],
     private readonly sendResponse: (response: RpcExtensionUIResponse) => void,
     private readonly emit: (delta: HostDelta) => void,
     private readonly warn: (message: string) => void,
@@ -95,14 +93,7 @@ export class PendingRequests {
       this.sendResponse({ type: "extension_ui_response", id: request.id, cancelled: true });
       return;
     }
-    // Tool calls held by other open approvals cannot own this one.
-    const claimed = new Set<string>();
-    for (const approval of this.#approvals.values()) {
-      if (approval.toolCallId !== undefined) {
-        claimed.add(approval.toolCallId);
-      }
-    }
-    const attachment = this.approvals.attach(request, this.activeTools(), claimed);
+    const attachment = this.approvals.attach(request);
     this.#approvals.set(request.id, {
       requestId: request.id,
       title: request.title,

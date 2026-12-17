@@ -88,7 +88,6 @@ function buildRouter(
   const errors: string[] = [];
   const pendingRequests = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     () => {},
     (delta) => deltas.push(delta),
     () => {},

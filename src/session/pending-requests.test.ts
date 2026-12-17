@@ -13,7 +13,6 @@ test("clears every session-scoped request and cancels each pending CLI request o
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -40,7 +39,6 @@ test("a second answer, an unknown id and an unoffered option send nothing", () =
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -60,7 +58,6 @@ test("cancelApproval dismisses one approval once and picks no option", () => {
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -78,27 +75,23 @@ test("cancelApproval dismisses one approval once and picks no option", () => {
   expect(responses.at(-1)).toEqual({ type: "extension_ui_response", id: "a2", value: "Allow" });
 });
 
-test("an approval keeps a tool call to itself once it claims it", () => {
-  const tools = [
-    { toolCallId: "tc1", name: "bash", args: { command: "ls" } },
-    { toolCallId: "tc2", name: "bash", args: { command: "ls -la" } },
-  ];
+test("parallel approvals each land on the call omp names", () => {
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => tools,
     () => {},
     () => {},
     () => {},
   );
-  const request = (id: string, command: string) => ({
+  const request = (id: string, toolCallId: string) => ({
     id,
-    title: `Allow tool: bash\nCommand: ${command}`,
+    title: "Allow tool: bash\nCommand: ls",
     options: ["Approve", "Deny"],
+    toolCallId,
   });
 
-  // Each approval lands on the call that shows its command.
-  pending.addApproval(request("a1", "ls -la"));
-  pending.addApproval(request("a2", "ls"));
+  // Identical titles no longer matter: each approval carries its own call id.
+  pending.addApproval(request("a1", "tc2"));
+  pending.addApproval(request("a2", "tc1"));
 
   expect(pending.snapshot().approvals.map((a) => a.toolCallId)).toEqual(["tc2", "tc1"]);
 });
@@ -107,7 +100,6 @@ test("cancelApprovals cancels each open approval once and leaves other requests"
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -126,7 +118,6 @@ test("a replayed form frame with the same id neither cancels nor re-publishes th
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -145,7 +136,6 @@ test("a different form id supersedes the held card with one cancellation", () =>
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},
@@ -162,7 +152,6 @@ test("a deck asks each named card as yes/no and sends booleans, leaving skipped 
   const responses: unknown[] = [];
   const pending = new PendingRequests(
     new ApprovalRouter(),
-    () => [],
     (response: RpcExtensionUIResponse) => responses.push(response),
     () => {},
     () => {},

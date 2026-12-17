@@ -175,7 +175,6 @@ export class SessionController implements Disposable {
     this.#exitSubscription = client.onExit((info) => this.#lifecycle.handleExit(info));
     this.#pendingRequests = new PendingRequests(
       approvals,
-      () => Array.from(transcript.activeTools.values()),
       (response) => client.sendResponse(response),
       (delta) => this.#emit(delta),
       (message) => logger.warn(message),
