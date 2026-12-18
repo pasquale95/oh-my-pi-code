@@ -36,6 +36,22 @@ test("advisor notes survive live delivery and history reload without exposing hi
   expect(store.entries).toEqual([{ ...live!, id: store.entries[0]!.id }]);
 });
 
+test("a /btw prompt sent to the main agent renders as a user message", () => {
+  const inject = {
+    role: "custom",
+    customType: "btw-inject",
+    display: true,
+    attribution: "user",
+    content: "Fix the build first.",
+    timestamp: 1000,
+  };
+  const store = new TranscriptStore();
+  store.rehydrate([inject, { ...inject, display: false }]);
+  expect(store.entries).toMatchObject([
+    { type: "message", message: { role: "user", content: "Fix the build first." } },
+  ]);
+});
+
 describe("TranscriptStore skills", () => {
   const skillRead = (path: string, text: string, isError = false) => ({
     role: "toolResult",

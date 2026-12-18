@@ -272,8 +272,17 @@ function wireMessageFromAgentMessage(message: unknown): WireMessage | undefined 
         timestamp,
       };
     case "custom": {
-      // Show visible user-invoked skills as their invocation.
-      // Other custom messages stay out of the transcript.
+      // Show visible user-invoked skills as their invocation, and a /btw prompt sent to the
+      // main agent as the user's own message. Other custom messages stay out of the transcript.
+
+      // A /btw prompt carries the user's words, so it renders like any user message.
+      if (message.customType === "btw-inject" && message.display !== false) {
+        return {
+          role: "user",
+          content: isValidContent(message.content) ? message.content : "",
+          timestamp,
+        };
+      }
 
       // Retrieve the skill invocation text.
       const skillInvocationText = titleTextFromSkillPrompt({
