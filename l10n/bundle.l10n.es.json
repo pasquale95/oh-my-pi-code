@@ -547,6 +547,9 @@
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "Pulsa {0}, {1}, {2} o {3} para moverte al panel de ese lado.",
   "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "Escribe {0} y una pregunta para preguntar aparte. El agente sigue trabajando y {1} en el dock reabre tus preguntas laterales.",
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "En el cuadro de mensaje, pulsa {0} para recorrer el nivel de pensamiento hasta Automático y volver a Desactivado.",
+  "No model": "Sin modelo",
+  "Paused": "En pausa",
+  "Quota exhausted": "Cuota agotada",
   "Plan": "Plan",
   "Open plan": "Abrir plan",
   "The agent explores and writes a plan for your approval before it edits.": "El agente explora y escribe un plan para tu aprobación antes de editar."

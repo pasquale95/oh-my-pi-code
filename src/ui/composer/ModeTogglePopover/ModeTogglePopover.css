@@ -61,10 +61,13 @@
   min-width: 0;
 }
 
+/* In a narrow sidebar the advisor's model wraps under the title instead of squeezing it. */
 .omp-mode-toggle-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
+  min-width: 0;
   color: var(--omp-fg);
   font-weight: 500;
 }
@@ -73,6 +76,56 @@
   color: var(--omp-description-fg);
   font-size: 0.85em;
   line-height: 1.5;
+}
+
+/* An advisor's model card is compact so it fits the title line without growing the row. */
+.omp-mode-toggle-row .omp-control-group {
+  height: auto;
+  font-weight: normal;
+}
+
+.omp-mode-toggle-row .omp-fixed-pill {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* The shared divider reaches into the pill's usual padding, which the compact card does not have. */
+.omp-mode-toggle-row .omp-pill-divider {
+  margin: 2px 6px;
+}
+
+.omp-advisor-status {
+  flex: none;
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+/* Several advisors each take a line: name first, then the model card or status. */
+.omp-advisor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.omp-advisor-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.omp-advisor-list-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.85em;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Shared switches retain the same shape and focus treatment in both cards. */

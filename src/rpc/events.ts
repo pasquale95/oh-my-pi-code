@@ -64,8 +64,8 @@ const EVENT_HANDLING = {
   retry_fallback_applied: null,
   // The fallback model completed the retried request.
   retry_fallback_succeeded: null,
-  // The active model changed.
-  model_changed: null,
+  // The active model changed, or a model discovered late gave an advisor its model.
+  model_changed: () => true,
   // The set of configuration warnings changed.
   config_warnings_changed: null,
   // The advisor's accumulated cost changed.
