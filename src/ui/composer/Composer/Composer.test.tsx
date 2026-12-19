@@ -748,31 +748,33 @@ describe("Composer integration", () => {
     ]);
   });
 
-  test("sets Fast availability from the active model", () => {
-    // Render a composer with an unavailable Fast mode.
+  test("disables Fast where omp reports no support, but never while Fast shows on", () => {
+    // Arrange: a model without Fast support, with Fast left on from the previous model.
     const store = createStore({
-      sessionState: {
-        model: { id: "deepseek-v3", provider: "deepseek", api: "openai-completions" },
-      } as never,
+      sessionState: settledSession({ fastModeSupported: false, fastModeEnabled: true }),
+      activeModeToggles: ["fast"],
     });
     render(<Composer store={store} />);
     fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
-    expect((screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement).disabled).toBe(true);
+    const fast = () => screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement;
+    expect(fast().disabled).toBe(false);
 
+    // Act: `/fast off` turns the switch off before any new state arrives.
+    act(() =>
+      store.handleMessage({ kind: "delta", delta: { kind: "activeModeToggles", value: [] } }),
+    );
+
+    // Assert: now off on an unsupported model, the switch is disabled.
+    expect(fast().disabled).toBe(true);
+
+    // A model omp reports as supported enables it again.
     act(() =>
       store.handleMessage({
         kind: "delta",
-        delta: {
-          kind: "sessionState",
-          value: {
-            model: { id: "gpt-5", provider: "openai", api: "openai-responses" },
-          } as never,
-        },
+        delta: { kind: "sessionState", value: settledSession({ fastModeSupported: true }) },
       }),
     );
-    expect((screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(fast().disabled).toBe(false);
   });
 
   test("initializes hooks before the first snapshot and preserves a draft across icon refreshes", () => {

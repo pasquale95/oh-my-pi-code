@@ -42,7 +42,7 @@ src/
 ├── session/       session logic and the authoritative state; no editor, no process
 ├── ide/           the only layer that imports vscode: adapters for the editor API
 └── ui/            the React chat view and settings page, browser only
-scripts/js/        layer check, manifest settings generator, package content check, tool-card renderer bundler
+scripts/js/        layer check, manifest settings generator, package content check, Node shims for Bun globals in omp code
 test/               shared test setup, fakes and fixtures
 ```
 

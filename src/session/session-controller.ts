@@ -635,6 +635,10 @@ export class SessionController implements Disposable {
    * @param text the notice to show
    */
   #showNotice(text: string): void {
+    // A closed or exited connection publishes nothing more.
+    if (this.#lifecycle.isInactive()) {
+      return;
+    }
     const entry = this.transcript.appendNotice(text, { kind: "command" });
     this.#emit({ kind: "entriesAppended", entries: [entry] });
   }

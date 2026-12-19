@@ -54,7 +54,7 @@ const stylesOptions = {
 };
 
 /** Copies the static assets required by the webview into its output directory. */
-async function copyStaticAssets() {
+function copyStaticAssets() {
   const outDir = path.join(root, "dist/webview");
   mkdirSync(outDir, { recursive: true });
   // omp publishes the tool-card renderer as one browser script that injects its own styles.
@@ -105,7 +105,7 @@ async function copyStaticAssets() {
 
 /** Builds the extension and webview, or watches their inputs for changes. */
 async function run() {
-  await copyStaticAssets();
+  copyStaticAssets();
   const allOptions = [extensionOptions, webviewOptions, settingsPageOptions, stylesOptions];
   if (watch) {
     const contexts = await Promise.all(allOptions.map((options) => context(options)));

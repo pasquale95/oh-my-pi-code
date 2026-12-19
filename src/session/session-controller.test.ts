@@ -2893,18 +2893,6 @@ describe("SessionController — live transcript events", () => {
     expect(controller.snapshot().activeModeToggles).toEqual([]);
   });
 
-  test("'Fast mode is unavailable' output marks fast unavailable without toggling it on", async () => {
-    const { controller, transport } = await connectedHarness();
-
-    transport.emitFrame({
-      type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
-    });
-
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
-    expect(controller.snapshot().activeModeToggles).toEqual([]);
-  });
-
   test("'Computer use is unavailable' output marks computer unavailable", async () => {
     const { controller, transport } = await connectedHarness();
 
@@ -2920,9 +2908,9 @@ describe("SessionController — live transcript events", () => {
     const { controller, transport } = await connectedHarness();
     transport.emitFrame({
       type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
+      text: "Computer use is unavailable in this session.",
     });
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
 
     const result = controller.setModel("p1", "m2");
     await waitForCommand(transport, "set_model");
@@ -2953,9 +2941,9 @@ describe("SessionController — live transcript events", () => {
     const { controller, transport } = await connectedHarness();
     transport.emitFrame({
       type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
+      text: "Computer use is unavailable in this session.",
     });
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
 
     const result = controller.setThinkingLevel("high");
     await waitForCommand(transport, "set_thinking_level");
@@ -2963,7 +2951,7 @@ describe("SessionController — live transcript events", () => {
     await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
     await result;
 
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
   });
 
   test("an unrecognized event type is silently ignored, never thrown", async () => {

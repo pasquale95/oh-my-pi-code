@@ -33,7 +33,7 @@ test("switching to a model clears the previous model's unavailable toggles", () 
     fastModeEnabled: false,
     model: { id: "old" },
   } as RpcSessionState);
-  commands.applyModeOutput("Fast mode is unavailable for the current model.");
+  commands.applyModeOutput("Computer use is unavailable in this session.");
   deltas.length = 0;
 
   commands.apply({

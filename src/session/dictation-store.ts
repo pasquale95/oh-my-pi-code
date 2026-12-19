@@ -86,7 +86,7 @@ export class DictationStore {
     this.#hasRecorded = false;
     this.#set({ captureId, state: "starting", text: "" });
 
-    // omp refuses some starts, such as a disabled speech-to-text, before it creates the capture, so
+    // omp refuses some starts, such as one with no input device, before it creates the capture, so
     // only this reply reports them. An end frame that came first has already settled the capture.
     try {
       await this.send({ type: "dictation_start", captureId }, DICTATION_TIMEOUT_MS);

@@ -58,9 +58,6 @@ function reportsStateMode(text: string): boolean {
  * @returns the toggle id reported unavailable, or undefined for unrelated output
  */
 function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
-  if (text.startsWith("Fast mode is unavailable for the current model.")) {
-    return "fast";
-  }
   if (text.startsWith("Computer use is unavailable in this session.")) {
     return "computer";
   }
@@ -225,15 +222,15 @@ export class SessionCommands {
     }
     this.#sessionState = sessionState;
     this.emit({ kind: "sessionState", value: sessionState });
-    this.#setToggle("fast", sessionState.fastModeEnabled);
-    // An omp older than 19.8.3 sends none of these fields, so they may be absent at runtime.
+    // Older omp releases omit these fields, so they may be absent at runtime.
+    this.#setToggle("fast", sessionState.fastModeEnabled === true);
     this.#setToggle(
       "advisor",
       sessionState.advisorEnabled === true &&
         sessionState.advisors?.some((advisor) => advisor.model) === true,
     );
-    this.#setToggle("extendedContext", sessionState.extendedContextEnabled);
-    this.#setToggle("computer", sessionState.computerActive);
+    this.#setToggle("extendedContext", sessionState.extendedContextEnabled === true);
+    this.#setToggle("computer", sessionState.computerActive === true);
     this.#resetUnavailableToggles(sessionState.model?.id);
   }
 

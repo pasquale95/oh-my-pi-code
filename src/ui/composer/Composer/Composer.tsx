@@ -26,7 +26,6 @@ import { SessionTreePopover } from "../SessionTreePopover/SessionTreePopover";
 import { SideQuestionPopover } from "../SideQuestionPopover/SideQuestionPopover";
 import { continueList } from "../helpers/continue-list";
 import { withExtensionCommands } from "../helpers/extension-commands";
-import { isFastModeSupported } from "../helpers/mode-toggle-availability";
 import { useCompletionPalette } from "../hooks/use-completion-palette";
 import { useComposerDraft } from "../hooks/use-composer-draft";
 import { usePromptHistory } from "../hooks/use-prompt-history";
@@ -298,15 +297,13 @@ export const Composer = memo(function Composer({
     subagentId === undefined && !isTopicMode,
   );
   const unavailableModeToggles = useMemo((): readonly ModeToggleId[] => {
-    // Disable Fast only when neither the model nor CLI already defines its availability.
-    if (
-      isFastModeSupported(sessionState?.model) ||
-      unavailableModeTogglesFromCli.includes("fast")
-    ) {
+    // omp reports whether Fast changes requests for this model; while Fast shows on, the switch
+    // stays usable so the user can turn it off.
+    if (sessionState?.fastModeSupported !== false || activeModeToggles.includes("fast")) {
       return unavailableModeTogglesFromCli;
     }
     return [...unavailableModeTogglesFromCli, "fast"];
-  }, [sessionState?.model, unavailableModeTogglesFromCli]);
+  }, [sessionState?.fastModeSupported, activeModeToggles, unavailableModeTogglesFromCli]);
 
   // The branch and tree picker belongs to the session it opened on, so a session change closes it.
   const sessionId = sessionState?.sessionId;
