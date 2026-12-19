@@ -549,5 +549,8 @@
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "Drücken Sie im Nachrichtenfeld {0}, um die Denkstufe über Automatisch bis wieder Aus durchzuschalten.",
   "No model": "Kein Modell",
   "Paused": "Pausiert",
-  "Quota exhausted": "Kontingent erschöpft"
+  "Quota exhausted": "Kontingent erschöpft",
+  "Plan": "Plan",
+  "Open plan": "Plan öffnen",
+  "The agent explores and writes a plan for your approval before it edits.": "Der Agent erkundet den Code und schreibt einen Plan zur Freigabe, bevor er etwas ändert."
 }

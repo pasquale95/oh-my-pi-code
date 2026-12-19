@@ -12,19 +12,22 @@ import { splitApprovalTitle } from "../helpers/approval-title";
  * command or file involved, and one button per choice omp offers. The
  * agent stays paused until one is pressed or the card is dismissed with its
  * close button or Escape; the buttons lock after the first answer so a
- * double click sends a single one.
+ * double click sends a single one. A plan approval also opens its plan file,
+ * so the plan can be read in full and edited before it is approved.
  *
- * @param props the approval, its answer callback and its dismiss callback
+ * @param props the approval, its answer, dismiss and file-open callbacks
  * @returns the approval card
  */
 export function ApprovalCard({
   approval,
   onAnswer,
   onCancel,
+  onOpenFile,
 }: {
   approval: PendingApproval;
   onAnswer: (value: string) => void;
   onCancel: () => void;
+  onOpenFile: (path: string) => void;
 }): ReactNode {
   // Lock every button once an answer has been sent.
   const [answered, setAnswered] = useState(false);
@@ -35,6 +38,7 @@ export function ApprovalCard({
 
   // Keep bash command lines together while rendering all content as text.
   const { toolLine, detailLines, command } = splitApprovalTitle(approval.title);
+  const { planFilePath } = approval;
   return (
     <div
       className="omp-approval-card"
@@ -78,12 +82,23 @@ export function ApprovalCard({
         </div>
       ) : null}
       <div className="omp-approval-actions">
+        {/* Opening the plan answers nothing, so the approval keeps waiting for a choice. */}
+        {planFilePath !== undefined ? (
+          <button
+            type="button"
+            className="omp-secondary-button omp-approval-open-plan"
+            onClick={() => onOpenFile(planFilePath)}
+          >
+            <Icon name="go-to-file" />
+            {l10n.t("Open plan")}
+          </button>
+        ) : null}
         {approval.options.map((option) => (
           <button
             key={option}
             type="button"
             className={
-              option === "Approve" || option === "Approve Once"
+              option === "Approve" || option === "Approve Once" || option === "Approve and execute"
                 ? "omp-primary-button"
                 : "omp-secondary-button"
             }

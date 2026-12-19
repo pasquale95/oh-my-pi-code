@@ -549,5 +549,8 @@
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "Nella casella del messaggio, premi {0} per scorrere il livello di pensiero fino ad Automatico e tornare a Disattivato.",
   "No model": "Nessun modello",
   "Paused": "In pausa",
-  "Quota exhausted": "Quota esaurita"
+  "Quota exhausted": "Quota esaurita",
+  "Plan": "Piano",
+  "Open plan": "Apri piano",
+  "The agent explores and writes a plan for your approval before it edits.": "L'agente esplora e scrive un piano da approvare prima di modificare."
 }

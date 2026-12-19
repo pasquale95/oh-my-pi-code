@@ -549,5 +549,8 @@
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "メッセージ欄で {0} を押すと、思考レベルを自動まで順に切り替え、次はオフに戻ります。",
   "No model": "モデルなし",
   "Paused": "一時停止中",
-  "Quota exhausted": "クォータ上限"
+  "Quota exhausted": "クォータ上限",
+  "Plan": "プラン",
+  "Open plan": "プランを開く",
+  "The agent explores and writes a plan for your approval before it edits.": "エージェントは編集する前に調査し、承認用のプランを作成します。"
 }

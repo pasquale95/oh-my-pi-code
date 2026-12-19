@@ -69,7 +69,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * @param onSend called when the user sends the draft
  * @param store used to fetch the catalog and invoke host commands
  * @param activeModeToggles the tracked boolean toggles currently on
- *   (advisor/fast/extended context/computer) — see ModeToggleId's own doc comment
+ *   (plan/advisor/fast/extended context/computer) — see ModeToggleId's own doc comment
  * @param unavailableModeToggles toggles the CLI has reported unavailable for the
  *   active model — ModeTogglePopover disables their switch
  * @param disabled whether the model, thinking and mode controls are unavailable

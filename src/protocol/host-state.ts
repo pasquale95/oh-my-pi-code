@@ -14,14 +14,12 @@ import type {
 } from "./omp";
 
 /**
- * The independent boolean slash-command toggles this host can drive and
- * track. `/plan`, `/vibe`, `/goal` also exist in omp but are TUI-only
- * (no text-mode `handle`) and unreachable over this extension's RPC
- * channel — deliberately excluded. Unlike those three, these five have
- * no interlock in omp: any subset can be active at once. `/vision` has
- * three states (on/off/auto), not a boolean, so it is excluded too.
+ * The boolean slash-command toggles this host can drive and track, each
+ * reported by a `get_state` field. `/vibe` and `/goal` also exist in omp but
+ * are TUI-only and unreachable over this extension's RPC channel. `/vision`
+ * has three states (on/off/auto), not a boolean, so it is excluded too.
  */
-export type ModeToggleId = "advisor" | "fast" | "extendedContext" | "computer";
+export type ModeToggleId = "plan" | "advisor" | "fast" | "extendedContext" | "computer";
 
 /**
  * What a transcript notice the extension adds outside the conversation
@@ -231,6 +229,8 @@ export interface PendingApproval {
   readonly options: readonly string[];
   // Tool call associated with the approval, when omp names one.
   readonly toolCallId?: string;
+  // Absolute path of the plan a plan approval asks about, which the user can open and edit first.
+  readonly planFilePath?: string;
 }
 
 /**

@@ -549,5 +549,8 @@
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "在消息框中按 {0} 可循环切换思考级别，经过自动后再回到关闭。",
   "No model": "无模型",
   "Paused": "已暂停",
-  "Quota exhausted": "配额已用尽"
+  "Quota exhausted": "配额已用尽",
+  "Plan": "计划",
+  "Open plan": "打开计划",
+  "The agent explores and writes a plan for your approval before it edits.": "代理会先探索并编写计划，经你批准后再进行编辑。"
 }

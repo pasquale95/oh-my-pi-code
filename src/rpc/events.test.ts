@@ -117,11 +117,17 @@ test("a select request accepts optional approval flags and call ids, dropping ma
       logger,
     ),
   ).toBeDefined();
+  expect(
+    decodeOmpEvent({ ...base, approval: true, planFilePath: "/home/me/PLAN.md" }, logger),
+  ).toBeDefined();
 
   // Non-boolean approval markers or non-string call ids are rejected at the boundary.
   expect(decodeOmpEvent({ ...base, approval: "yes" }, logger)).toBeUndefined();
   expect(decodeOmpEvent({ ...base, approval: true, toolCallId: 42 }, logger)).toBeUndefined();
   expect(
     decodeOmpEvent({ ...base, approval: true, parentToolCallId: null }, logger),
+  ).toBeUndefined();
+  expect(
+    decodeOmpEvent({ ...base, approval: true, planFilePath: { path: "/x" } }, logger),
   ).toBeUndefined();
 });

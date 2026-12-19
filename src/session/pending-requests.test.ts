@@ -35,6 +35,38 @@ test("clears every session-scoped request and cancels each pending CLI request o
   ]);
 });
 
+test("a plan approval keeps its plan path, and an empty path opens nothing", () => {
+  // Arrange: tracked approvals with a plan path and with an empty one.
+  const pending = new PendingRequests(
+    new ApprovalRouter(),
+    () => {},
+    () => {},
+    () => {},
+  );
+
+  // Act: omp asks for both plan approvals.
+  pending.addApproval({
+    id: "plan-1",
+    title: "Approve plan",
+    options: ["Approve and execute", "Refine plan"],
+    approval: true,
+    planFilePath: "/home/me/PLAN.md",
+  });
+  pending.addApproval({
+    id: "plan-2",
+    title: "Approve plan",
+    options: ["Approve and execute", "Refine plan"],
+    approval: true,
+    planFilePath: "",
+  });
+
+  // Assert: only the real path reaches the webview.
+  expect(pending.snapshot().approvals.map((approval) => approval.planFilePath)).toEqual([
+    "/home/me/PLAN.md",
+    undefined,
+  ]);
+});
+
 test("a second answer, an unknown id and an unoffered option send nothing", () => {
   const responses: unknown[] = [];
   const pending = new PendingRequests(

@@ -549,5 +549,8 @@
   "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "В поле сообщения нажмите {0}, чтобы переключать уровень рассуждения по кругу через Авто и обратно на Выкл.",
   "No model": "Нет модели",
   "Paused": "Приостановлен",
-  "Quota exhausted": "Квота исчерпана"
+  "Quota exhausted": "Квота исчерпана",
+  "Plan": "План",
+  "Open plan": "Открыть план",
+  "The agent explores and writes a plan for your approval before it edits.": "Агент изучает код и пишет план на утверждение, прежде чем что-то менять."
 }

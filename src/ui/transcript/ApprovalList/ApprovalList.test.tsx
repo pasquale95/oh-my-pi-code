@@ -26,6 +26,32 @@ describe("ApprovalList", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  test("clicking Open plan sends only an openFile intent for the plan", () => {
+    // Arrange: a pending plan approval.
+    const store = fakeStore();
+    render(
+      <ApprovalList
+        approvals={[
+          {
+            requestId: "plan-1",
+            title: 'Approve plan "Refactor" and start implementation?',
+            options: ["Approve and execute", "Refine plan"],
+            planFilePath: "/home/me/.omp/session/PLAN.md",
+          },
+        ]}
+        store={store as never}
+      />,
+    );
+
+    // Act: open the plan.
+    fireEvent.click(screen.getByRole("button", { name: "Open plan" }));
+
+    // Assert: the plan file opens and the approval gets no answer.
+    expect(store.sentIntents).toEqual([
+      { kind: "openFile", path: "/home/me/.omp/session/PLAN.md" },
+    ]);
+  });
+
   test("clicking Approve sends an answerApproval intent with the chosen label", () => {
     const store = fakeStore();
     render(<ApprovalList approvals={[BASH_APPROVAL]} store={store as never} />);

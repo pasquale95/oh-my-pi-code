@@ -103,6 +103,7 @@ nav:
       - Tabs and split panes: guides/tabs-and-panes.md
       - Sessions: guides/sessions.md
       - Approvals and questions: guides/approvals-and-questions.md
+      - Plan mode: guides/plan-mode.md
       - Models and thinking: guides/models-and-thinking.md
       - Subagents: guides/subagents.md
       - Side questions: guides/side-questions.md

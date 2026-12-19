@@ -15,8 +15,8 @@ const MAX_AUTO_TITLE_ATTEMPTS = 3;
 /**
  * Reads Fast mode changes from omp's command output.
  *
- * The advisor, extended-context and computer toggles come from the session
- * state instead; see {@link reportsStateMode}. Unrecognized wording leaves the
+ * The other toggles come from the session state instead; see
+ * {@link reportsStateMode}. Unrecognized wording leaves the
  * indicator unchanged; explicit slash commands remain available to turn Fast off.
  *
  * @param text the command_output frame's text
@@ -39,10 +39,12 @@ function parseModeToggleChange(text: string): { id: ModeToggleId; enabled: boole
  * read the state again.
  *
  * @param text the command_output frame's text
- * @returns true for an advisor, extended-context or computer-use change
+ * @returns true for a plan, advisor, extended-context or computer-use change
  */
 function reportsStateMode(text: string): boolean {
   return (
+    text.startsWith("Plan mode on.") ||
+    text.startsWith("Plan mode off.") ||
     text.startsWith("Advisor ") ||
     text.startsWith("Extended context ") ||
     text.startsWith("Computer use enabled") ||
@@ -73,7 +75,7 @@ function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
 export class SessionCommands {
   #sessionState: RpcSessionState | undefined;
   /**
-   * Mirror of the four tracked boolean toggles — see ModeToggleId's doc
+   * Mirror of the tracked boolean toggles — see ModeToggleId's doc
    * comment. Every one is set from the session state whenever it arrives, so
    * they survive a webview reload; `fast` also follows its command output
    * between state reads.
@@ -202,7 +204,7 @@ export class SessionCommands {
   }
 
   /**
-   * Stores a fresh sessionState and reconciles the four mode toggles against
+   * Stores a fresh sessionState and reconciles the mode toggles against
    * the fields omp reports, which win over whatever the command output last
    * recorded. The advisor counts as on only while an advisor has a live model.
    *
@@ -223,6 +225,7 @@ export class SessionCommands {
     this.#sessionState = sessionState;
     this.emit({ kind: "sessionState", value: sessionState });
     // Older omp releases omit these fields, so they may be absent at runtime.
+    this.#setToggle("plan", sessionState.planModeEnabled === true);
     this.#setToggle("fast", sessionState.fastModeEnabled === true);
     this.#setToggle(
       "advisor",

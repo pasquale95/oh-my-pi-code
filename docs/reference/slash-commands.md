@@ -80,6 +80,7 @@ These commands change the model, its effort and the modes of the session.
 | `/switch` | Open the model list, like ++dollar++ |
 | `/model` | Show the current model |
 | `/effort [level]` | Show or set the thinking level |
+| `/plan [on, off or task]` | Turn plan mode on or off. With a task, turn it on and plan that task |
 | `/fast` | Turn fast service on or off |
 | `/ultrafast` | Turn Ultrafast service on or off, on supported OpenAI models |
 | `/slow` | Turn slow mode on or off: a cheaper, lower-priority service tier |

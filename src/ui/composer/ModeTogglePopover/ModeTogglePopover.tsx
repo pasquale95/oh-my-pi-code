@@ -59,7 +59,7 @@ function AdvisorModel({ advisor, store }: { advisor: AdvisorInfo; store: HostSto
 /**
  * Builds the catalog of every tracked toggle, in a fixed display order —
  * independent of which ones happen to be on, so the popover always lists
- * all four (unlike the dock chip, which only shows what's active).
+ * all tracked toggles (unlike the dock chip, which only shows what's active).
  *
  * @returns one entry per tracked toggle, in display order
  */
@@ -71,6 +71,15 @@ export function modeToggleDefs(): ReadonlyArray<{
   command: string;
 }> {
   return [
+    {
+      id: "plan",
+      label: l10n.t("Plan"),
+      description: l10n.t(
+        "The agent explores and writes a plan for your approval before it edits.",
+      ),
+      icon: "checklist",
+      command: "plan",
+    },
     {
       id: "advisor",
       label: l10n.t("Advisor"),
@@ -103,7 +112,7 @@ export function modeToggleDefs(): ReadonlyArray<{
 }
 
 /**
- * Lists every tracked boolean toggle (advisor/fast/extended-context/
+ * Lists every tracked boolean toggle (plan/advisor/fast/extended-context/
  * computer — see ModeToggleId's doc comment) as a titled row with an
  * iOS-style switch, mirroring ModelPopover/ThinkingPopover's
  * spawn-above-the-composer style. Sends the same `/<name> on` /
