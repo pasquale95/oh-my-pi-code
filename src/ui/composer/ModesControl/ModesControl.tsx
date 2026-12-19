@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import type { ModeToggleId } from "../../../protocol/host-state";
+import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { ModeTogglePopover, modeToggleDefs } from "../ModeTogglePopover/ModeTogglePopover";
@@ -13,6 +14,7 @@ import { ModeTogglePopover, modeToggleDefs } from "../ModeTogglePopover/ModeTogg
  *
  * @param activeModeToggles enabled mode toggles
  * @param unavailableModeToggles toggles unavailable for the current model
+ * @param advisors the advisors omp runs while its advisor setting is on
  * @param store forwards mode selections
  * @param disabled whether the mode popover cannot be opened
  * @param isOpen whether the mode popover is open
@@ -23,6 +25,7 @@ import { ModeTogglePopover, modeToggleDefs } from "../ModeTogglePopover/ModeTogg
 export function ModesControl({
   activeModeToggles,
   unavailableModeToggles,
+  advisors,
   store,
   disabled = false,
   isOpen,
@@ -31,6 +34,7 @@ export function ModesControl({
 }: {
   activeModeToggles: readonly ModeToggleId[];
   unavailableModeToggles: readonly ModeToggleId[];
+  advisors?: RpcSessionState["advisors"];
   store: HostStore;
   disabled?: boolean;
   isOpen: boolean;
@@ -78,6 +82,7 @@ export function ModesControl({
         <ModeTogglePopover
           activeModeToggles={activeModeToggles}
           unavailableModeToggles={unavailableModeToggles}
+          advisors={advisors}
           store={store}
           onClose={onClose}
         />

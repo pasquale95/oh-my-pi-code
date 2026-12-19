@@ -1041,6 +1041,10 @@ export class SessionController implements Disposable {
         await this.cycleThinkingLevel();
 
         return;
+      case "refreshSessionState":
+        await this.#commands.refresh();
+
+        return;
       case "requestModels": {
         const models = await this.getAvailableModels();
         this.#emitOutbound({

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
 import { afterEach, describe, expect, test } from "bun:test";
 import { Profiler, createRef, type RefObject } from "react";
@@ -269,6 +269,137 @@ describe("DockBar", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(4);
   });
 
+  test("the Advisor row puts a lone advisor's catalog model on its title line and keeps the description", async () => {
+    // Arrange: one running advisor on a model the catalog names.
+    const store = fakeStore();
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: true,
+        advisors: [
+          { name: "default", status: "running", model: { provider: "openai", id: "gpt-5.6" } },
+        ],
+      },
+      store,
+      ["advisor"],
+    );
+
+    // Act: open the Modes popover.
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    // Assert: the title line shows the catalog name without the advisor's name, and the description stays.
+    const title = document.querySelector(".omp-mode-toggle-title");
+    await waitFor(() =>
+      expect(title?.querySelector(".omp-fixed-pill")?.textContent).toContain("GPT-5.6"),
+    );
+    expect(title?.textContent).not.toContain("default");
+    expect(document.querySelector(".omp-advisor-list")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Modes" }).textContent).toContain(
+      "A second model reviews each turn",
+    );
+  });
+
+  test("a lone advisor that cannot review shows why beside its model on the title line", async () => {
+    // Arrange: one advisor that ran out of quota but keeps its model.
+    const store = fakeStore();
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: true,
+        advisors: [
+          {
+            name: "default",
+            status: "quota_exhausted",
+            model: { provider: "openai", id: "gpt-5.6" },
+          },
+        ],
+      },
+      store,
+      [],
+    );
+
+    // Act: open the Modes popover.
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    // Assert: the model and the reason share the title line.
+    const title = document.querySelector(".omp-mode-toggle-title");
+    await waitFor(() =>
+      expect(title?.querySelector(".omp-fixed-pill")?.textContent).toContain("GPT-5.6"),
+    );
+    expect(title?.querySelector(".omp-advisor-status")?.textContent).toBe("Quota exhausted");
+  });
+
+  test("the Advisor row names each advisor and says why one cannot review, even with the switch off", () => {
+    // Arrange: no advisor has a live model, so the switch is off while omp's setting is on.
+    const store = fakeStore();
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: true,
+        advisors: [
+          { name: "security", status: "no_model" },
+          { name: "style", status: "paused" },
+          { name: "perf", status: "error", model: { provider: "openai", id: "gpt-5.6-fast" } },
+        ],
+      },
+      store,
+      [],
+    );
+
+    // Act: open the Modes popover.
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    // Assert: each advisor has a named line with its reason, and the title line has no model.
+    const rows = [...document.querySelectorAll(".omp-advisor-list-row")];
+    expect(rows.map((row) => row.querySelector(".omp-advisor-list-name")?.textContent)).toEqual([
+      "security",
+      "style",
+      "perf",
+    ]);
+    expect(rows[0]?.textContent).toContain("No model");
+    expect(rows[1]?.textContent).toContain("Paused");
+    expect(rows[2]?.textContent).toContain("Error");
+    expect(rows[2]?.querySelector(".omp-fixed-pill")?.textContent).toContain("gpt-5.6-fast");
+    expect(document.querySelector(".omp-mode-toggle-title .omp-fixed-pill")).toBeNull();
+  });
+
+  test("the Advisor row hides the advisors while omp has the advisor off", () => {
+    // Arrange: omp still lists an advisor, but its advisor setting is off.
+    const store = fakeStore();
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: false,
+        advisors: [
+          { name: "default", status: "running", model: { provider: "openai", id: "gpt-5.6" } },
+        ],
+      },
+      store,
+      [],
+    );
+
+    // Act: open the Modes popover.
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    // Assert: only the title and description show.
+    expect(document.querySelector(".omp-mode-toggle-title .omp-control-group")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Modes" }).textContent).toContain(
+      "A second model reviews each turn",
+    );
+  });
+
+  test("opening the Modes popover reads omp's state again", () => {
+    // Arrange: a dock with no recorded intents.
+    const store = fakeStore();
+    renderDockBar(PLAIN_SESSION, store, []);
+
+    // Act: open the Modes popover.
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    // Assert: the popover asks the host for a fresh state, which advisor stops do not push.
+    expect(sentIntents(store)).toContainEqual({ kind: "refreshSessionState" });
+  });
+
   test("disabling the dock closes an open picker so it cannot send selections", () => {
     // Open the modes picker on a connected dock.
     const store = fakeStore();
@@ -287,7 +418,8 @@ describe("DockBar", () => {
     rerender(<DockBar {...props} disabled />);
     expect(screen.queryByRole("dialog", { name: "Modes" })).toBeNull();
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
-    expect(sentIntents(store)).toEqual([]);
+    // Opening read the state; closing sends nothing.
+    expect(sentIntents(store)).toEqual([{ kind: "refreshSessionState" }]);
   });
 
   test("a disabled dock keeps the read-only context dialog open while mutation controls stay disabled", () => {
@@ -356,7 +488,8 @@ describe("DockBar", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Fast" }));
 
-    expect(sentIntents(store)).toEqual([]);
+    // Only the state read from opening the popover is sent.
+    expect(sentIntents(store)).toEqual([{ kind: "refreshSessionState" }]);
   });
 
   test("a toggle not reported unavailable stays enabled even when another one is", () => {

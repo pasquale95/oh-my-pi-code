@@ -205,6 +205,7 @@ export type OmpEvent =
             | "rpc_frame_error"
             | "command_output"
             | "config_update"
+            | "model_changed"
             | "queue_update"
             | "session_settled"
             | "advisor_catchup_start"

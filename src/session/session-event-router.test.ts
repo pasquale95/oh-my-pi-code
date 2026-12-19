@@ -194,6 +194,19 @@ test("context usage follows completed messages while the agent keeps running", a
   expect(router.isStreaming()).toBe(true);
 });
 
+test("a changed model reads the state again, so an advisor that found its model shows it", async () => {
+  // Arrange: a router whose state reads succeed.
+  const { router, deltas } = buildRouter();
+
+  // Act: omp reports a changed model without its new state.
+  router.handle({ type: "model_changed" } as never);
+  await Promise.resolve();
+  await Promise.resolve();
+
+  // Assert: the fresh state is published.
+  expect(deltas.some((delta) => delta.kind === "sessionState")).toBe(true);
+});
+
 test("a finished Todo call that changes the plan reads it again; views and other tools do not", async () => {
   // omp publishes no state frame for a changed plan.
   const { router, deltas } = buildRouter();
