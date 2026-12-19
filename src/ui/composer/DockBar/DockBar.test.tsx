@@ -269,6 +269,69 @@ describe("DockBar", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(4);
   });
 
+  test("the Advisor row puts a lone advisor's model on its title line and keeps the description", () => {
+    const store = fakeStore();
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: true,
+        advisors: [
+          { name: "default", status: "running", model: { provider: "openai", id: "gpt-5.6-fast" } },
+        ],
+      },
+      store,
+      ["advisor"],
+    );
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    const title = document.querySelector(".omp-mode-toggle-title");
+    expect(title?.querySelector(".omp-fixed-pill")?.textContent).toContain("gpt-5.6-fast");
+    expect(title?.textContent).not.toContain("default");
+    expect(document.querySelector(".omp-advisor-list")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Modes" }).textContent).toContain(
+      "A second model reviews each turn",
+    );
+  });
+
+  test("the Advisor row names each advisor and says why one cannot review, even with the switch off", () => {
+    const store = fakeStore();
+    // No advisor has a live model, so the switch is off while omp's setting is on.
+    renderDockBar(
+      {
+        ...PLAIN_SESSION,
+        advisorEnabled: true,
+        advisors: [
+          { name: "security", status: "no_model" },
+          { name: "perf", status: "error", model: { provider: "openai", id: "gpt-5.6-fast" } },
+        ],
+      },
+      store,
+      [],
+    );
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    const rows = [...document.querySelectorAll(".omp-advisor-list-row")];
+    expect(rows.map((row) => row.querySelector(".omp-advisor-list-name")?.textContent)).toEqual([
+      "security",
+      "perf",
+    ]);
+    expect(rows[0]?.textContent).toContain("No model");
+    expect(rows[1]?.textContent).toContain("Error");
+    expect(rows[1]?.querySelector(".omp-fixed-pill")?.textContent).toContain("gpt-5.6-fast");
+    expect(document.querySelector(".omp-mode-toggle-title .omp-fixed-pill")).toBeNull();
+  });
+
+  test("the Advisor row keeps its description while omp has the advisor off", () => {
+    const store = fakeStore();
+    renderDockBar({ ...PLAIN_SESSION, advisorEnabled: false, advisors: [] }, store, []);
+    fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
+
+    expect(document.querySelector(".omp-mode-toggle-title .omp-control-group")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Modes" }).textContent).toContain(
+      "A second model reviews each turn",
+    );
+  });
+
   test("disabling the dock closes an open picker so it cannot send selections", () => {
     // Open the modes picker on a connected dock.
     const store = fakeStore();

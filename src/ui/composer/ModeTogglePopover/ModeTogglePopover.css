@@ -75,6 +75,45 @@
   line-height: 1.5;
 }
 
+/* An advisor's model card is compact so it fits the title line without growing the row. */
+.omp-mode-toggle-row .omp-control-group {
+  height: auto;
+  font-weight: normal;
+}
+
+.omp-mode-toggle-row .omp-fixed-pill {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.omp-advisor-status {
+  color: var(--omp-description-fg);
+  font-size: 0.85em;
+  font-weight: normal;
+}
+
+/* Several advisors each take a line: name first, then the model card or status. */
+.omp-advisor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.omp-advisor-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.omp-advisor-list-name {
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
 /* Shared switches retain the same shape and focus treatment in both cards. */
 .omp-ios-switch {
   flex: 0 0 auto;
