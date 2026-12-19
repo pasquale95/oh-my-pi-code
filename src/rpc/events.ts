@@ -178,6 +178,7 @@ const UI_METHOD_HANDLING = {
     (frame.approval === undefined || typeof frame.approval === "boolean") &&
     optionalString(frame.toolCallId) &&
     optionalString(frame.parentToolCallId) &&
+    optionalString(frame.planFilePath) &&
     (frame.optionDetails === undefined ||
       (Array.isArray(frame.optionDetails) &&
         frame.optionDetails.every(
