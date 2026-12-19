@@ -223,6 +223,20 @@ function renderDockBar(
 }
 
 /**
+ * Finds the title line of the Advisor row in the open Modes popover.
+ *
+ * @returns the title line, or null when the popover is closed
+ */
+function advisorTitle(): Element | null {
+  return (
+    screen
+      .queryByRole("switch", { name: "Advisor" })
+      ?.closest(".omp-mode-toggle-row")
+      ?.querySelector(".omp-mode-toggle-title") ?? null
+  );
+}
+
+/**
  * Retrieves the intents recorded by the fake store.
  *
  * @param store the fake host store
@@ -289,7 +303,7 @@ describe("DockBar", () => {
     fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
 
     // Assert: the title line shows the catalog name without the advisor's name, and the description stays.
-    const title = document.querySelector(".omp-mode-toggle-title");
+    const title = advisorTitle();
     await waitFor(() =>
       expect(title?.querySelector(".omp-fixed-pill")?.textContent).toContain("GPT-5.6"),
     );
@@ -323,7 +337,7 @@ describe("DockBar", () => {
     fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
 
     // Assert: the model and the reason share the title line.
-    const title = document.querySelector(".omp-mode-toggle-title");
+    const title = advisorTitle();
     await waitFor(() =>
       expect(title?.querySelector(".omp-fixed-pill")?.textContent).toContain("GPT-5.6"),
     );
