@@ -13,45 +13,41 @@ const MAINTENANCE_TIMEOUT_MS = 5 * 60_000;
 const MAX_AUTO_TITLE_ATTEMPTS = 3;
 
 /**
- * Reads boolean mode changes from omp's command output.
+ * Reads Fast mode changes from omp's command output.
  *
- * The RPC state has no fields for these toggles, so their indicators rely
- * on the CLI's feedback text. Unrecognized wording leaves the indicators
- * unchanged; explicit slash commands remain available to turn modes off.
+ * The advisor, extended-context and computer toggles come from the session
+ * state instead; see {@link reportsStateMode}. Unrecognized wording leaves the
+ * indicator unchanged; explicit slash commands remain available to turn Fast off.
  *
  * @param text the command_output frame's text
  * @returns the toggle id and its new state, or undefined for unrelated output
  */
 function parseModeToggleChange(text: string): { id: ModeToggleId; enabled: boolean } | undefined {
-  if (text.startsWith("Advisor enabled.")) {
-    return { id: "advisor", enabled: true };
-  }
-  if (
-    text.startsWith("Advisor disabled.") ||
-    text.startsWith("Advisor setting enabled, but no model")
-  ) {
-    return { id: "advisor", enabled: false };
-  }
   if (text.startsWith("Fast mode enabled.")) {
     return { id: "fast", enabled: true };
   }
   if (text.startsWith("Fast mode disabled.")) {
     return { id: "fast", enabled: false };
   }
-  if (text.startsWith("Extended context enabled.")) {
-    return { id: "extendedContext", enabled: true };
-  }
-  if (text.startsWith("Extended context disabled.")) {
-    return { id: "extendedContext", enabled: false };
-  }
-  if (text.startsWith("Computer use enabled")) {
-    return { id: "computer", enabled: true };
-  }
-  if (text.startsWith("Computer use disabled")) {
-    return { id: "computer", enabled: false };
-  }
 
   return undefined;
+}
+
+/**
+ * Tells whether a CLI reply changed a mode that omp reports in `get_state`.
+ * omp sends no state update after a slash command, so the reply is the cue to
+ * read the state again.
+ *
+ * @param text the command_output frame's text
+ * @returns true for an advisor, extended-context or computer-use change
+ */
+function reportsStateMode(text: string): boolean {
+  return (
+    text.startsWith("Advisor ") ||
+    text.startsWith("Extended context ") ||
+    text.startsWith("Computer use enabled") ||
+    text.startsWith("Computer use disabled")
+  );
 }
 
 /**
@@ -62,9 +58,6 @@ function parseModeToggleChange(text: string): { id: ModeToggleId; enabled: boole
  * @returns the toggle id reported unavailable, or undefined for unrelated output
  */
 function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
-  if (text.startsWith("Fast mode is unavailable for the current model.")) {
-    return "fast";
-  }
   if (text.startsWith("Computer use is unavailable in this session.")) {
     return "computer";
   }
@@ -80,13 +73,10 @@ function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
 export class SessionCommands {
   #sessionState: RpcSessionState | undefined;
   /**
-   * Best-effort mirror of the four tracked boolean toggles — see
-   * ModeToggleId's doc comment. Updated by parsing command_output text
-   * (the only signal omp's RPC protocol gives for advisor/
-   * extendedContext/computer) and, for `fast` specifically, reconciled
-   * against RpcSessionState.fastModeEnabled whenever it arrives, since
-   * that one field is authoritative and survives a webview reload that
-   * the text-parse path does not.
+   * Mirror of the four tracked boolean toggles — see ModeToggleId's doc
+   * comment. Every one is set from the session state whenever it arrives, so
+   * they survive a webview reload; `fast` also follows its command output
+   * between state reads.
    */
   #activeModeToggles = new Set<ModeToggleId>();
   /**
@@ -212,11 +202,9 @@ export class SessionCommands {
   }
 
   /**
-   * Stores a fresh sessionState and reconciles the `fast` toggle against its
-   * authoritative `fastModeEnabled` field — the one tracked toggle the RPC
-   * protocol actually reports, so it wins over whatever the text-parse path
-   * last recorded (e.g. after a webview reload, where the parse path has
-   * nothing to go on at all).
+   * Stores a fresh sessionState and reconciles the four mode toggles against
+   * the fields omp reports, which win over whatever the command output last
+   * recorded. The advisor counts as on only while an advisor has a live model.
    *
    * @param sessionState the fresh state from get_state
    */
@@ -234,7 +222,15 @@ export class SessionCommands {
     }
     this.#sessionState = sessionState;
     this.emit({ kind: "sessionState", value: sessionState });
-    this.#setToggle("fast", sessionState.fastModeEnabled);
+    // Older omp releases omit these fields, so they may be absent at runtime.
+    this.#setToggle("fast", sessionState.fastModeEnabled === true);
+    this.#setToggle(
+      "advisor",
+      sessionState.advisorEnabled === true &&
+        sessionState.advisors?.some((advisor) => advisor.model) === true,
+    );
+    this.#setToggle("extendedContext", sessionState.extendedContextEnabled === true);
+    this.#setToggle("computer", sessionState.computerActive === true);
     this.#resetUnavailableToggles(sessionState.model?.id);
   }
 
@@ -287,8 +283,9 @@ export class SessionCommands {
    * Applies the mode feedback carried by one command output frame.
    *
    * @param text the command output text
+   * @returns true when the reply changed a mode that only `get_state` reports
    */
-  applyModeOutput(text: string): void {
+  applyModeOutput(text: string): boolean {
     const change = parseModeToggleChange(text);
     if (change) {
       this.#setToggle(change.id, change.enabled);
@@ -299,6 +296,8 @@ export class SessionCommands {
     if (unavailable) {
       this.#setToggleUnavailable(unavailable);
     }
+
+    return reportsStateMode(text);
   }
 
   /**
@@ -335,6 +334,16 @@ export class SessionCommands {
         ),
       (result) => result !== null,
     );
+  }
+
+  /**
+   * Saves a handoff brief without calling a model. omp leaves the session
+   * unchanged, so there is no busy state and the transcript stays as it is.
+   *
+   * @returns the saved brief's path, or null when the session has no recorded task
+   */
+  async saveLocalHandoff(): Promise<ResponseDataFor<"handoff">> {
+    return this.client.send({ type: "handoff", local: true });
   }
 
   /**

@@ -192,18 +192,12 @@ sequenceDiagram
     X->>H: auth-broker token
     H-->>X: token
     X->>B: one authenticated request
-    alt accepted
-        B-->>X: ok
-    else rejected (401)
-        X->>B: restart the broker once
-        X->>H: auth-broker token
-        X->>B: one authenticated request
-    end
+    B-->>X: ok, or the start fails
 ```
 
 - The health route skips authentication, so it cannot verify a token.
-- Two windows starting their first broker at the same moment can write different tokens to the token file. The second start reads the file once it is stable.
-- If the check still fails, the start fails.
+- omp creates the token file under a lock, so windows that start their first broker at the same moment share one token.
+- If the check fails, the start fails.
 - The token is passed to the container as an environment variable with no value in the `create` command, taken from the `create` process's own environment, so it never appears in a command line or a log.
 
 ## Failures

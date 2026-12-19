@@ -17,8 +17,6 @@ const TOKEN_TIMEOUT_MS = 15_000;
 // How long the broker may take to print its listening line before the start fails.
 const LISTENING_TIMEOUT_MS = 15_000;
 const PROBE_TIMEOUT_MS = 5000;
-// The broker is started at most twice: the second start covers a token file written by a racing window.
-const MAX_STARTS = 2;
 
 // Runs the broker (arguments after `sh`) in the background. The wrapper leads its own process group
 // (it is spawned detached), so `kill -TERM 0` stops the broker and anything a launcher script
@@ -105,7 +103,8 @@ export class HostAuthBrokerAdapter implements AuthBrokerPort {
   }
 
   /**
-   * Starts the broker and checks its token, restarting once when the check answers 401.
+   * Starts the broker and checks its token. omp creates the token file under a lock, so brokers
+   * that start at the same moment share one token.
    *
    * @returns the verified endpoint
    * @throws AuthBrokerError when the start or the check fails
@@ -113,39 +112,31 @@ export class HostAuthBrokerAdapter implements AuthBrokerPort {
   async #establish(): Promise<BrokerEndpoint> {
     const spec = await this.locator.locate(this.cliPath());
 
-    // Each start reads the token again: a racing window may have rewritten the token file.
-    for (let start = 1; ; start++) {
-      // Disposal during an await above or in the previous round ends the start before any spawn.
+    // Disposal while the locator ran ends the start before any spawn.
+    this.#assertLive();
+    let status: number;
+    let endpoint: BrokerEndpoint;
+    try {
+      const port = await this.#start(spec);
+      endpoint = { port, token: await this.#readToken(spec) };
+      status = await this.#probe(endpoint);
       this.#assertLive();
-      let status: number;
-      let endpoint: BrokerEndpoint;
-      try {
-        const port = await this.#start(spec);
-        endpoint = { port, token: await this.#readToken(spec) };
-        status = await this.#probe(endpoint);
-        this.#assertLive();
-      } catch (error) {
-        this.#stop();
-        throw error;
-      }
-
-      // A 200 means the broker accepts the token.
-      if (status === 200) {
-        this.#ready = true;
-        this.logger.info(`auth broker listening on port ${endpoint.port}`);
-
-        return endpoint;
-      }
-
-      // Only 401 is worth a second start, and only once.
+    } catch (error) {
       this.#stop();
-      if (status !== 401 || start >= MAX_STARTS) {
-        throw new AuthBrokerError(
-          l10n.t("The auth broker rejected the request with status {0}.", status),
-        );
-      }
-      this.logger.warn("auth broker rejected the token; restarting it once");
+      throw error;
     }
+
+    // Anything but a 200 means the broker does not accept the token.
+    if (status !== 200) {
+      this.#stop();
+      throw new AuthBrokerError(
+        l10n.t("The auth broker rejected the request with status {0}.", status),
+      );
+    }
+    this.#ready = true;
+    this.logger.info(`auth broker listening on port ${endpoint.port}`);
+
+    return endpoint;
   }
 
   /**

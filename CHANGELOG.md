@@ -4,6 +4,17 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- `/handoff --local` saves a brief of the session to a file without calling a model, and the chat shows where it was saved ([#27](https://github.com/pasquale95/oh-my-pi-code/issues/27)).
+
+### Changed
+
+- The microphone shows whenever omp has dictation on and hides while it is off, so a click no longer fails with a popup. **Show dictation** is now on by default ([#15](https://github.com/pasquale95/oh-my-pi-code/issues/15)).
+- The Fast switch follows omp's own report of which models support Fast, and Fast left on for a model without it can still be turned off.
+- Side questions follow omp's `btw.inject` setting: the drafted prompt for the main agent appears only when that setting is on.
+- The Advisor, Extended context and Computer use switches follow omp's own state, so an advisor that omp turns on by default shows as on ([#9](https://github.com/pasquale95/oh-my-pi-code/issues/9)).
+
 ### Fixed
 
 - A tool approval always shows on the card of the call it gates, also for parallel calls with the same arguments, and an approval for a call made from Eval shows on the Eval card ([#5](https://github.com/pasquale95/oh-my-pi-code/issues/5)).

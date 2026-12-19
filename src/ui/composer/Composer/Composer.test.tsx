@@ -748,31 +748,33 @@ describe("Composer integration", () => {
     ]);
   });
 
-  test("sets Fast availability from the active model", () => {
-    // Render a composer with an unavailable Fast mode.
+  test("disables Fast where omp reports no support, but never while Fast shows on", () => {
+    // Arrange: a model without Fast support, with Fast left on from the previous model.
     const store = createStore({
-      sessionState: {
-        model: { id: "deepseek-v3", provider: "deepseek", api: "openai-completions" },
-      } as never,
+      sessionState: settledSession({ fastModeSupported: false, fastModeEnabled: true }),
+      activeModeToggles: ["fast"],
     });
     render(<Composer store={store} />);
     fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
-    expect((screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement).disabled).toBe(true);
+    const fast = () => screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement;
+    expect(fast().disabled).toBe(false);
 
+    // Act: `/fast off` turns the switch off before any new state arrives.
+    act(() =>
+      store.handleMessage({ kind: "delta", delta: { kind: "activeModeToggles", value: [] } }),
+    );
+
+    // Assert: now off on an unsupported model, the switch is disabled.
+    expect(fast().disabled).toBe(true);
+
+    // A model omp reports as supported enables it again.
     act(() =>
       store.handleMessage({
         kind: "delta",
-        delta: {
-          kind: "sessionState",
-          value: {
-            model: { id: "gpt-5", provider: "openai", api: "openai-responses" },
-          } as never,
-        },
+        delta: { kind: "sessionState", value: settledSession({ fastModeSupported: true }) },
       }),
     );
-    expect((screen.getByRole("switch", { name: "Fast" }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(fast().disabled).toBe(false);
   });
 
   test("initializes hooks before the first snapshot and preserves a draft across icon refreshes", () => {
@@ -1897,7 +1899,7 @@ describe("Composer side questions", () => {
 describe("Composer dictation", () => {
   test("after a mouse start, Enter in the focused message box stops and a fresh Enter sends", () => {
     // Arrange: the user clicks the microphone, which takes focus.
-    const store = createStore({ isDictationAvailable: true });
+    const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} showDictation />);
     const mic = screen.getByRole("button", { name: "Dictate" });
     mic.focus();
@@ -1926,6 +1928,7 @@ describe("Composer dictation", () => {
     // Arrange: a capture starts while focus is outside the message box, as in another pane.
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       dictation: { captureId: "c1", state: "starting", text: "" },
     });
     render(<Composer store={store} showDictation />);
@@ -1949,6 +1952,7 @@ describe("Composer dictation", () => {
     // Arrange: omp records, and the user adds a selection meanwhile.
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       dictation: { captureId: "c1", state: "recording", text: "" },
     });
     render(<Composer store={store} showDictation />);
@@ -1977,6 +1981,7 @@ describe("Composer dictation", () => {
     // Arrange: omp records while a side question is open, its answer running.
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       btwTopics: [btwTopic({ status: "running", answer: "" })],
       btwOpenTopicId: "topic-1",
       dictation: { captureId: "c1", state: "recording", text: "main chat words" },
@@ -1997,7 +2002,7 @@ describe("Composer dictation", () => {
 
   test("an empty draft offers the microphone, and typing turns it into Send", () => {
     // Arrange: an idle conversation that can dictate.
-    const store = createStore({ isDictationAvailable: true });
+    const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} showDictation />);
 
     // Act and assert: the mic starts a capture, and text brings Send back.
@@ -2008,9 +2013,24 @@ describe("Composer dictation", () => {
     expect(screen.getByRole("button", { name: "Send message" })).toBeTruthy();
   });
 
+  test("the microphone stays hidden while omp has speech-to-text off", () => {
+    // Arrange: an idle conversation whose omp reports dictation unavailable.
+    const store = createStore({
+      isDictationAvailable: true,
+      sessionState: settledSession({ dictationAvailable: false }),
+    });
+    render(<Composer store={store} showDictation />);
+
+    // Assert: no microphone, so a click can never start a failing capture.
+    expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
+  });
+
   test.each([
     ["a remote window", { isDictationAvailable: false }],
-    ["a running turn", { isDictationAvailable: true, isStreaming: true }],
+    [
+      "a running turn",
+      { isDictationAvailable: true, sessionState: settledSession(), isStreaming: true },
+    ],
   ])("there is no microphone in %s", (_name, overrides) => {
     // Arrange and act: render the composer in that state.
     render(<Composer store={createStore(overrides)} showDictation />);
@@ -2021,7 +2041,7 @@ describe("Composer dictation", () => {
 
   test("with dictation turned off in the settings, neither the button nor the shortcut records", () => {
     // Arrange: a conversation that could dictate, with the setting off.
-    const store = createStore({ isDictationAvailable: true });
+    const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} />);
 
     // Act: the user presses the dictation shortcut.
@@ -2036,6 +2056,7 @@ describe("Composer dictation", () => {
     // Arrange: omp records a capture.
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       dictation: { captureId: "c1", state: "recording", text: "fix the parser" },
     });
     render(<Composer store={store} showDictation />);
@@ -2079,6 +2100,7 @@ describe("Composer dictation", () => {
         showDictation
         store={createStore({
           isDictationAvailable: true,
+          sessionState: settledSession(),
           dictation: { captureId: "c1", state: "recording", text: "" },
         })}
       />,
@@ -2093,7 +2115,7 @@ describe("Composer dictation", () => {
 
   test("the dictation shortcut starts a capture where the microphone shows, then stops it", () => {
     // Arrange: an idle conversation that can dictate.
-    const store = createStore({ isDictationAvailable: true });
+    const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} showDictation />);
     const shortcut = () => act(() => store.handleMessage({ kind: "dictationShortcut" }));
 
@@ -2113,7 +2135,7 @@ describe("Composer dictation", () => {
 
   test("the dictation shortcut does nothing while the draft holds text", () => {
     // Arrange: a draft with typed text.
-    const store = createStore({ isDictationAvailable: true });
+    const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} showDictation />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
 
@@ -2128,6 +2150,7 @@ describe("Composer dictation", () => {
     // Arrange: omp is loading its speech model.
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       dictation: { captureId: "c1", state: "starting", text: "" },
     });
     render(<Composer store={store} showDictation />);
@@ -2142,7 +2165,11 @@ describe("Composer dictation", () => {
   test("the final text fills the draft once and is acknowledged", () => {
     // Arrange: a capture that ended with text.
     const ended = { captureId: "c1", state: "ended", text: "add a test" } as const;
-    const store = createStore({ isDictationAvailable: true, dictation: ended });
+    const store = createStore({
+      isDictationAvailable: true,
+      sessionState: settledSession(),
+      dictation: ended,
+    });
     render(<Composer store={store} showDictation />);
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
 
@@ -2163,6 +2190,7 @@ describe("Composer dictation", () => {
     const ended = { captureId: "c1", state: "ended", text: "for the main chat" } as const;
     const store = createStore({
       isDictationAvailable: true,
+      sessionState: settledSession(),
       btwTopics: [btwTopic()],
       btwOpenTopicId: "topic-1",
       dictation: ended,

@@ -33,7 +33,7 @@ test("switching to a model clears the previous model's unavailable toggles", () 
     fastModeEnabled: false,
     model: { id: "old" },
   } as RpcSessionState);
-  commands.applyModeOutput("Fast mode is unavailable for the current model.");
+  commands.applyModeOutput("Computer use is unavailable in this session.");
   deltas.length = 0;
 
   commands.apply({
@@ -67,9 +67,40 @@ test("re-reading state for the same model keeps its unavailable toggles", () => 
 test("unrelated command output leaves the mode indicators unchanged", () => {
   const { commands } = buildCommands();
 
-  commands.applyModeOutput("Advisor enabled.");
-  commands.applyModeOutput("Nothing to see here.");
-  expect(commands.activeModeToggles).toEqual(["advisor"]);
+  commands.applyModeOutput("Fast mode enabled.");
+  expect(commands.applyModeOutput("Nothing to see here.")).toBe(false);
+  expect(commands.activeModeToggles).toEqual(["fast"]);
+});
+
+test("a reply that changes a state-reported mode asks for a state read without toggling", () => {
+  const { commands } = buildCommands();
+
+  expect(commands.applyModeOutput("Advisor enabled.")).toBe(true);
+  expect(commands.applyModeOutput("Extended context disabled.")).toBe(true);
+  expect(commands.applyModeOutput("Computer use enabled")).toBe(true);
+  expect(commands.activeModeToggles).toEqual([]);
+});
+
+test("the state sets the advisor, extended-context and computer toggles", () => {
+  const { commands } = buildCommands();
+  const live = { name: "default", status: "running", model: { provider: "p", id: "m" } };
+
+  commands.apply({
+    sessionId: "s",
+    advisorEnabled: true,
+    advisors: [live],
+    extendedContextEnabled: true,
+    computerActive: true,
+  } as RpcSessionState);
+  expect(commands.activeModeToggles).toEqual(["advisor", "extendedContext", "computer"]);
+
+  // An advisor with no live model is configured but cannot review, and a state without the fields is off.
+  commands.apply({
+    sessionId: "s",
+    advisorEnabled: true,
+    advisors: [{ name: "default", status: "no_model" }],
+  } as RpcSessionState);
+  expect(commands.activeModeToggles).toEqual([]);
 });
 
 test("advertising commands publishes the new catalog", () => {

@@ -11,8 +11,7 @@ import type { LoggerPort } from "../ports/platform";
 import { AuthBrokerError } from "../protocol/errors";
 import { HostAuthBrokerAdapter } from "./auth-broker";
 
-// A fake omp: `serve` logs the listening line at info level and idles, `token` prints "bad" until
-// call number GOOD_FROM and "good" afterwards.
+// A fake omp: `serve` logs the listening line at info level and idles, `token` prints $TOKEN.
 const FAKE_OMP = `#!/bin/sh
 shift
 echo "$@" > "$DIR/serve-args.$2"
@@ -31,8 +30,7 @@ case "$2" in
     ;;
   token)
     if [ -n "$TOKEN_DELAY" ]; then sleep "$TOKEN_DELAY"; fi
-    n=$(cat "$DIR/n" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$DIR/n"
-    if [ $n -ge $GOOD_FROM ]; then echo good; else echo bad; fi
+    echo "$TOKEN"
     ;;
 esac
 `;
@@ -52,8 +50,8 @@ function adapterFor(
     command: join(dir, "fake-omp.sh"),
     args: ["entry.js"],
     cwd: dir,
-    env: { DIR: dir, PORT: String(server.port), GOOD_FROM: "1", ...env },
-    version: "19.8.2",
+    env: { DIR: dir, PORT: String(server.port), TOKEN: "good", ...env },
+    version: "19.8.4",
   };
   const locator: CliLocatorPort = { locate: async () => locate(spec) };
   const logger: LoggerPort = {
@@ -138,20 +136,15 @@ describe("HostAuthBrokerAdapter", () => {
     expect(logs.join("\n")).not.toContain("good");
   });
 
-  test("restarts the broker once after a 401 and reads the token again", async () => {
-    const endpoint = await adapterFor({ GOOD_FROM: "2" }).connect();
-
-    expect(endpoint.token).toBe("good");
-    expect(starts()).toBe(2);
-  });
-
-  test("fails after the second 401", async () => {
-    const failure = await adapterFor({ GOOD_FROM: "99" })
+  test("a rejected token fails the start and stops the broker", async () => {
+    const failure = await adapterFor({ TOKEN: "bad" })
       .connect()
       .catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(AuthBrokerError);
-    expect(starts()).toBe(2);
+    expect(starts()).toBe(1);
+    const pid = Number(readFileSync(join(dir, "pids"), "utf8").trim());
+    await waitUntil(() => !alive(pid));
   });
 
   test("an exit before the listening line fails with the stderr tail", async () => {

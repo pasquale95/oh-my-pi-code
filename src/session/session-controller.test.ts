@@ -2803,31 +2803,65 @@ describe("SessionController — live transcript events", () => {
     ]);
   });
 
-  test("command_output reporting advisor/fast/extended-context/computer changes updates activeModeToggles", async () => {
+  test("an advisor or extended-context reply re-reads get_state, which drives the toggles", async () => {
     const { controller, transport } = await connectedHarness();
 
+    // omp sends no state after a slash command, so the reply makes the extension read it.
     transport.emitFrame({ type: "command_output", text: "Advisor enabled." });
-    expect(controller.snapshot().activeModeToggles).toEqual(["advisor"]);
-
-    transport.emitFrame({ type: "command_output", text: "Extended context enabled." });
+    await answerNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      advisorEnabled: true,
+      advisors: [{ name: "default", status: "running", model: { provider: "p", id: "m" } }],
+      extendedContextEnabled: true,
+    });
+    await flushMicrotasks();
     expect([...controller.snapshot().activeModeToggles].sort()).toEqual([
       "advisor",
       "extendedContext",
     ]);
 
     transport.emitFrame({ type: "command_output", text: "Advisor disabled." });
+    await answerNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      advisorEnabled: false,
+      advisors: [],
+      extendedContextEnabled: true,
+    });
+    await flushMicrotasks();
     expect(controller.snapshot().activeModeToggles).toEqual(["extendedContext"]);
   });
 
-  test("advisor 'no model assigned' output is treated as off, not on", async () => {
+  test("an advisor with no model assigned is off, not on", async () => {
     const { controller, transport } = await connectedHarness();
 
     transport.emitFrame({
       type: "command_output",
       text: "Advisor setting enabled, but no model is assigned to the 'advisor' role.",
     });
+    await answerNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      advisorEnabled: true,
+      advisors: [{ name: "default", status: "no_model" }],
+    });
+    await flushMicrotasks();
 
     expect(controller.snapshot().activeModeToggles).toEqual([]);
+  });
+
+  test("a fresh get_state shows the computer mode and an advisor omp enabled by default", async () => {
+    const { controller, transport } = await connectedHarness();
+
+    // A reload or a new session reads the state with no command output before it.
+    transport.emitFrame({ type: "config_update" });
+    await answerNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      computerActive: true,
+      advisorEnabled: true,
+      advisors: [{ name: "default", status: "running", model: { provider: "p", id: "m" } }],
+    });
+    await flushMicrotasks();
+
+    expect([...controller.snapshot().activeModeToggles].sort()).toEqual(["advisor", "computer"]);
   });
 
   test("a fresh get_state's fastModeEnabled reconciles the fast toggle independent of command_output", async () => {
@@ -2847,8 +2881,8 @@ describe("SessionController — live transcript events", () => {
 
   test("newSession clears activeModeToggles left over from the previous session", async () => {
     const { controller, transport } = await connectedHarness();
-    transport.emitFrame({ type: "command_output", text: "Advisor enabled." });
-    expect(controller.snapshot().activeModeToggles).toEqual(["advisor"]);
+    transport.emitFrame({ type: "command_output", text: "Fast mode enabled." });
+    expect(controller.snapshot().activeModeToggles).toEqual(["fast"]);
 
     const resultPromise = controller.newSession();
     await answerNextCommand(transport, "new_session", { cancelled: false });
@@ -2856,18 +2890,6 @@ describe("SessionController — live transcript events", () => {
     await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
     await resultPromise;
 
-    expect(controller.snapshot().activeModeToggles).toEqual([]);
-  });
-
-  test("'Fast mode is unavailable' output marks fast unavailable without toggling it on", async () => {
-    const { controller, transport } = await connectedHarness();
-
-    transport.emitFrame({
-      type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
-    });
-
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
     expect(controller.snapshot().activeModeToggles).toEqual([]);
   });
 
@@ -2886,9 +2908,9 @@ describe("SessionController — live transcript events", () => {
     const { controller, transport } = await connectedHarness();
     transport.emitFrame({
       type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
+      text: "Computer use is unavailable in this session.",
     });
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
 
     const result = controller.setModel("p1", "m2");
     await waitForCommand(transport, "set_model");
@@ -2919,9 +2941,9 @@ describe("SessionController — live transcript events", () => {
     const { controller, transport } = await connectedHarness();
     transport.emitFrame({
       type: "command_output",
-      text: "Fast mode is unavailable for the current model.",
+      text: "Computer use is unavailable in this session.",
     });
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
 
     const result = controller.setThinkingLevel("high");
     await waitForCommand(transport, "set_thinking_level");
@@ -2929,7 +2951,7 @@ describe("SessionController — live transcript events", () => {
     await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
     await result;
 
-    expect(controller.snapshot().unavailableModeToggles).toEqual(["fast"]);
+    expect(controller.snapshot().unavailableModeToggles).toEqual(["computer"]);
   });
 
   test("an unrecognized event type is silently ignored, never thrown", async () => {
@@ -5360,6 +5382,40 @@ describe("SessionController — session management (new/switch/abort)", () => {
     expect(controller.snapshot().sessionState?.isCompacting).toBe(false);
   });
 
+  test("a local handoff saves a brief without a busy state, a refresh or a rehydrate", async () => {
+    const { controller, transport } = await connectedHarness();
+
+    const resultPromise = controller.handoff(" --local ");
+    await waitForCommand(transport, "handoff");
+    expect(
+      transport.written.find((frame) => "type" in frame && frame.type === "handoff"),
+    ).toMatchObject({
+      local: true,
+    });
+    expect(controller.snapshot().sessionState?.isCompacting).not.toBe(true);
+    respondToNextCommand(transport, "handoff", { savedPath: "/tmp/brief.md" });
+
+    expect(await resultPromise).toEqual({ savedPath: "/tmp/brief.md" });
+    expect(controller.snapshot().entries).toMatchObject([
+      { type: "custom_message", content: "Handoff brief saved to /tmp/brief.md" },
+    ]);
+    expect(transport.written.some((frame) => "type" in frame && frame.type === "get_state")).toBe(
+      false,
+    );
+  });
+
+  test("a local handoff with no recorded task says so", async () => {
+    const { controller, transport } = await connectedHarness();
+
+    const resultPromise = controller.handoff("--local");
+    await answerNextCommand(transport, "handoff", null);
+
+    expect(await resultPromise).toBeNull();
+    expect(controller.snapshot().entries).toMatchObject([
+      { type: "custom_message", content: "No recorded task to hand off." },
+    ]);
+  });
+
   test("a cancelled handoff leaves the transcript alone and releases the busy state", async () => {
     const { controller, transport } = await connectedHarness();
 
@@ -6096,8 +6152,9 @@ describe("side questions", () => {
       type: "btw",
       question: "What is this?",
       recordId: "topic-1",
-      inject: true,
     });
+    // omp decides from its own `btw.inject` setting.
+    expect(requireWrittenFrame(transport, "btw")).not.toHaveProperty("inject");
     respondToNextCommand(transport, "btw", { record: btwTopic({ id: "topic-1" }) });
     await handled;
 

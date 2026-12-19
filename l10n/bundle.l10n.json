@@ -481,6 +481,8 @@
   "No active omp session yet.": "No active omp session yet.",
   "This message can no longer be branched from.": "This message can no longer be branched from.",
   "Compaction failed": "Compaction failed",
+  "Handoff brief saved to {0}": "Handoff brief saved to {0}",
+  "No recorded task to hand off.": "No recorded task to hand off.",
   "Handoff failed": "Handoff failed",
   "Side question not sent: the session changed.": "Side question not sent: the session changed.",
   "Side question failed: {0}": "Side question failed: {0}",

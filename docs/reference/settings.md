@@ -54,7 +54,7 @@ These settings change how the conversation looks and tune the message box. They 
 | **Auto-expand running tool output** | `false` | Expand tool output while the tool runs, then return to the normal preview.<br>`omp.transcript.autoExpandToolOutput` |
 | **Result limit** | `500` | Most files offered when you type ++at++.<br>`omp.mentions.maxResults` |
 | **Show status line** | `true` | Show the status messages that omp extensions display in the terminal, below the message box. Hover over a message to read text that does not fit.<br>`omp.statusLine.enabled` |
-| **Show dictation** | `false` | Show the microphone button and the [dictation](../guides/dictation.md) shortcut. omp must have `stt.enabled` on too.<br>`omp.dictation.enabled` |
+| **Show dictation** | `true` | Show the microphone button and the [dictation](../guides/dictation.md) shortcut while omp has dictation on.<br>`omp.dictation.enabled` |
 
 ## Container
 

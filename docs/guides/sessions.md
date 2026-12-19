@@ -91,6 +91,7 @@ Hand off asks the agent to write a handoff document for another instance of itse
 
 - Type `/handoff`, optionally followed by focus instructions, or run **Hand Off Session** from the Command Palette.
 - Wait for the current reply to finish before starting a handoff. Open the **Handoff** row to read the document.
+- Type `/handoff --local` to save a brief of the session to a file without calling a model. The session stays as it is, and the chat shows where omp saved the brief.
 
 ## Other session commands
 

@@ -604,16 +604,43 @@ export class SessionController implements Disposable {
    * Hands the conversation off in place and rehydrates the resulting history.
    * A failure shows as an error in the chat.
    *
-   * @param customInstructions optional focus for the handoff document
+   * @param customInstructions optional focus for the handoff document, or `--local` to save a
+   *   brief without calling a model
    * @returns the saved document's path, or null when omp cancelled the handoff
    */
   async handoff(customInstructions?: string): Promise<ResponseDataFor<"handoff">> {
     try {
+      // `--local` is omp's own argument for a brief saved without a model.
+      if (customInstructions?.trim() === "--local") {
+        const result = await this.#commands.saveLocalHandoff();
+        this.#showNotice(
+          result?.savedPath
+            ? l10n.t("Handoff brief saved to {0}", result.savedPath)
+            : l10n.t("No recorded task to hand off."),
+        );
+
+        return result;
+      }
+
       return await this.#commands.handoff(customInstructions);
     } catch (error) {
       this.#showFailure(l10n.t("Handoff failed"), error);
       throw error;
     }
+  }
+
+  /**
+   * Appends a command notice to the transcript and publishes it.
+   *
+   * @param text the notice to show
+   */
+  #showNotice(text: string): void {
+    // A closed or exited connection publishes nothing more.
+    if (this.#lifecycle.isInactive()) {
+      return;
+    }
+    const entry = this.transcript.appendNotice(text, { kind: "command" });
+    this.#emit({ kind: "entriesAppended", entries: [entry] });
   }
 
   /**
@@ -1081,12 +1108,12 @@ export class SessionController implements Disposable {
 
         return;
       }
-      // Every turn may draft a steering prompt; it reaches the agent only when the user sends it.
+      // omp drafts a steering prompt when its `btw.inject` setting is on; the prompt reaches the agent
+      // only when the user sends it.
       const { record } = await this.client.send({
         type: "btw",
         question,
         ...(recordId === undefined ? {} : { recordId }),
-        inject: true,
       });
       // A new topic opens its popup, unless a session change or a subagent view came meanwhile; omp
       // sent its first record before this reply, so the store knows it.

@@ -54,7 +54,7 @@ What resets when the session changes, and when `/clear` empties the conversation
 | Pending approvals and questions | Cancelled, and the CLI is told | Cancelled, and the CLI is told |
 | Queued prompts and streaming flag | Cleared | Cleared |
 | Unsent draft and selected attachments | Cleared | Kept |
-| Mode toggles | Off, except Fast, which the CLI reports in its state | Kept; the session is the same |
+| Mode toggles | Read from the CLI's state, which reports Fast, Advisor, Extended context and Computer use | Kept; the session is the same |
 | Subagent list and open subagent view | Emptied and closed | Kept, as the CLI's registry reports them |
 | Side questions | Popup closed; the new session's side questions are loaded | Kept |
 | Editor tools and `vscode://` scheme | Kept; they belong to the CLI process | Kept |
@@ -251,6 +251,7 @@ Compaction and handoff both rewrite what the agent remembers. The CLI keeps the 
 | --- | --- | --- |
 | `/compact`, or **Compact Session**, optionally with a mode and focus | A summary from the configured or chosen compaction method | Sent as a prompt, so a mode such as `/compact soft` reaches the CLI. The CLI announces every manual compaction with start and end events, and those drive the busy state |
 | `/handoff`, or **Hand Off Session**, optionally with focus | A handoff document the agent writes for another instance of itself | One blocking handoff command that drives the busy state. The CLI refuses it while a reply is streaming and reports the reason |
+| `/handoff --local` | A brief built from the session file, without a model | One handoff command with no busy state. The session is unchanged, so the transcript is not rebuilt; a notice names the saved file |
 
 - A failure of either command appears as an error in the chat.
 - After a committed compaction or handoff the extension re-reads state and rebuilds the transcript. A row at the point of change shows the summary or handoff document. Notices that arrived since it began, such as omp reporting it could not free enough context, stay at the end of the rebuilt transcript; omp does not save them, so a reload drops them.

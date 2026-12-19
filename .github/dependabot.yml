@@ -7,8 +7,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # Keep the CLI source tag, npm packages, and Bun patch aligned.
-      - dependency-name: "omp"
+      # Keep the @oh-my-pi packages on the release the extension targets.
       - dependency-name: "@oh-my-pi/*"
       # Keep the types aligned with the minimum supported VS Code version.
       - dependency-name: "@types/vscode"

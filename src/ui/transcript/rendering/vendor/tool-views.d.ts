@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-// tool-views.js is bundled at build time from omp's tool renderer source at the
-// pinned tag — see scripts/js/tool-views.mjs.
+// tool-views.js is the prebuilt renderer that omp ships in its npm package
+// (`@oh-my-pi/pi-coding-agent/dist/tool-views.js`); the build copies it.
 // It is a self-contained IIFE: no import, just a <script> side effect that
 // registers the <omp-tool-view> custom element.
 

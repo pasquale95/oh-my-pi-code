@@ -63,7 +63,7 @@ These commands free context space or show how much the conversation uses.
 | Command | What it does |
 | --- | --- |
 | `/compact [focus]` | Summarize earlier messages to free context |
-| `/handoff [focus]` | Have the agent write a handoff document and continue from it with a fresh context |
+| `/handoff [focus]` | Have the agent write a handoff document and continue from it with a fresh context. `/handoff --local` saves a brief to a file instead, without a model and without changing the session |
 | `/shake` | Remove heavy content from the context. Add `images` or `thinking` to pick what |
 | `/context` | Show context usage |
 | `/usage` | Show token usage |
