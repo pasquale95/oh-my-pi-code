@@ -15,8 +15,8 @@ const MAX_AUTO_TITLE_ATTEMPTS = 3;
 /**
  * Reads Fast mode changes from omp's command output.
  *
- * The advisor, extended-context and computer toggles come from the session
- * state instead; see {@link reportsStateMode}. Unrecognized wording leaves the
+ * The other toggles come from the session state instead; see
+ * {@link reportsStateMode}. Unrecognized wording leaves the
  * indicator unchanged; explicit slash commands remain available to turn Fast off.
  *
  * @param text the command_output frame's text
@@ -75,7 +75,7 @@ function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
 export class SessionCommands {
   #sessionState: RpcSessionState | undefined;
   /**
-   * Mirror of the four tracked boolean toggles — see ModeToggleId's doc
+   * Mirror of the tracked boolean toggles — see ModeToggleId's doc
    * comment. Every one is set from the session state whenever it arrives, so
    * they survive a webview reload; `fast` also follows its command output
    * between state reads.

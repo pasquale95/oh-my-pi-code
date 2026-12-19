@@ -86,7 +86,7 @@ export function ApprovalCard({
         {planFilePath !== undefined ? (
           <button
             type="button"
-            className="omp-secondary-button"
+            className="omp-secondary-button omp-approval-open-plan"
             onClick={() => onOpenFile(planFilePath)}
           >
             <Icon name="go-to-file" />
@@ -98,7 +98,7 @@ export function ApprovalCard({
             key={option}
             type="button"
             className={
-              option === "Approve" || option === "Approve Once"
+              option === "Approve" || option === "Approve Once" || option === "Approve and execute"
                 ? "omp-primary-button"
                 : "omp-secondary-button"
             }

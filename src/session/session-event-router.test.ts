@@ -243,6 +243,41 @@ test("a finished propose call reads the state, so an approved plan clears the Pl
   expect(commands.activeModeToggles).not.toContain("plan");
 });
 
+test("a bash call that ran propose reads the state; other bash calls do not", async () => {
+  // Arrange: plan mode on, in a session where the model runs propose through bash.
+  let planning = true;
+  const { router, commands } = buildRouter([], undefined, undefined, () => ({
+    ...settledSession(),
+    planModeEnabled: planning,
+  }));
+  await commands.refresh();
+  const bashEnd = (toolCommands: unknown[], isError = false) =>
+    router.handle({
+      type: "tool_execution_end",
+      toolCallId: "bash-1",
+      toolName: "bash",
+      result: { content: [], details: { toolCommands } },
+      isError,
+    } as never);
+
+  // Act: a plain bash call, a help request and a failed propose finish, then an approved
+  // propose whose later shell command fails the bash call.
+  planning = false;
+  bashEnd([]);
+  bashEnd([{ tool: "propose", mode: "help", exitCode: 0 }]);
+  bashEnd([{ tool: "propose", mode: "execute", exitCode: 1 }]);
+  await Promise.resolve();
+  await Promise.resolve();
+  const before = [...commands.activeModeToggles];
+  bashEnd([{ tool: "propose", mode: "execute", exitCode: 0 }], true);
+  await Promise.resolve();
+  await Promise.resolve();
+
+  // Assert: only the successful propose read the state and cleared the switch.
+  expect(before).toContain("plan");
+  expect(commands.activeModeToggles).not.toContain("plan");
+});
+
 test("an eval completion refreshes committed Todo changes even when a later cell fails", async () => {
   // Committed changes survive an eval error; previews and malformed details do not change the plan.
   for (const { details, isError, refreshes } of [

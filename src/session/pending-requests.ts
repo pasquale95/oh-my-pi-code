@@ -99,7 +99,8 @@ export class PendingRequests {
       title: request.title,
       options: request.options,
       toolCallId: attachment.toolCallId,
-      planFilePath: request.planFilePath,
+      // An empty path names no file to open.
+      planFilePath: request.planFilePath || undefined,
     });
     this.#emitApprovals();
   }

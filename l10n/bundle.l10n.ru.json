@@ -546,5 +546,8 @@
   "In the {0} list, click {1} on a session to delete it.": "В списке {0} нажмите {1} на сеансе, чтобы удалить его.",
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "Нажмите {0}, {1}, {2} или {3}, чтобы перейти к панели с этой стороны.",
   "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "Введите {0} и вопрос, чтобы спросить в стороне. Агент продолжит работу, а {1} в доке снова откроет ваши побочные вопросы.",
-  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "В поле сообщения нажмите {0}, чтобы переключать уровень рассуждения по кругу через Авто и обратно на Выкл."
+  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "В поле сообщения нажмите {0}, чтобы переключать уровень рассуждения по кругу через Авто и обратно на Выкл.",
+  "Plan": "План",
+  "Open plan": "Открыть план",
+  "The agent explores and writes a plan for your approval before it edits.": "Агент изучает код и пишет план на утверждение, прежде чем что-то менять."
 }

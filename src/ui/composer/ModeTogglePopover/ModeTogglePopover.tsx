@@ -11,7 +11,7 @@ import type { HostStore } from "../../state/store";
 /**
  * Builds the catalog of every tracked toggle, in a fixed display order —
  * independent of which ones happen to be on, so the popover always lists
- * all four (unlike the dock chip, which only shows what's active).
+ * all tracked toggles (unlike the dock chip, which only shows what's active).
  *
  * @returns one entry per tracked toggle, in display order
  */

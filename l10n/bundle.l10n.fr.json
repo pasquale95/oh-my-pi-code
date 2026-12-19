@@ -546,5 +546,8 @@
   "In the {0} list, click {1} on a session to delete it.": "Dans la liste {0}, cliquez sur {1} sur une session pour la supprimer.",
   "Press {0}, {1}, {2} or {3} to move to the pane on that side.": "Appuyez sur {0}, {1}, {2} ou {3} pour passer au volet de ce côté.",
   "Type {0} and a question to ask on the side. The agent keeps working, and {1} in the dock reopens your side questions.": "Tapez {0} puis une question pour la poser à part. L'agent continue de travailler, et {1} dans le dock rouvre vos questions annexes.",
-  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "Dans la zone de message, appuyez sur {0} pour faire défiler le niveau de réflexion jusqu'à Auto puis revenir à Désactivé."
+  "In the message box, press {0} to cycle the thinking level through Auto and back to Off.": "Dans la zone de message, appuyez sur {0} pour faire défiler le niveau de réflexion jusqu'à Auto puis revenir à Désactivé.",
+  "Plan": "Plan",
+  "Open plan": "Ouvrir le plan",
+  "The agent explores and writes a plan for your approval before it edits.": "L'agent explore et rédige un plan à approuver avant de modifier quoi que ce soit."
 }

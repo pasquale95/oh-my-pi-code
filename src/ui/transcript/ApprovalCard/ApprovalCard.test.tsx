@@ -84,6 +84,7 @@ test("the close button and Escape dismiss the approval once, without picking an 
 });
 
 test("a plan approval opens its plan file without answering; other approvals have no such button", () => {
+  // Arrange: a plan approval that records what it opens and answers.
   const opened: string[] = [];
   const answers: string[] = [];
   let cancels = 0;
@@ -101,14 +102,16 @@ test("a plan approval opens its plan file without answering; other approvals hav
     />,
   );
 
-  // Opening the plan sends no answer and leaves every choice available.
+  // Act: open the plan.
   fireEvent.click(screen.getByRole("button", { name: "Open plan" }));
+
+  // Assert: the plan opens, no answer is sent, and approving is still the highlighted choice.
   expect(opened).toEqual(["/home/me/.omp/session/PLAN.md"]);
   expect(answers).toEqual([]);
   expect(cancels).toBe(0);
-  expect(
-    (screen.getByRole("button", { name: "Approve and execute" }) as HTMLButtonElement).disabled,
-  ).toBe(false);
+  const approve = screen.getByRole("button", { name: "Approve and execute" }) as HTMLButtonElement;
+  expect(approve.disabled).toBe(false);
+  expect(approve.className).toBe("omp-primary-button");
 
   // A tool approval carries no plan.
   rerender(

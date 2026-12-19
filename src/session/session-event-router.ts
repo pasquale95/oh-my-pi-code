@@ -30,6 +30,38 @@ type AgentEndEvent = Extract<OmpEvent, { type: "agent_end" }>;
 const TERMINAL_SEQUENCE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 
 /**
+ * Tells whether a finished tool call ran `propose` successfully. omp mounts
+ * `propose` as a tool only without `bash`; with `bash`, the model runs it as a
+ * command and the `bash` result lists it among its tool commands, also when a
+ * later shell command fails the call.
+ *
+ * @param toolName the finished call's tool
+ * @param isError whether the call as a whole failed
+ * @param result the call's untrusted result
+ * @returns true for a successful `propose` call, or a `bash` call whose `propose` command succeeded
+ */
+function ranPropose(toolName: string, isError: boolean, result: unknown): boolean {
+  if (toolName === "propose") {
+    return !isError;
+  }
+
+  // A `bash` call records each tool command it dispatched with that command's own exit code.
+  return (
+    toolName === "bash" &&
+    isRecord(result) &&
+    isRecord(result.details) &&
+    Array.isArray(result.details.toolCommands) &&
+    result.details.toolCommands.some(
+      (command) =>
+        isRecord(command) &&
+        command.tool === "propose" &&
+        command.mode === "execute" &&
+        command.exitCode === 0,
+    )
+  );
+}
+
+/**
  * Checks whether the CLI exposes generated rename support.
  *
  * @param commands available slash commands
@@ -267,7 +299,7 @@ export class SessionEventRouter {
       case "tool_execution_end":
         this.#handleTranscript(event);
         if (
-          event.toolName === "propose" ||
+          ranPropose(event.toolName, event.isError === true, event.result) ||
           (event.toolName === "todo" &&
             !event.isError &&
             !(
@@ -685,7 +717,7 @@ export class SessionEventRouter {
     // Mode replies also drive the dock indicators, and stay visible like any other reply.
     const changedStateMode = this.commands.applyModeOutput(text);
     this.#appendNotice(text, { kind: "command" });
-    // omp reports the advisor, extended-context and computer modes only through get_state.
+    // omp reports the state-tracked modes only through get_state.
     if (changedStateMode) {
       this.commands
         .refresh()
