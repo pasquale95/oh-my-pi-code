@@ -15,7 +15,7 @@ The extension targets exactly one omp release. That release is pinned in several
 
 ## Where omp is pinned
 
-Dependabot ignores `omp` and `@oh-my-pi/*` on purpose, so nothing moves these pins except this procedure. Every row must name the same release when you finish.
+Dependabot ignores `@oh-my-pi/*` on purpose, so nothing moves these pins except this procedure. Every row must name the same release when you finish.
 
 | Pin | Where | Notes |
 | --- | --- | --- |
