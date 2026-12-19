@@ -99,6 +99,7 @@ export class PendingRequests {
       title: request.title,
       options: request.options,
       toolCallId: attachment.toolCallId,
+      planFilePath: request.planFilePath,
     });
     this.#emitApprovals();
   }

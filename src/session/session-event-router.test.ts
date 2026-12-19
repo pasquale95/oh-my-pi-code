@@ -218,6 +218,31 @@ test("a finished Todo call that changes the plan reads it again; views and other
   expect(deltas.some((delta) => delta.kind === "sessionState")).toBe(true);
 });
 
+test("a finished propose call reads the state, so an approved plan clears the Plan switch", async () => {
+  // omp leaves plan mode on approval without a reply or state frame.
+  let planning = true;
+  const { router, commands } = buildRouter([], undefined, undefined, () => ({
+    ...settledSession(),
+    isStreaming: true,
+    planModeEnabled: planning,
+  }));
+  await commands.refresh();
+  expect(commands.activeModeToggles).toContain("plan");
+
+  // The approval reply ends plan mode; the call's end reads the state before any message ends.
+  planning = false;
+  router.handle({
+    type: "tool_execution_end",
+    toolCallId: "propose-1",
+    toolName: "propose",
+    result: { content: [] },
+    isError: false,
+  } as never);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(commands.activeModeToggles).not.toContain("plan");
+});
+
 test("an eval completion refreshes committed Todo changes even when a later cell fails", async () => {
   // Committed changes survive an eval error; previews and malformed details do not change the plan.
   for (const { details, isError, refreshes } of [

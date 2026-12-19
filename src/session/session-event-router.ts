@@ -262,10 +262,12 @@ export class SessionEventRouter {
         return;
       }
       // omp sends no state frame for direct or nested Todo changes, so read the plan again.
-      // A `view` call only reads the plan, as omp itself treats it.
+      // A `view` call only reads the plan, as omp itself treats it. An approved plan ends
+      // plan mode with no reply text, so a finished `propose` call reads the state too.
       case "tool_execution_end":
         this.#handleTranscript(event);
         if (
+          event.toolName === "propose" ||
           (event.toolName === "todo" &&
             !event.isError &&
             !(
@@ -280,7 +282,7 @@ export class SessionEventRouter {
           this.commands
             .refresh()
             .catch((error) =>
-              this.logger.warn(`todo state refresh failed: ${errorMessage(error)}`),
+              this.logger.warn(`state refresh after a tool failed: ${errorMessage(error)}`),
             );
         }
 

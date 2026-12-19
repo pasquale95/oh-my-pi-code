@@ -75,24 +75,27 @@ test("unrelated command output leaves the mode indicators unchanged", () => {
 test("a reply that changes a state-reported mode asks for a state read without toggling", () => {
   const { commands } = buildCommands();
 
+  expect(commands.applyModeOutput("Plan mode on.")).toBe(true);
+  expect(commands.applyModeOutput("Plan mode off.")).toBe(true);
   expect(commands.applyModeOutput("Advisor enabled.")).toBe(true);
   expect(commands.applyModeOutput("Extended context disabled.")).toBe(true);
   expect(commands.applyModeOutput("Computer use enabled")).toBe(true);
   expect(commands.activeModeToggles).toEqual([]);
 });
 
-test("the state sets the advisor, extended-context and computer toggles", () => {
+test("the state sets the plan, advisor, extended-context and computer toggles", () => {
   const { commands } = buildCommands();
   const live = { name: "default", status: "running", model: { provider: "p", id: "m" } };
 
   commands.apply({
     sessionId: "s",
+    planModeEnabled: true,
     advisorEnabled: true,
     advisors: [live],
     extendedContextEnabled: true,
     computerActive: true,
   } as RpcSessionState);
-  expect(commands.activeModeToggles).toEqual(["advisor", "extendedContext", "computer"]);
+  expect(commands.activeModeToggles).toEqual(["plan", "advisor", "extendedContext", "computer"]);
 
   // An advisor with no live model is configured but cannot review, and a state without the fields is off.
   commands.apply({

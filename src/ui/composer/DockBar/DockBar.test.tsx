@@ -261,12 +261,13 @@ describe("DockBar", () => {
     fireEvent.click(document.querySelector(".omp-mode-chip") as HTMLButtonElement);
 
     const group = screen.getByRole("dialog", { name: "Modes" });
+    expect(group.textContent).toContain("Plan");
     expect(group.textContent).toContain("Advisor");
     expect(group.textContent).toContain("Fast");
     expect(group.textContent).toContain("Extended context");
     expect(group.textContent).toContain("Computer use");
     expect(group.textContent).toContain("A second model reviews each turn");
-    expect(screen.getAllByRole("switch")).toHaveLength(4);
+    expect(screen.getAllByRole("switch")).toHaveLength(5);
   });
 
   test("disabling the dock closes an open picker so it cannot send selections", () => {
