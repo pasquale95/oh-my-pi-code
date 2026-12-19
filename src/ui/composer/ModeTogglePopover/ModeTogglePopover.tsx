@@ -2,11 +2,59 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { ModeToggleId } from "../../../protocol/host-state";
+import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
 import type { HostStore } from "../../state/store";
+import { FixedModel } from "../FixedModel/FixedModel";
+
+/**
+ * One configured advisor as omp reports it in the session state.
+ */
+type AdvisorInfo = RpcSessionState["advisors"][number];
+
+/**
+ * Names an advisor status that keeps the advisor from reviewing.
+ *
+ * @param status the status omp reports
+ * @returns the status in words, or undefined while the advisor runs
+ */
+function advisorStatusLabel(status: AdvisorInfo["status"]): string | undefined {
+  switch (status) {
+    case "running":
+      return undefined;
+    case "no_model":
+      return l10n.t("No model");
+    case "paused":
+      return l10n.t("Paused");
+    case "quota_exhausted":
+      return l10n.t("Quota exhausted");
+    case "error":
+      return l10n.t("Error");
+  }
+}
+
+/**
+ * Shows the model an advisor reviews with, and why it cannot review when it cannot.
+ *
+ * @param advisor the advisor omp reports
+ * @param store looks up the model's display name in omp's catalog
+ * @returns the model card and status word, whichever apply
+ */
+function AdvisorModel({ advisor, store }: { advisor: AdvisorInfo; store: HostStore }): ReactNode {
+  const status = advisorStatusLabel(advisor.status);
+
+  return (
+    <>
+      {advisor.model ? (
+        <FixedModel catalog={store} model={`${advisor.model.provider}/${advisor.model.id}`} />
+      ) : null}
+      {status ? <span className="omp-advisor-status">{status}</span> : null}
+    </>
+  );
+}
 
 /**
  * Builds the catalog of every tracked toggle, in a fixed display order —
@@ -71,24 +119,34 @@ export function modeToggleDefs(): ReadonlyArray<{
  * @param unavailableModeToggles toggles the CLI has reported unavailable for the
  *   active model — their switch renders disabled instead of a control that would
  *   silently no-op
+ * @param advisors the advisors omp runs while its advisor setting is on, shown in the
+ *   Advisor row: a lone one on the title line, several on named lines
  * @returns the popover
  */
 export function ModeTogglePopover({
   activeModeToggles,
   unavailableModeToggles,
+  advisors,
   store,
   onClose,
 }: {
   activeModeToggles: readonly ModeToggleId[];
   unavailableModeToggles: readonly ModeToggleId[];
+  advisors?: readonly AdvisorInfo[];
   store: HostStore;
   onClose: () => void;
 }): ReactNode {
   const active = new Set(activeModeToggles);
   const unavailable = new Set(unavailableModeToggles);
   const defs = modeToggleDefs();
+  const loneAdvisor = advisors?.length === 1 ? advisors[0] : undefined;
 
   const { ref } = usePopover<HTMLDivElement>(onClose);
+
+  // omp reports no event when an advisor stops for quota or an error, so opening reads its status.
+  useEffect(() => {
+    store.sendIntent({ kind: "refreshSessionState" });
+  }, [store]);
 
   return (
     <div
@@ -122,10 +180,27 @@ export function ModeTogglePopover({
               <Icon name={def.icon} />
             </span>
             <div className="omp-mode-toggle-text">
-              <span className="omp-mode-toggle-title">{def.label}</span>
+              <span className="omp-mode-toggle-title">
+                {def.label}
+                {/* A lone advisor sits on the title line, so the row keeps its height. */}
+                {def.id === "advisor" && loneAdvisor ? (
+                  <AdvisorModel advisor={loneAdvisor} store={store} />
+                ) : null}
+              </span>
               <span className="omp-mode-toggle-description">
                 {isUnavailable ? l10n.t("Unavailable for the current model.") : def.description}
               </span>
+              {/* Several advisors each get a named line under the description. */}
+              {def.id === "advisor" && advisors && advisors.length > 1 ? (
+                <ul className="omp-advisor-list">
+                  {advisors.map((advisor) => (
+                    <li key={advisor.name} className="omp-advisor-list-row">
+                      <span className="omp-advisor-list-name">{advisor.name}</span>
+                      <AdvisorModel advisor={advisor} store={store} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             <button
               type="button"

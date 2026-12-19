@@ -6,6 +6,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Added
 
+- The Advisor row in the modes popover shows which model reviews the turns, one line per advisor when omp runs several, and why an advisor cannot review ([#10](https://github.com/pasquale95/oh-my-pi-code/issues/10)).
 - `/handoff --local` saves a brief of the session to a file without calling a model, and the chat shows where it was saved ([#27](https://github.com/pasquale95/oh-my-pi-code/issues/27)).
 
 ### Changed

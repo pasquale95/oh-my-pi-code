@@ -319,6 +319,8 @@ export function DockBar({
           <ModesControl
             activeModeToggles={activeModeToggles}
             unavailableModeToggles={unavailableModeToggles}
+            // The roster shows whenever the setting is on, also while no advisor can review.
+            advisors={sessionState?.advisorEnabled ? sessionState.advisors : undefined}
             store={store}
             disabled={disabled}
             isOpen={popover === "modeToggles"}

@@ -545,6 +545,10 @@ export type ConversationIntent =
       kind: "cycleThinkingLevel";
     }
   | {
+      // Reads omp's session state again, for a view that shows state omp changes without telling.
+      kind: "refreshSessionState";
+    }
+  | {
       // Requests selectable models.
       kind: "requestModels";
       // Identifier for matching the reply.
