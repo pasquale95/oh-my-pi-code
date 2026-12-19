@@ -45,6 +45,7 @@ export function ApprovalList({
               cancelled: true,
             })
           }
+          onOpenFile={(path) => store.sendIntent({ kind: "openFile", path })}
         />
       ))}
     </div>

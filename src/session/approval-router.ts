@@ -10,7 +10,14 @@ import type { OmpEvent } from "../protocol/omp";
  */
 export type SelectUiRequest = Pick<
   Extract<OmpEvent, { type: "extension_ui_request"; method: "select" }>,
-  "id" | "title" | "options" | "timeout" | "approval" | "toolCallId" | "parentToolCallId"
+  | "id"
+  | "title"
+  | "options"
+  | "timeout"
+  | "approval"
+  | "toolCallId"
+  | "parentToolCallId"
+  | "planFilePath"
 >;
 
 /**

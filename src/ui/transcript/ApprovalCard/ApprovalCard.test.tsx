@@ -22,6 +22,7 @@ test("renders the title and details without interpreting them as markup", () => 
       }}
       onAnswer={() => {}}
       onCancel={() => {}}
+      onOpenFile={() => {}}
     />,
   );
 
@@ -42,6 +43,7 @@ test("keeps multiline bash commands together as literal text", () => {
       }}
       onAnswer={() => {}}
       onCancel={() => {}}
+      onOpenFile={() => {}}
     />,
   );
 
@@ -64,6 +66,7 @@ test("the close button and Escape dismiss the approval once, without picking an 
         approval={{ requestId: "req-2", title: "Allow plugin", options: ["Allow"] }}
         onAnswer={(value) => answers.push(value)}
         onCancel={() => cancels++}
+        onOpenFile={() => {}}
       />,
     );
 
@@ -78,4 +81,43 @@ test("the close button and Escape dismiss the approval once, without picking an 
     );
     unmount();
   }
+});
+
+test("a plan approval opens its plan file without answering; other approvals have no such button", () => {
+  const opened: string[] = [];
+  const answers: string[] = [];
+  let cancels = 0;
+  const { rerender } = render(
+    <ApprovalCard
+      approval={{
+        requestId: "plan-1",
+        title: 'Approve plan "Refactor" and start implementation?\n\n# Refactor',
+        options: ["Approve and execute", "Refine plan"],
+        planFilePath: "/home/me/.omp/session/PLAN.md",
+      }}
+      onAnswer={(value) => answers.push(value)}
+      onCancel={() => cancels++}
+      onOpenFile={(path) => opened.push(path)}
+    />,
+  );
+
+  // Opening the plan sends no answer and leaves every choice available.
+  fireEvent.click(screen.getByRole("button", { name: "Open plan" }));
+  expect(opened).toEqual(["/home/me/.omp/session/PLAN.md"]);
+  expect(answers).toEqual([]);
+  expect(cancels).toBe(0);
+  expect(
+    (screen.getByRole("button", { name: "Approve and execute" }) as HTMLButtonElement).disabled,
+  ).toBe(false);
+
+  // A tool approval carries no plan.
+  rerender(
+    <ApprovalCard
+      approval={approval}
+      onAnswer={() => {}}
+      onCancel={() => {}}
+      onOpenFile={(path) => opened.push(path)}
+    />,
+  );
+  expect(screen.queryByRole("button", { name: "Open plan" })).toBeNull();
 });

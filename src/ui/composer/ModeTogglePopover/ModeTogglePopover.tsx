@@ -24,6 +24,15 @@ export function modeToggleDefs(): ReadonlyArray<{
 }> {
   return [
     {
+      id: "plan",
+      label: l10n.t("Plan"),
+      description: l10n.t(
+        "The agent explores and writes a plan for your approval before it edits.",
+      ),
+      icon: "checklist",
+      command: "plan",
+    },
+    {
       id: "advisor",
       label: l10n.t("Advisor"),
       description: l10n.t("A second model reviews each turn and injects notes."),
@@ -55,7 +64,7 @@ export function modeToggleDefs(): ReadonlyArray<{
 }
 
 /**
- * Lists every tracked boolean toggle (advisor/fast/extended-context/
+ * Lists every tracked boolean toggle (plan/advisor/fast/extended-context/
  * computer — see ModeToggleId's doc comment) as a titled row with an
  * iOS-style switch, mirroring ModelPopover/ThinkingPopover's
  * spawn-above-the-composer style. Sends the same `/<name> on` /
