@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 
 - Plan mode: a **Plan** switch in the modes control, and an **Open plan** button on the plan approval that opens the plan file to read or edit before you approve it ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).

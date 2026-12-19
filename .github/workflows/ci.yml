@@ -22,7 +22,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # The omp GitHub dependency is a full repository checkout, so reuse Bun's download cache.
+      # Reuse Bun's download cache between runs.
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
@@ -75,7 +75,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      # The omp GitHub dependency is a full repository checkout, so reuse Bun's download cache.
+      # Reuse Bun's download cache between runs.
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
