@@ -281,7 +281,7 @@ export const SETTINGS = {
   dictationEnabled: setting({
     key: "omp.dictation.enabled",
     type: "boolean",
-    default: false,
+    default: true,
     scope: "application",
     description:
       "Show the microphone button and the dictation shortcut in the message box. omp records and transcribes, so turn on its `stt.enabled` setting too.",

@@ -246,10 +246,12 @@ export const Composer = memo(function Composer({
     store.sendIntent({ kind: "dictationApplied", captureId: dictation.captureId });
   }, [store, dictation, setDraftText, isMainScope]);
 
-  // The microphone shows only where a capture can start: an idle main chat with an empty draft.
+  // The microphone shows only where a capture can start: omp has speech-to-text on, and the chat is
+  // an idle main chat with an empty draft.
   const canDictate =
     showDictation &&
     snapshot?.isDictationAvailable === true &&
+    sessionState?.dictationAvailable === true &&
     isConnected &&
     !isStreaming &&
     !isReadOnly &&

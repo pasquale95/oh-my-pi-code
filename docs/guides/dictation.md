@@ -2,7 +2,7 @@
 
 # Dictation
 
-You can speak a prompt instead of typing it. omp records your microphone and turns your speech into text in the message box. You read the text, change it if you want, and send it as usual. Dictation is off by default, so [turn it on](#turn-it-on) first.
+You can speak a prompt instead of typing it. omp records your microphone and turns your speech into text in the message box. You read the text, change it if you want, and send it as usual. Dictation is off by default in omp, so [turn it on](#turn-it-on) first.
 
 ## Table of contents <!-- omit in toc -->
 
@@ -43,13 +43,12 @@ With an empty message box and an idle agent, the send button becomes a microphon
 
 ## Turn it on
 
-Dictation is off by default, in the extension and in omp. Turn it on in both places. The extension does not record or transcribe anything itself: omp does both.
+Dictation is off by default in omp. The extension does not record or transcribe anything itself: omp does both, and the microphone shows as soon as omp has dictation on.
 
-- Turn on `omp.dictation.enabled` in VS Code, or **Show dictation** on the extension's settings page. This shows the microphone button and turns on the shortcut.
 - Set `stt.enabled: true` in omp's settings.
 - Pick a speech model for the `dictation` model role, for example with `omp setup speech`, which downloads it right away. A model you pick another way is downloaded the first time you dictate, unless it is already on your machine.
 - Set `stt.language` if you do not speak English.
 
 ![The Show dictation switch on the extension's settings page](../assets/images/dictation-setting.png)
 
-The extension never changes these settings for you. If the microphone does not show or dictation fails, see [Dictation does not work](../reference/troubleshooting.md#dictation-does-not-work).
+To hide the microphone even with dictation on in omp, turn off `omp.dictation.enabled` in VS Code, or **Show dictation** on the extension's settings page. The extension never changes omp's settings for you. If the microphone does not show or dictation fails, see [Dictation does not work](../reference/troubleshooting.md#dictation-does-not-work).

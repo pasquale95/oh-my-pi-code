@@ -5,7 +5,6 @@ import { build, context } from "esbuild";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleToolViews } from "./scripts/js/tool-views.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const watch = process.argv.includes("--watch");
@@ -18,6 +17,9 @@ const extensionOptions = {
   format: "cjs",
   target: "node20",
   external: ["vscode"],
+  // omp leaves `Bun.stripANSI` for Node hosts to replace; Node's own ANSI stripper does the same job.
+  define: { "Bun.stripANSI": "stripVTControlCharacters" },
+  inject: [path.join(root, "scripts/js/node-shims.mjs")],
   sourcemap: true,
   logLevel: "info",
 };
@@ -55,8 +57,11 @@ const stylesOptions = {
 async function copyStaticAssets() {
   const outDir = path.join(root, "dist/webview");
   mkdirSync(outDir, { recursive: true });
-  // The tool-card renderer is bundled from the pinned omp source.
-  writeFileSync(path.join(outDir, "tool-views.js"), await bundleToolViews());
+  // omp publishes the tool-card renderer as one browser script that injects its own styles.
+  cpSync(
+    path.join(root, "node_modules/@oh-my-pi/pi-coding-agent/dist/tool-views.js"),
+    path.join(outDir, "tool-views.js"),
+  );
   // codicon.css references ./codicon.ttf relatively, so both must land in
   // the same directory — the webview loads VSCode's own icon set rather
   // than shipping a second icon vocabulary.
@@ -121,7 +126,7 @@ function assertNoBunGlobals() {
   const uses = [...new Set(bundle.match(/\bBun\.[A-Za-z_$][\w$]*/g))];
   if (uses.length > 0) {
     throw new Error(
-      `dist/extension.js uses Bun globals that Node lacks: ${uses.join(", ")}. Patch the omp source that uses them.`,
+      `dist/extension.js uses Bun globals that Node lacks: ${uses.join(", ")}. Replace them at bundle time in esbuild.mjs.`,
     );
   }
 }

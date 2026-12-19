@@ -4,13 +4,9 @@
   "entry": ["src/extension.ts", "src/ui/main.tsx", "src/ui/settings.tsx", "scripts/js/*.mjs"],
   "ignore": [
     // Sample files opened by hand in the Extension Development Host.
-    "testworkspace/**",
-    // Types for tool-views.mjs, resolved by TypeScript next to the script, not imported by path.
-    "scripts/js/tool-views.d.mts"
+    "testworkspace/**"
   ],
   "ignoreDependencies": [
-    // The omp source checkout that bundles tool-views.js, read by file path.
-    "omp",
     // Font and stylesheet copied into the webview by the build.
     "@vscode/codicons",
     // File icons and their manifest copied into the webview by the build.

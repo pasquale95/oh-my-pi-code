@@ -26,7 +26,7 @@ If the setting `omp.autoStart` is off, `omp` does not start when the window open
 
 ## omp is older than recommended
 
-The extension is built for `omp` 19.8.2. An older version still starts, with a warning that names the version it found, but some features may not work: a command the older omp does not know, such as `/clear` in releases that predate it, fails when you use it. A version too old for the extension can also fail to connect; that error then tells you how to update: `omp update --stable` on the host, or a newer image in container mode.
+The extension is built for `omp` 19.8.4. An older version still starts, with a warning that names the version it found, but some features may not work: a command the older omp does not know, such as `/clear` in releases that predate it, fails when you use it. A version too old for the extension can also fail to connect; that error then tells you how to update: `omp update --stable` on the host, or a newer image in container mode.
 
 1. Run `omp --version` in a terminal to see your version.
 2. Update a compiled install with `omp update --stable`. In container mode, rebuild the image with a newer omp, or set `omp.container.image` to a newer one.
@@ -96,7 +96,8 @@ The extension does not sign in for you. Models, provider sign-in and API keys ar
 
 The microphone shows only where omp can reach your microphone and where the text cannot clash with other work. It is not offered:
 
-- **While `omp.dictation.enabled` is off.** This is the default; see [Turn it on](../guides/dictation.md#turn-it-on).
+- **While omp has dictation off.** This is omp's default; see [Turn it on](../guides/dictation.md#turn-it-on).
+- **While `omp.dictation.enabled` is off** in VS Code.
 - **While the agent is working.** Wait for the turn to finish, or stop it.
 - **While you type.** Dictation fills an empty message box only.
 - **In a subagent or side question.** Dictation writes to the main chat.
@@ -107,7 +108,6 @@ A failed dictation shows one popup with omp's reason. Text omp already understoo
 
 | You see | What to do |
 | --- | --- |
-| Microphone not available: Speech-to-text is disabled | Turn on `stt.enabled` in omp, then click the microphone again. |
 | Microphone not available, with another reason | Check that your machine has a microphone and that VS Code may use it. |
 | Dictation failed | Recording stopped early. Edit the text that arrived, or dictate again. |
 | Stop dictation before moving to another message | You branched or moved in the session tree while omp recorded. Stop the recording, then try again. |

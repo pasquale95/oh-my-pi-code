@@ -3,11 +3,11 @@
 
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { bundleToolViews } from "../../../../scripts/js/tool-views.mjs";
+import { readFileSync } from "node:fs";
 import { hideToolInputs, relocateToolSummary, toolInputPreview } from "./tool-output";
 
 // Exercise the pinned renderer in its own window without replacing other tests' custom elements.
-const bundle = await bundleToolViews();
+const bundle = readFileSync("node_modules/@oh-my-pi/pi-coding-agent/dist/tool-views.js", "utf8");
 
 test.each([
   {

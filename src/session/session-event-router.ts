@@ -681,8 +681,14 @@ export class SessionEventRouter {
     }
 
     // Mode replies also drive the dock indicators, and stay visible like any other reply.
-    this.commands.applyModeOutput(text);
+    const changedStateMode = this.commands.applyModeOutput(text);
     this.#appendNotice(text, { kind: "command" });
+    // omp reports the advisor, extended-context and computer modes only through get_state.
+    if (changedStateMode) {
+      this.commands
+        .refresh()
+        .catch((error) => this.logger.warn(`mode state refresh failed: ${errorMessage(error)}`));
+    }
   }
 
   /**

@@ -298,13 +298,13 @@ The extension host is built into one bundle and the webview into one script per 
 flowchart LR
     A[extension host code] -->|esbuild: Node, CommonJS| X[extension bundle]
     B[ui] -->|esbuild: browser, IIFE, one script per page| Y[webview bundle]
-    O[omp tool-view renderer] -->|bundled from the pinned omp source| Y
+    O[omp tool-view renderer] -->|copied from the omp npm package| Y
     X --> V[VSIX]
     Y --> V
 ```
 
 - `bun run build` builds every bundle once; `bun run watch` rebuilds on change.
-- The tool-card renderer comes from the omp monorepo, installed as a GitHub dependency. Its tag must match the `@oh-my-pi/*` versions, and the build fails if they differ.
+- The tool-card renderer is the prebuilt `tool-views.js` that omp ships in its npm package. The build copies it next to the webview bundle.
 - `bun run package` creates the VSIX without walking dependencies, because everything is bundled. Packaging needs Node 22 or newer and npm on `PATH`: `vsce` runs the prepublish hook through npm, and that hook calls `bun run build`.
 - `bun run check-package` checks that the VSIX contains only the allowed files. Run it after packaging.
 - `bun run local:install` packages and installs the VSIX into your VS Code. Then reload the window.

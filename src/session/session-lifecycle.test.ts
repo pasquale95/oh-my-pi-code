@@ -509,8 +509,9 @@ test("clearing keeps mode toggles and side questions and reports the dropped mes
     clear_context: { droppedCount: 3 },
     get_subagents: { subagents: [] },
     get_btw_history: { records: [btwTopic()] },
+    get_state: settledSession({ computerActive: true }),
   });
-  commands.applyModeOutput("Computer use enabled.");
+  commands.apply(settledSession({ computerActive: true }));
   expect(commands.activeModeToggles).toEqual(["computer"]);
   btw.applyRecord(btwTopic());
   const interrupt = spyOn(queue, "interrupt");

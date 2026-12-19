@@ -54,7 +54,7 @@ What resets when the session changes, and when `/clear` empties the conversation
 | Pending approvals and questions | Cancelled, and the CLI is told | Cancelled, and the CLI is told |
 | Queued prompts and streaming flag | Cleared | Cleared |
 | Unsent draft and selected attachments | Cleared | Kept |
-| Mode toggles | Off, except Fast, which the CLI reports in its state | Kept; the session is the same |
+| Mode toggles | Read from the CLI's state, which reports Fast, Advisor, Extended context and Computer use | Kept; the session is the same |
 | Subagent list and open subagent view | Emptied and closed | Kept, as the CLI's registry reports them |
 | Side questions | Popup closed; the new session's side questions are loaded | Kept |
 | Editor tools and `vscode://` scheme | Kept; they belong to the CLI process | Kept |
