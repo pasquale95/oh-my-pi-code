@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { ModeToggleId } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
@@ -10,7 +10,9 @@ import { usePopover } from "../../components/hooks/use-popover";
 import type { HostStore } from "../../state/store";
 import { FixedModel } from "../FixedModel/FixedModel";
 
-/** One configured advisor as omp reports it in the session state. */
+/**
+ * One configured advisor as omp reports it in the session state.
+ */
 type AdvisorInfo = RpcSessionState["advisors"][number];
 
 /**
@@ -140,6 +142,11 @@ export function ModeTogglePopover({
   const loneAdvisor = advisors?.length === 1 ? advisors[0] : undefined;
 
   const { ref } = usePopover<HTMLDivElement>(onClose);
+
+  // omp reports no event when an advisor stops for quota or an error, so opening reads its status.
+  useEffect(() => {
+    store.sendIntent({ kind: "refreshSessionState" });
+  }, [store]);
 
   return (
     <div

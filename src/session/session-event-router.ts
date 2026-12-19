@@ -417,7 +417,9 @@ export class SessionEventRouter {
 
         return;
       // A changed setting, such as a model preset switch, is reported only through get_state.
+      // A changed model, including one that wakes an advisor, is reported the same way.
       case "config_update":
+      case "model_changed":
         this.commands
           .refresh()
           .catch((error) =>

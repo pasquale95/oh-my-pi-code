@@ -37,4 +37,4 @@ Modes are switches that change how omp works for the session, such as running a 
 
 Click the modes control in the dock to turn modes on or off. You can use several at once. Available modes depend on the model, and modes reset when you start or switch sessions.
 
-While the advisor is on, its row shows the model that reviews each turn next to its name. With several advisors, each one shows on its own line by name. An advisor that cannot review, for example because no model has the `advisor` role or its quota ran out, shows why instead of a model.
+While the advisor is on, its row shows the model that reviews each turn next to its name. With several advisors, each one shows on its own line by name. An advisor that cannot review, for example because its quota ran out, shows why beside its model, or alone when it has no model.
