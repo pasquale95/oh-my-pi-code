@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The plan approval card puts Approve and execute first and no longer shows the start of the plan; use Open plan to read it.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

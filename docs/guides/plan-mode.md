@@ -20,12 +20,12 @@ Plan mode is an omp setting (`plan.enabled`). When omp cannot plan in the sessio
 
 ## Review the plan
 
-When the plan is ready, the agent asks you to approve it. The approval shows the start of the plan.
+When the plan is ready, the agent asks you to approve it. To read the plan, click **Open plan**.
 
 | You click | What happens |
 | --- | --- |
-| **Open plan** | The plan file opens in the editor. Edit it if you want: the agent follows the file as it is when you approve. |
 | **Approve and execute** | Plan mode ends and the agent starts working on the plan. The **Plan** switch turns off. |
+| **Open plan** | The plan file opens in the editor. Edit it if you want: the agent follows the file as it is when you approve. |
 | **Refine plan** | Plan mode stays on and the agent keeps working on the plan. Send a message to say what to change. |
 
 ```mermaid
