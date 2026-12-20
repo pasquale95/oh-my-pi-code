@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- Slash command output, such as `/usage`, shows in full instead of being cut to five lines.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

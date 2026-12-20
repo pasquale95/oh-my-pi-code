@@ -83,7 +83,7 @@ describe("NoticeEvent", () => {
     }
     try {
       const view = render(
-        <NoticeEvent entry={noticeEntry("x ".repeat(2000), { kind: "command" })} />,
+        <NoticeEvent entry={noticeEntry("x ".repeat(2000), { kind: "error" })} />,
       );
 
       // The card stays open with the thinking card's expand control.
@@ -96,6 +96,17 @@ describe("NoticeEvent", () => {
         delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
       }
     }
+  });
+
+  test("shows command output in full, without a window or expand control", () => {
+    const view = render(
+      <NoticeEvent entry={noticeEntry("x\n\n".repeat(50), { kind: "command" })} />,
+    );
+
+    expect(
+      view.container.querySelector(".omp-thinking-viewport")?.getAttribute("data-expanded"),
+    ).toBe("true");
+    expect(view.queryByRole("button")).toBeNull();
   });
 
   test("shows a notice that fits its window without an expand control", () => {

@@ -48,7 +48,7 @@ export function NoticeEvent({
   const label = noticeLabel(details.kind);
   const tone = details.kind === "error" ? "error" : details.level;
 
-  // Notices open, and long ones show the thinking card's five-line window with its expand control.
+  // Notices open. Command output shows in full; other long notices show the thinking card's five-line window with its expand control.
   return (
     <div
       className="omp-message-row"
@@ -78,7 +78,12 @@ export function NoticeEvent({
             </span>
             <span className="omp-thinking-chev" aria-hidden />
           </summary>
-          <ThinkingBody text={text} running={false} section="notice" />
+          <ThinkingBody
+            text={text}
+            running={false}
+            section="notice"
+            previewLines={details.kind === "command" ? null : undefined}
+          />
         </details>
       </div>
     </div>
