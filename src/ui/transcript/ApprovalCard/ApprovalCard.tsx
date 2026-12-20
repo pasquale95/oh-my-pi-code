@@ -74,7 +74,8 @@ export function ApprovalCard({
           <code>{command}</code>
         </pre>
       ) : null}
-      {detailLines.length > 0 ? (
+      {/* A plan approval hides the plan preview; Open plan shows it in full. */}
+      {detailLines.length > 0 && planFilePath === undefined ? (
         <div className="omp-approval-detail">
           {detailLines.map((line, index) => (
             <div key={index}>{line}</div>
@@ -82,18 +83,18 @@ export function ApprovalCard({
         </div>
       ) : null}
       <div className="omp-approval-actions">
-        {/* Opening the plan answers nothing, so the approval keeps waiting for a choice. */}
-        {planFilePath !== undefined ? (
-          <button
-            type="button"
-            className="omp-secondary-button omp-approval-open-plan"
-            onClick={() => onOpenFile(planFilePath)}
-          >
-            <Icon name="go-to-file" />
-            {l10n.t("Open plan")}
-          </button>
-        ) : null}
-        {approval.options.map((option) => (
+        {approval.options.map((option, index) => [
+          // Opening the plan answers nothing, so the approval keeps waiting for a choice.
+          index === 1 && planFilePath !== undefined ? (
+            <button
+              key="open-plan"
+              type="button"
+              className="omp-secondary-button"
+              onClick={() => onOpenFile(planFilePath)}
+            >
+              {l10n.t("Open plan")}
+            </button>
+          ) : null,
           <button
             key={option}
             type="button"
@@ -109,8 +110,8 @@ export function ApprovalCard({
             }}
           >
             {option}
-          </button>
-        ))}
+          </button>,
+        ])}
       </div>
     </div>
   );
