@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* The five-line window sits below the heading like a tool's output surface;
+/* Notice content sits below the heading like a tool's output surface;
    replies often carry long paths and links, so they wrap and keep link color. */
 [data-role="notice"] .omp-thinking-body {
   margin-top: var(--omp-s2);

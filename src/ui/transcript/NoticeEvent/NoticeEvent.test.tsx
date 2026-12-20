@@ -30,6 +30,34 @@ function noticeEntry(
   };
 }
 
+/**
+ * Runs a callback while every thinking viewport reports content taller than its
+ * clipped box, simulating text that overflows the five-line window.
+ *
+ * @param run callback executed with the faked viewport layout
+ */
+function withOverflowingViewport(run: () => void): void {
+  // Fake layout: the window clips text that extends beyond its five-line height.
+  const heights = { scrollHeight: 200, clientHeight: 100 };
+  for (const [name, value] of Object.entries(heights)) {
+    Object.defineProperty(HTMLElement.prototype, name, {
+      configurable: true,
+      get() {
+        return this.classList.contains("omp-thinking-viewport") ? value : 0;
+      },
+    });
+  }
+
+  // Restore the prototype even if the callback throws.
+  try {
+    run();
+  } finally {
+    for (const name of Object.keys(heights)) {
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+    }
+  }
+}
+
 describe("NoticeEvent", () => {
   test.each([
     { details: { kind: "command" }, heading: "Command output", icon: undefined },
@@ -71,19 +99,10 @@ describe("NoticeEvent", () => {
   });
 
   test("caps a notice that renders past five lines, even as one wrapped line", () => {
-    // Fake layout: the window clips one long line that wraps beyond its five-line height.
-    const heights = { scrollHeight: 200, clientHeight: 100 };
-    for (const [name, value] of Object.entries(heights)) {
-      Object.defineProperty(HTMLElement.prototype, name, {
-        configurable: true,
-        get() {
-          return this.classList.contains("omp-thinking-viewport") ? value : 0;
-        },
-      });
-    }
-    try {
+    withOverflowingViewport(() => {
+      // Render a long error notice whose text overflows its five-line preview window.
       const view = render(
-        <NoticeEvent entry={noticeEntry("x ".repeat(2000), { kind: "command" })} />,
+        <NoticeEvent entry={noticeEntry("x ".repeat(2000), { kind: "error" })} />,
       );
 
       // The card stays open with the thinking card's expand control.
@@ -91,16 +110,34 @@ describe("NoticeEvent", () => {
       const expand = view.getByRole("button", { name: "Expand notice" });
       fireEvent.click(expand);
       expect(view.getByRole("button", { name: "Collapse notice" })).toBeTruthy();
-    } finally {
-      for (const name of Object.keys(heights)) {
-        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
-      }
-    }
+    });
+  });
+
+  test("shows command output in full, without a window or expand control", () => {
+    withOverflowingViewport(() => {
+      // Render a long command notice even when the viewport would otherwise overflow.
+      const view = render(
+        <NoticeEvent entry={noticeEntry("x\n\n".repeat(50), { kind: "command" })} />,
+      );
+
+      // Command output always expands fully and never renders an expand button.
+      expect(
+        view.container.querySelector(".omp-thinking-viewport")?.getAttribute("data-expanded"),
+      ).toBe("true");
+      expect(view.queryByRole("button")).toBeNull();
+    });
   });
 
   test("shows a notice that fits its window without an expand control", () => {
-    const view = render(<NoticeEvent entry={noticeEntry("Done.", { kind: "command" })} />);
+    // Render a short windowed notice whose content does not overflow.
+    const view = render(
+      <NoticeEvent entry={noticeEntry("Done.", { kind: "notification", level: "info" })} />,
+    );
 
+    // The window stays capped, with no expand control while everything fits.
+    expect(
+      view.container.querySelector(".omp-thinking-viewport")?.getAttribute("data-expanded"),
+    ).toBe("false");
     expect(view.queryByRole("button")).toBeNull();
   });
 });
