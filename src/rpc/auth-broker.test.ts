@@ -51,7 +51,7 @@ function adapterFor(
     args: ["entry.js"],
     cwd: dir,
     env: { DIR: dir, PORT: String(server.port), TOKEN: "good", ...env },
-    version: "19.8.6",
+    version: "19.8.7",
   };
   const locator: CliLocatorPort = { locate: async () => locate(spec) };
   const logger: LoggerPort = {

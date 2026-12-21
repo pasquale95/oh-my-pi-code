@@ -194,6 +194,22 @@ test("frames for another capture change nothing", () => {
   expect(harness.errors).toEqual([]);
 });
 
+test("levels update the live capture and other captures' levels are ignored", () => {
+  // Arrange: a recording capture.
+  const harness = buildStore();
+  const { captureId } = startCapture(harness);
+  harness.store.handle({ type: "dictation_state", captureId, state: "recording" });
+
+  // Act: one level for it, one for a stale capture.
+  harness.store.handle({ type: "dictation_levels", captureId, level: 0.4 });
+  const published = harness.deltas.length;
+  harness.store.handle({ type: "dictation_levels", captureId: "other", level: 0.9 });
+
+  // Assert: only the active capture's level shows.
+  expect(harness.store.snapshot()?.level).toBe(0.4);
+  expect(harness.deltas.length).toBe(published);
+});
+
 test("a lost connection unlocks a live capture but keeps a final text", () => {
   // Arrange: one live capture, and one that ended with text.
   const live = buildStore();

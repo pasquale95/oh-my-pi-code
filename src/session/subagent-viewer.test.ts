@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,7 +64,6 @@ function harness(
   const log: (RpcCommand | HostDelta)[] = [];
   const warnings: string[] = [];
   // Resolves the wait for the next plan delta, when a test is waiting for one.
-  let planPublished: (() => void) | undefined;
   // Resolves the wait for the next whole-view delta, when a test is waiting for one.
   let viewPublished: (() => void) | undefined;
   let refusals = options.refuseSubscribe ?? 0;
@@ -111,9 +109,6 @@ function harness(
     (delta) => {
       deltas.push(delta);
       log.push(delta);
-      if (delta.kind === "subagentTodoPhases") {
-        planPublished?.();
-      }
       if (delta.kind === "subagentView") {
         viewPublished?.();
       }
@@ -132,14 +127,6 @@ function harness(
     };
   };
 
-  // Resolves when the viewer next publishes a plan, for plan reads that run after a file read.
-  const nextPlan = async () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    planPublished = resolve;
-
-    return promise;
-  };
-
   // Resolves when the viewer next publishes the whole view, for reloads no caller awaits.
   const nextView = async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
@@ -148,7 +135,7 @@ function harness(
     return promise;
   };
 
-  return { viewer, commands, deltas, log, warnings, subagents, hold, nextPlan, nextView };
+  return { viewer, commands, deltas, log, warnings, subagents, hold, nextView };
 }
 
 /**
@@ -709,9 +696,6 @@ function savedResult(toolCallId: string, toolName: string, details: unknown): Om
   });
 }
 
-// The eval details omp reports when a Todo call inside a cell committed a change.
-const committedEval = { cells: [{ statusEvents: [{ op: "todo", committed: true }] }] };
-
 test("an opened subagent shows its latest plan, including one changed from an eval cell", async () => {
   // The file holds a direct Todo result, then a later plan edit saved by an eval.
   const file = join(folder, "session", "Explore.jsonl");
@@ -729,27 +713,23 @@ test("an opened subagent shows its latest plan, including one changed from an ev
   expect(viewer.snapshot()?.todoPhases).toEqual(plan("completed", "pending", "pending"));
 });
 
-test("a live eval that commits a Todo change publishes the plan saved in the file", async () => {
+test("a live todo_updated frame publishes the plan without replacing the transcript", async () => {
   // A running worker made its plan through a direct Todo call.
   const file = join(folder, "session", "Explore.jsonl");
   await writeTranscript(file, [assignment, todoResultEntry("t1", plan("pending", "pending"))]);
-  const { viewer, deltas, nextPlan } = harness([
+  const { viewer, deltas } = harness([
     { id: "Explore", index: 0, agent: "scout", status: "running" },
   ]);
   await viewer.open("Explore", [], 0);
   const viewDeltas = deltas.filter((delta) => delta.kind === "subagentView").length;
 
-  // omp saves the eval's plan edit, then reports the eval end.
-  await writeTranscript(file, [
-    assignment,
-    todoResultEntry("t1", plan("pending", "pending")),
-    planEditEntry("t2", plan("completed", "pending")),
-  ]);
-  const published = nextPlan();
-  viewer.handle(savedResult("eval-1", "eval", committedEval));
-  await published;
+  // An eval cell changes the plan; another subagent's frame is ignored.
+  viewer.handle(
+    forwarded("Explore", { type: "todo_updated", phases: plan("completed", "pending") }),
+  );
+  viewer.handle(forwarded("Other", { type: "todo_updated", phases: plan("abandoned") }));
 
-  // Only the plan changes; the transcript on screen is not replaced.
+  // Only the plan changes.
   expect(deltas.filter((delta) => delta.kind === "subagentTodoPhases")).toEqual([
     { kind: "subagentTodoPhases", value: plan("completed", "pending") },
   ]);
@@ -785,62 +765,22 @@ test("a Todo result that arrives after the view opened updates the plan when its
   expect(viewer.snapshot()?.todoPhases).toEqual(plan("completed"));
 });
 
-test("two overlapping eval reads publish only the plan the later eval saved", async () => {
-  // A running worker whose file holds the first eval's plan edit.
-  const file = join(folder, "session", "Explore.jsonl");
-  await writeTranscript(file, [assignment, planEditEntry("t1", plan("completed", "pending"))]);
-  const { viewer, deltas, nextPlan } = harness([
-    { id: "Explore", index: 0, agent: "scout", status: "running" },
-  ]);
+test.each([
+  ["a todo_updated frame after a held Todo result", true, plan("completed", "completed")],
+  ["a held Todo result after a todo_updated frame", false, plan("completed")],
+])("while a view loads, %s keeps arrival order", async (_name, resultFirst, expected) => {
+  // Both frames arrive before the file is applied.
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);
+  const result = savedResult("todo-1", "todo", { phases: plan("completed") });
+  const updated = forwarded("Explore", {
+    type: "todo_updated",
+    phases: plan("completed", "completed"),
+  });
+  const { viewer } = harness([{ id: "Explore", index: 0, agent: "scout", status: "running" }], {
+    duringSubscribe: resultFirst ? [result, updated] : [updated, result],
+  });
   await viewer.open("Explore", [], 0);
 
-  // omp saves the second eval's edit synchronously and reports it while the first read runs.
-  const published = nextPlan();
-  viewer.handle(savedResult("eval-1", "eval", committedEval));
-  writeFileSync(
-    file,
-    [
-      assignment,
-      planEditEntry("t1", plan("completed", "pending")),
-      planEditEntry("t2", plan("completed", "completed")),
-    ]
-      .map((entry) => JSON.stringify(entry))
-      .join("\n"),
-  );
-  viewer.handle(savedResult("eval-2", "eval", committedEval));
-  await published;
-
-  // Only the later read applies, so the view never settles on the older plan.
-  expect(deltas.filter((delta) => delta.kind === "subagentTodoPhases")).toEqual([
-    { kind: "subagentTodoPhases", value: plan("completed", "completed") },
-  ]);
-});
-
-test("a plan read that a newer plan or a closed view overtook is dropped", async () => {
-  // The file holds an older plan than the one the worker reports next.
-  const file = join(folder, "session", "Explore.jsonl");
-  await writeTranscript(file, [assignment, planEditEntry("t1", plan("pending", "pending"))]);
-  const { viewer, deltas, nextPlan } = harness([
-    { id: "Explore", index: 0, agent: "scout", status: "running" },
-  ]);
-  await viewer.open("Explore", [], 0);
-
-  // A direct Todo call lands while the eval's read runs, then the view closes during a second read.
-  viewer.handle(savedResult("eval-1", "eval", committedEval));
-  viewer.handle(savedResult("todo-1", "todo", { phases: plan("completed", "completed") }));
-  viewer.handle(savedResult("eval-2", "eval", committedEval));
-  await viewer.reset();
-
-  // The reopened view reads a newer plan edit; a stale read that got through would publish first.
-  await writeTranscript(file, [assignment, planEditEntry("t2", plan("completed", "abandoned"))]);
-  await viewer.open("Explore", [], 0);
-  const published = nextPlan();
-  viewer.handle(savedResult("eval-3", "eval", committedEval));
-  await published;
-
-  // Only the direct Todo plan and the reopened view's plan were published.
-  expect(deltas.filter((delta) => delta.kind === "subagentTodoPhases")).toEqual([
-    { kind: "subagentTodoPhases", value: plan("completed", "completed") },
-    { kind: "subagentTodoPhases", value: plan("completed", "abandoned") },
-  ]);
+  // The later frame wins.
+  expect(viewer.snapshot()?.todoPhases).toEqual(expected);
 });

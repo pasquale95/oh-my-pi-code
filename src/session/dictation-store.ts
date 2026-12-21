@@ -158,6 +158,15 @@ export class DictationStore {
 
         return;
       }
+      // Loudness only tints the composer, so it replaces the last reading.
+      case "dictation_levels": {
+        const capture = this.#live(event.captureId);
+        if (capture) {
+          this.#set({ ...capture, level: event.level });
+        }
+
+        return;
+      }
       case "dictation_end":
         this.#finish(event.captureId, event.text, event.error);
 

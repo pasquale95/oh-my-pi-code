@@ -4,6 +4,11 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- While you dictate, the composer glow follows your microphone loudness.
+- The todo list and a subagent's plan now update the moment they change from an eval cell.
+
 ## [1.1.1] - 2026-12-21
 
 ### Changed

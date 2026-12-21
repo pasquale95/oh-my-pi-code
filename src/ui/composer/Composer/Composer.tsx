@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import type { HostSnapshot, ModeToggleId, SubagentSnapshot } from "../../../protocol/host-state";
@@ -462,6 +463,13 @@ export const Composer = memo(function Composer({
       className="omp-composer"
       data-idle={isSubagentIdle || undefined}
       data-dictating={dictationState === "recording" || undefined}
+      style={
+        dictationState === "recording" && dictation?.level !== undefined
+          ? ({
+              "--omp-dictation-level": Math.min(1, Math.max(0, dictation.level)),
+            } as CSSProperties)
+          : undefined
+      }
       onKeyDown={side.onBoundaryKeyDown}
     >
       {/* An open topic names its opening question above the input, where the main attachments were. */}

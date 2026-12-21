@@ -64,6 +64,20 @@
   }
 }
 
+/* Once omp reports loudness, the halo follows it instead of breathing. */
+.omp-composer[data-dictating][style*="--omp-dictation-level"] {
+  animation: none;
+  box-shadow:
+    0 0 0 1px var(--omp-accent-start),
+    0 0 calc(4px + 14px * var(--omp-dictation-level)) calc(3px * var(--omp-dictation-level))
+      color-mix(
+        in srgb,
+        var(--omp-accent-start) calc(30% + 25% * var(--omp-dictation-level)),
+        transparent
+      );
+  transition: box-shadow 100ms linear;
+}
+
 /* High contrast and forced colors drop shadows, so a recording keeps a solid border instead. */
 :is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating] {
   border-color: var(--omp-focus-border);
@@ -82,12 +96,15 @@
     transition: none;
   }
 
-  /* Without motion the halo stays lit instead of breathing. */
-  .omp-composer[data-dictating] {
+  /* Without motion the halo stays lit instead of breathing or following the level. */
+  .omp-composer[data-dictating],
+  .omp-composer[data-dictating][style*="--omp-dictation-level"] {
     animation: none;
+    transition: none;
   }
 
-  .omp-composer[data-dictating] {
+  .omp-composer[data-dictating],
+  .omp-composer[data-dictating][style*="--omp-dictation-level"] {
     box-shadow:
       0 0 0 1px var(--omp-accent-start),
       0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);

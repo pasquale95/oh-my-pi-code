@@ -257,6 +257,8 @@ export interface DictationCapture {
   readonly state: "starting" | "recording" | "transcribing" | "ended";
   // The preview while omp captures, then the final text.
   readonly text: string;
+  // Microphone loudness from 0 to 1 while omp records; absent until the first reading.
+  readonly level?: number;
 }
 
 /**

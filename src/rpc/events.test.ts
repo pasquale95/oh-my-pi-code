@@ -71,6 +71,9 @@ test("dictation frames need a capture id and their text, and a state omp writes"
   ).toBeUndefined();
   expect(decodeOmpEvent({ type: "dictation_transcript", captureId: "c" }, logger)).toBeUndefined();
   expect(
+    decodeOmpEvent({ type: "dictation_levels", captureId: "c", level: "x" }, logger),
+  ).toBeUndefined();
+  expect(
     decodeOmpEvent({ type: "dictation_end", captureId: 1, text: "hi" }, logger),
   ).toBeUndefined();
   expect(
