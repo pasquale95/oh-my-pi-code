@@ -78,19 +78,6 @@
   transition: box-shadow 100ms linear;
 }
 
-/* High contrast and forced colors drop shadows, so a recording keeps a solid border instead. */
-:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating] {
-  border-color: var(--omp-focus-border);
-  animation: none;
-  box-shadow: none;
-}
-
-@media (forced-colors: active) {
-  .omp-composer[data-dictating] {
-    border-color: Highlight;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .omp-composer {
     transition: none;
@@ -108,5 +95,18 @@
     box-shadow:
       0 0 0 1px var(--omp-accent-start),
       0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
+  }
+}
+
+/* High contrast and forced colors drop shadows, so a recording keeps a solid border instead. It comes last so it wins over the reduced-motion halo. */
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating] {
+  border-color: var(--omp-focus-border);
+  animation: none;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .omp-composer[data-dictating] {
+    border-color: Highlight;
   }
 }
