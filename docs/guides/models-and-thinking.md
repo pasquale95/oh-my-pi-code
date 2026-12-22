@@ -17,7 +17,7 @@ The model and thinking controls sit in the dock below the message box and apply 
 - To switch models, click the model control, run **Pick Model** from the Command Palette, or type ++dollar++ or `/switch` in the message box.
 - To set the thinking level, click the thinking control or run **Pick Thinking Level**, then move the slider. Higher levels can improve reasoning, but take longer and cost more. The slider offers only the levels the model supports.
 - Turn on **Auto** to let omp pick a level for each message. Choosing a level yourself turns Auto off.
-- Press ++shift+tab++ in the message box to cycle through **Off**, **Auto** and the model's thinking levels, in the same order as in the omp terminal, without moving focus out of the input.
+- Press ++shift+tab++ in the message box to cycle through **Off** (when the model can turn thinking off), **Auto** and the model's thinking levels, in the same order as in the omp terminal, without moving focus out of the input.
 
 ## Local models
 

@@ -616,6 +616,25 @@ describe("DockBar", () => {
     expect(slider.max).toBe("2");
   });
 
+  test("a model that cannot turn thinking off has no Off step", () => {
+    // Arrange: the CLI leaves Off out of the selectable list.
+    const store = fakeStore();
+    const alwaysThinks = {
+      ...MODEL_SESSION,
+      thinkingLevels: ["auto", "low", "medium"],
+    } as unknown as RpcSessionState;
+    renderDockBar(alwaysThinks, store);
+
+    // Act: open the popover and drag to the lowest step.
+    fireEvent.click(screen.getByTitle("Thinking level"));
+    const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: "0" } });
+
+    // Assert: low is the lowest of the two steps.
+    expect(slider.max).toBe("1");
+    expect(sentIntents(store)).toEqual([{ kind: "setThinkingLevel", level: "low" }]);
+  });
+
   test("cycling asks omp for its next level once per press; a model without efforts sends nothing", () => {
     // Arrange: one dock on a thinking model and one on a plain model.
     const store = fakeStore();

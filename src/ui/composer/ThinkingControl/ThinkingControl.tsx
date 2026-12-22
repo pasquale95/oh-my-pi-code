@@ -52,11 +52,11 @@ export function ThinkingControl({
   // A shortcut-opened popover leaves focus in the composer.
   const [openedByShortcut, setOpenedByShortcut] = useState(false);
 
-  // The CLI's selectable list already drops efforts above the model's ceiling; Off and Auto
-  // are drawn by the slider and the switch, so only the efforts go on the scale.
+  // The CLI's selectable list drops efforts above the model's ceiling, and Off for a model that
+  // always thinks. Auto is drawn by the switch, so everything else goes on the scale.
   const modelEfforts = model?.thinking?.efforts;
   const efforts = useMemo(
-    () => selectors?.filter((level) => level !== "off" && level !== "auto") ?? modelEfforts,
+    () => selectors?.filter((level) => level !== "auto") ?? ["off", ...(modelEfforts ?? [])],
     [selectors, modelEfforts],
   );
 

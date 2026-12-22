@@ -9,7 +9,7 @@ import { usePopover } from "../../components/hooks/use-popover";
 
 /**
  * One selectable thinking level on the slider's scale, ordered least →
- * most intensive with `off` leading. `auto` is not a step here — it is
+ * most intensive, `off` first when offered. `auto` is not a step here — it is
  * a separate toggle outside the intensity scale entirely.
  */
 interface LevelRow {
@@ -54,9 +54,9 @@ export function levelLabel(level: string): string {
 }
 
 /**
- * Builds the stepped scale: `off`, then the model's supported efforts.
+ * Builds the stepped scale from the levels the session can select.
  *
- * @param efforts the model's efforts, ordered least → most intensive
+ * @param efforts the selectable levels, ordered least → most intensive
  * @returns the levels in slider order
  */
 function thinkingLevels(efforts: readonly (string | undefined)[]): readonly LevelRow[] {
@@ -65,19 +65,16 @@ function thinkingLevels(efforts: readonly (string | undefined)[]): readonly Leve
     .map((effort) => asThinkingLevelSetting(effort ?? ""))
     .filter((value): value is ThinkingLevelSetting => Boolean(value));
 
-  return [
-    { value: "off", label: levelLabel("off") },
-    ...valid.map((value) => ({ value, label: levelLabel(value) })),
-  ];
+  return valid.map((value) => ({ value, label: levelLabel(value) }));
 }
 
 /**
  * The thinking-level control: a volume-slider-style drag bar, spanning
  * the dock's full width, that opens above the whole composer box.
  *
- * Steps are the efforts the CLI says the session can select (ordered
- * least → most intensive), with `off` prepended at the low end, so the
- * slider offers exactly what the terminal offers. When the CLI offers only
+ * Steps are the levels the CLI says the session can select (ordered
+ * least → most intensive), so the slider offers exactly what the terminal
+ * offers: a model that always thinks has no Off step. When the CLI offers only
  * Off and Auto, the slider holds the single Off step and the Auto switch
  * still works.
  *
@@ -103,7 +100,7 @@ function thinkingLevels(efforts: readonly (string | undefined)[]): readonly Leve
  * Opened by the thinking-cycle shortcut, it leaves focus in the composer,
  * and typing there closes it too.
  *
- * @param efforts the manual efforts the session can select
+ * @param efforts the manual levels the session can select, `off` included when offered
  * @param activeLevel the effort the CLI reports as active
  * @param onSelectLevel forwards a chosen manual effort or `"auto"`
  * @param onClose called after dismissal
