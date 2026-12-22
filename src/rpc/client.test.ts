@@ -59,8 +59,7 @@ describe("OmpClient handshake", () => {
         }
 
         // Expiry must settle every caller without relying on a process exit.
-        vi.runAllTimers();
-        await Promise.resolve();
+        await vi.runAllTimersAsync();
         expect(failures).toHaveLength(2);
         for (const failure of failures) {
           expect(failure).toMatchObject({ code: "handshake_timeout" });
@@ -223,8 +222,7 @@ describe("OmpClient request deadlines", () => {
       });
 
       // A live process with no response must still release its caller.
-      vi.runAllTimers();
-      await Promise.resolve();
+      await vi.runAllTimersAsync();
       expect(failure).toMatchObject({ code: "request_timeout" });
       expect(String(failure)).toMatch(/get_state.*timed out/i);
     } finally {
@@ -246,8 +244,7 @@ describe("OmpClient request deadlines", () => {
       const healthy = client.send({ type: "get_state", id: "healthy" }, { timeoutMs: 100 });
 
       // Expiring one command must neither fail nor resolve the other command.
-      vi.advanceTimersByTime(10);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(10);
       expect(failure).toMatchObject({ code: "request_timeout" });
       transport.emitFrame({
         type: "response",
@@ -288,8 +285,7 @@ describe("OmpClient request deadlines", () => {
       });
 
       // Handshake latency must not consume the command's response budget.
-      vi.advanceTimersByTime(1000);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(1000);
       expect(failure).toBeUndefined();
       driveHandshake(transport);
       vi.advanceTimersByTime(99);
@@ -377,14 +373,12 @@ describe("OmpClient CLI queue deadlines", () => {
         .catch(() => failures.push("third"));
 
       // Each caller gets a finite budget after the preceding command's deadline.
-      vi.advanceTimersByTime(119);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(119);
       expect(failures).toEqual(["first"]);
       vi.advanceTimersByTime(1);
       await second;
       expect(failures).toEqual(["first", "second"]);
-      vi.advanceTimersByTime(49);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(49);
       expect(failures).toEqual(["first", "second"]);
       vi.advanceTimersByTime(1);
       await Promise.all([first, third]);
@@ -465,16 +459,14 @@ describe("OmpClient CLI queue deadlines", () => {
           .catch(() => failures.push("read"));
 
         // Reads inherit compaction's budget, not the background command's budget.
-        vi.advanceTimersByTime(139);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(139);
         expect(failures).toEqual(["blocker"]);
         vi.advanceTimersByTime(1);
         await read;
         expect(failures).toEqual(["blocker", "read"]);
 
         // Immediate commands expire at 200ms; queued admission expires at 300ms.
-        vi.advanceTimersByTime(60);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(60);
         const immediate = ["bash", "predict_word", "live_start", "btw_cancel"].includes(
           command.type,
         );
@@ -529,8 +521,7 @@ describe("OmpClient CLI queue deadlines", () => {
         const read = client
           .send({ type: "get_state", id: "read" }, { timeoutMs: 40 })
           .catch((error) => failures.push(error));
-        vi.advanceTimersByTime(40);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(40);
         if (outcome === "abort") {
           expect(failures).toEqual([]);
           transport.emitFrame({
@@ -635,8 +626,7 @@ describe("OmpClient sendResponse (one-way extension_ui_response frames)", () => 
         });
 
         // The user may take longer than the deadline to answer.
-        vi.advanceTimersByTime(60_000);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(60_000);
         expect(failures).toHaveLength(0);
 
         // Once the dialog settles, a stalled omp still times out after a full deadline.
@@ -650,11 +640,9 @@ describe("OmpClient sendResponse (one-way extension_ui_response frames)", () => 
             targetId: "startup",
           });
         }
-        vi.advanceTimersByTime(9_999);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(9_999);
         expect(failures).toHaveLength(0);
-        vi.advanceTimersByTime(1);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(1);
         expect(failures).toEqual([expect.objectContaining({ code: "handshake_timeout" })]);
       } finally {
         client.dispose();
@@ -681,8 +669,7 @@ describe("OmpClient sendResponse (one-way extension_ui_response frames)", () => 
       });
 
       // Nobody answers a status update, so a stalled omp still times out.
-      vi.advanceTimersByTime(10_000);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(10_000);
       expect(failures).toEqual([expect.objectContaining({ code: "handshake_timeout" })]);
     } finally {
       client.dispose();

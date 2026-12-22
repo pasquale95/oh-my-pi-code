@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://code.visualstudio.com"><img src="https://img.shields.io/badge/VS%20Code-1.90%2B-007ACC?style=flat&colorA=222222&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTE3LjYgMi4zIDkuNCA5LjggNC42IDYuMiAzIDd2MTBsMS42LjggNC44LTMuNiA4LjIgNy41TDIyIDIwVjR6TTQuNiAxNC42VjkuNEw3LjQgMTJ6bTguNC0yLjYgNC40LTMuNHY2Ljh6Ii8%2BPC9zdmc%2B" alt="VS Code 1.90 or later"></a>
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/tooling-Bun-f472b6?style=flat&colorA=222222&logo=bun&logoColor=white" alt="Bun"></a>
-  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-1.4.4-f472b6?style=flat&colorA=222222" alt="Bun version"></a>
+  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-1.5.0-f472b6?style=flat&colorA=222222" alt="Bun version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/pasquale95/oh-my-pi-code?style=flat&colorA=222222&colorB=58A6FF" alt="License"></a>
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&colorA=222222&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="https://pasquale95.github.io/oh-my-pi-code/"><img src="https://img.shields.io/badge/docs-online-3FB950?style=flat&colorA=222222" alt="Documentation"></a>
@@ -155,7 +155,7 @@ Use `codium` instead of `code` in VSCodium. You can also run **Extensions: Insta
 
 ### From source
 
-Building needs [Bun](https://bun.sh) 1.4.4, plus Node 22 or later and npm on `PATH`. Clone the repository and install the build into VS Code:
+Building needs [Bun](https://bun.sh) 1.5.0, plus Node 22 or later and npm on `PATH`. Clone the repository and install the build into VS Code:
 
 ```bash
 git clone https://github.com/pasquale95/oh-my-pi-code.git

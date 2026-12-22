@@ -63,7 +63,7 @@ You can also run **Extensions: Install from VSIX...** from the Command Palette a
 
 ### From source
 
-Building from source requires Bun 1.4.4, Node, and npm on your `PATH`. Clone the [Oh My Pi Code repository](https://github.com/pasquale95/oh-my-pi-code) and install its dependencies from the checkout:
+Building from source requires Bun 1.5.0, Node, and npm on your `PATH`. Clone the [Oh My Pi Code repository](https://github.com/pasquale95/oh-my-pi-code) and install its dependencies from the checkout:
 
 ```bash
 bun install --frozen-lockfile
