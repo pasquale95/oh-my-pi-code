@@ -144,7 +144,12 @@ export class DictationStore {
         const capture = this.#live(event.captureId);
         if (capture) {
           this.#hasRecorded ||= event.state === "recording";
-          this.#set({ ...capture, state: event.state });
+          // Loudness belongs to the recording only, so it goes when the capture moves on.
+          this.#set({
+            ...capture,
+            state: event.state,
+            level: event.state === "recording" ? capture.level : undefined,
+          });
         }
 
         return;
@@ -154,6 +159,15 @@ export class DictationStore {
         const capture = this.#live(event.captureId);
         if (capture) {
           this.#set({ ...capture, text: event.text });
+        }
+
+        return;
+      }
+      // Loudness only tints the composer while recording; an equal reading, as in silence, sends nothing.
+      case "dictation_levels": {
+        const capture = this.#live(event.captureId);
+        if (capture?.state === "recording" && capture.level !== event.level) {
+          this.#set({ ...capture, level: event.level });
         }
 
         return;

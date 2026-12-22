@@ -1924,6 +1924,40 @@ describe("Composer dictation", () => {
     ]);
   });
 
+  test("the glow level follows the microphone level while recording", () => {
+    // Arrange: a recording capture that has reported no level yet.
+    const store = createStore({
+      isDictationAvailable: true,
+      sessionState: settledSession(),
+      dictation: { captureId: "c1", state: "recording", text: "" },
+    });
+    const { container } = render(<Composer store={store} showDictation />);
+    const root = container.querySelector(".omp-composer") as HTMLElement;
+    const deliver = (level: number, state: "recording" | "transcribing" = "recording") => {
+      act(() =>
+        store.handleMessage({
+          kind: "delta",
+          delta: { kind: "dictation", value: { captureId: "c1", state, text: "", level } },
+        }),
+      );
+
+      return root.style.getPropertyValue("--omp-dictation-level");
+    };
+    const before = root.style.getPropertyValue("--omp-dictation-level");
+
+    // Act: speech, readings out of range on both sides, silence, then the capture moves on.
+    const readings = [
+      deliver(0.05),
+      deliver(2),
+      deliver(-1),
+      deliver(0),
+      deliver(0.05, "transcribing"),
+    ];
+
+    // Assert: absent first, speech lights the glow halfway, out-of-range readings clamp, silence is 0, transcribing drops it.
+    expect([before, ...readings]).toEqual(["", "0.5", "1", "0", "0", ""]);
+  });
+
   test("a capture that changes state leaves focus where the user put it", () => {
     // Arrange: a capture starts while focus is outside the message box, as in another pane.
     const store = createStore({

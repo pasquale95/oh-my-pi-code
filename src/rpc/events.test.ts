@@ -64,12 +64,23 @@ test("dictation frames need a capture id and their text, and a state omp writes"
   expect(
     decodeOmpEvent({ type: "dictation_end", captureId: "c", text: "", error: "boom" }, logger),
   ).toBeDefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_levels", captureId: "c", level: 0.05 }, logger),
+  ).toBeDefined();
+  expect(decodeOmpEvent({ type: "todo_updated", phases: [] }, logger)).toBeDefined();
 
   // A frame the store could misread is dropped.
   expect(
     decodeOmpEvent({ type: "dictation_state", captureId: "c", state: "idle" }, logger),
   ).toBeUndefined();
   expect(decodeOmpEvent({ type: "dictation_transcript", captureId: "c" }, logger)).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_levels", captureId: "c", level: "x" }, logger),
+  ).toBeUndefined();
+  expect(
+    decodeOmpEvent({ type: "dictation_levels", captureId: "c", level: Number.NaN }, logger),
+  ).toBeUndefined();
+  expect(decodeOmpEvent({ type: "todo_updated", phases: "x" }, logger)).toBeUndefined();
   expect(
     decodeOmpEvent({ type: "dictation_end", captureId: 1, text: "hi" }, logger),
   ).toBeUndefined();

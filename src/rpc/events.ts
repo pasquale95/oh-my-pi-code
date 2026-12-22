@@ -5,6 +5,7 @@ import type { RpcServerFrame } from "@oh-my-pi/pi-coding-agent/modes/rpc/wire/rp
 import type { LoggerPort } from "../ports/platform";
 import { isRecord } from "../protocol/json";
 import type { BtwTopic, OmpEvent, RawFrame } from "../protocol/omp";
+import { parseTodoPhases } from "../protocol/todo";
 
 /** Decides whether a frame's consumed fields are safe to dispatch. */
 type Validator = (frame: RawFrame) => boolean;
@@ -93,6 +94,10 @@ const EVENT_HANDLING = {
   thinking_level_changed: null,
   // The session goal changed.
   goal_updated: null,
+  // The /loop state changed; loop UI is not shown yet.
+  loop_updated: null,
+  // The todo list changed outside the todo tool.
+  todo_updated: (frame) => parseTodoPhases(frame) !== undefined,
   // The queue of steering and follow-up messages changed; the subagent view shows a subagent's queue.
   queue_update: (frame) => isStringArray(frame.steering) && isStringArray(frame.followUp),
   // The outcome of a prompt command, correlated by its request id.
@@ -132,6 +137,11 @@ const EVENT_HANDLING = {
   // Dictation produced transcribed text.
   dictation_transcript: (frame) =>
     typeof frame.captureId === "string" && typeof frame.text === "string",
+  // Microphone loudness while dictation records.
+  dictation_levels: (frame) =>
+    typeof frame.captureId === "string" &&
+    typeof frame.level === "number" &&
+    Number.isFinite(frame.level),
   // Dictation ended.
   dictation_end: (frame) =>
     typeof frame.captureId === "string" &&

@@ -37,8 +37,8 @@ function isTodoPhase(value: unknown): value is TodoPhase {
 
 /**
  * Reads a validated plan from the object omp stores it on: the details of a
- * Todo tool result, or the data of a saved plan edit. Both carry the phases
- * under the same key.
+ * Todo tool result, the data of a saved plan edit, or a todo_updated frame.
+ * All carry the phases under the same key.
  *
  * @param holder the untrusted object that carries the phases
  * @returns the validated phases, or undefined when they are missing or malformed
@@ -49,26 +49,4 @@ export function parseTodoPhases(holder: unknown): RpcSessionState["todoPhases"] 
   }
 
   return holder.phases.every(isTodoPhase) ? holder.phases : undefined;
-}
-
-/**
- * Detects plan changes committed by Todo calls inside an eval result.
- *
- * @param details the untrusted eval result details
- * @returns true when a cell reports a committed Todo status event
- */
-export function hasCommittedTodo(details: unknown): boolean {
-  // omp puts nested tool status events on each eval cell, including cells before a failure.
-  return (
-    isRecord(details) &&
-    Array.isArray(details.cells) &&
-    details.cells.some(
-      (cell) =>
-        isRecord(cell) &&
-        Array.isArray(cell.statusEvents) &&
-        cell.statusEvents.some(
-          (event) => isRecord(event) && event.op === "todo" && event.committed === true,
-        ),
-    )
-  );
 }

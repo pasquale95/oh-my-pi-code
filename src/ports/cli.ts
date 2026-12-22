@@ -7,7 +7,7 @@ import type { ContainerMount } from "../protocol/container";
  * The omp release the extension is built and tested against. An older omp
  * still starts, with a warning that recommends updating to this release.
  */
-export const RECOMMENDED_CLI_VERSION = "19.8.6";
+export const RECOMMENDED_CLI_VERSION = "19.8.7";
 
 /**
  * A validated omp CLI invocation.

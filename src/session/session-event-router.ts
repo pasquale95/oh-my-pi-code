@@ -12,7 +12,6 @@ import type { HostDelta, NoticeDetails } from "../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type { OmpEvent, RpcAvailableSlashCommand, SessionEntry } from "../protocol/omp";
-import { hasCommittedTodo } from "../protocol/todo";
 import type { OmpClient } from "../rpc/client";
 import type { BtwStore } from "./btw-store";
 import type { PendingRequests } from "./pending-requests";
@@ -293,7 +292,7 @@ export class SessionEventRouter {
 
         return;
       }
-      // omp sends no state frame for direct or nested Todo changes, so read the plan again.
+      // omp sends no state frame for direct Todo changes, so read the plan again.
       // A `view` call only reads the plan, as omp itself treats it. An approved plan ends
       // plan mode with no reply text, so a finished `propose` call reads the state too.
       case "tool_execution_end":
@@ -306,10 +305,7 @@ export class SessionEventRouter {
               isRecord(event.result) &&
               isRecord(event.result.details) &&
               event.result.details.op === "view"
-            )) ||
-          (event.toolName === "eval" &&
-            isRecord(event.result) &&
-            hasCommittedTodo(event.result.details))
+            ))
         ) {
           this.commands
             .refresh()
@@ -319,6 +315,15 @@ export class SessionEventRouter {
         }
 
         return;
+      // Changes made outside the Todo tool, such as in an eval cell, arrive with the whole plan.
+      case "todo_updated": {
+        const sessionState = this.commands.sessionState;
+        if (sessionState) {
+          this.commands.apply({ ...sessionState, todoPhases: event.phases });
+        }
+
+        return;
+      }
       // Subagent lifecycle and progress frames update the worker registry.
       case "subagent_lifecycle":
       case "subagent_progress":

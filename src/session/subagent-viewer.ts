@@ -10,7 +10,7 @@ import { errorMessage } from "../protocol/errors";
 import type { HostDelta, SubagentView } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type { OmpEvent, RpcSessionState } from "../protocol/omp";
-import { hasCommittedTodo, parseTodoPhases } from "../protocol/todo";
+import { parseTodoPhases } from "../protocol/todo";
 import type { OmpClient } from "../rpc/client";
 import { decodeOmpEvent } from "../rpc/events";
 import type { SubagentStore } from "./subagent-store";
@@ -190,7 +190,7 @@ export class SubagentViewer {
   // Identities of the messages already shown, so an event cannot add one twice.
   #shownKeys = new Set<string>();
   // Events held while the file is read; undefined when events apply directly.
-  #heldEvents: TranscriptEvent[] | undefined;
+  #heldEvents: (TranscriptEvent | Extract<OmpEvent, { type: "todo_updated" }>)[] | undefined;
   // Counts loads, so a slow read never replaces a newer view.
   #loadGeneration = 0;
   // Subscription level omp has confirmed; it changes only once omp accepted the change.
@@ -201,8 +201,6 @@ export class SubagentViewer {
   #subscription: Promise<void> = Promise.resolve();
   // The plan of the subagent on screen, empty when it has none.
   #todoPhases: RpcSessionState["todoPhases"] = [];
-  // Counts plan changes and plan reads, so only the newest read applies and never over a newer plan.
-  #todoRevision = 0;
   // Messages the subagent on screen has not taken yet, as omp last reported them.
   #queue: readonly string[] = [];
   // Queue reported while a load runs, published with the view the load publishes.
@@ -458,6 +456,16 @@ export class SubagentViewer {
 
       return;
     }
+    // omp reports the whole plan on each change outside a direct Todo call; a load replays it in arrival order.
+    if (inner.type === "todo_updated" && id === current.id) {
+      if (this.#heldEvents) {
+        this.#heldEvents.push(inner);
+      } else {
+        this.#setTodoPhases(inner.phases, true);
+      }
+
+      return;
+    }
     if (id !== current.id || !isTranscriptEvent(inner)) {
       return;
     }
@@ -565,7 +573,11 @@ export class SubagentViewer {
     this.#heldEvents = undefined;
     this.#queue = this.#heldQueue;
     for (const event of held) {
-      this.#apply(event, false);
+      if (event.type === "todo_updated") {
+        this.#setTodoPhases(event.phases, false);
+      } else {
+        this.#apply(event, false);
+      }
     }
     this.#shownPath = this.#levels.map((candidate) => candidate.id);
     this.emit({ kind: "subagentView", value: this.snapshot() });
@@ -692,6 +704,8 @@ export class SubagentViewer {
       ) {
         this.#transcript.discardStreamingMessage();
       }
+      // A held plan frame replayed after the file may be older than this saved Todo result, so it still sets the plan.
+      this.#trackTodo(event.message, publish);
       if (publish) {
         this.emit({ kind: "subagentStreamingMessage", value: this.#transcript.streamingMessage });
       }
@@ -726,54 +740,21 @@ export class SubagentViewer {
   }
 
   /**
-   * Follows a plan change of the subagent on screen from a new tool result. A
-   * direct Todo call carries the new plan in its result. An eval result only
-   * reports that a Todo call inside it committed, so the plan is read again
-   * from the subagent's file. The saved result is used rather than the tool's
-   * end event, because a view that opens between the two misses the end event.
+   * Follows a plan change of the subagent on screen from a new Todo tool result.
+   * The saved result is used rather than the tool's end event, because a view
+   * that opens between the two misses the end event.
    *
    * @param message a new message of the subagent on screen
    * @param publish whether to publish the change now
    */
   #trackTodo(message: unknown, publish: boolean): void {
-    if (!isRecord(message) || message.role !== "toolResult") {
+    if (!isRecord(message) || message.role !== "toolResult" || message.toolName !== "todo") {
       return;
     }
-    if (message.toolName === "todo" && !message.isError) {
-      const phases = parseTodoPhases(message.details);
-      if (phases) {
-        this.#setTodoPhases(phases, publish);
-      }
-
-      return;
+    const phases = message.isError ? undefined : parseTodoPhases(message.details);
+    if (phases) {
+      this.#setTodoPhases(phases, publish);
     }
-    if (message.toolName === "eval" && hasCommittedTodo(message.details)) {
-      void this.#rereadTodoPhases();
-    }
-  }
-
-  /**
-   * Reads the plan of the subagent on screen again from its file. omp writes a
-   * plan changed inside an eval cell to the file before the eval ends.
-   * shortcut: reads the whole file per committed eval, read from a byte offset if large subagent files make it slow.
-   *
-   * @returns resolves once the plan is published, or at once when a newer view or plan replaced it
-   */
-  async #rereadTodoPhases(): Promise<void> {
-    const file = this.#levels.at(-1)?.file;
-    if (!file) {
-      return;
-    }
-
-    // Each read takes its own revision, so only the newest read applies, and never after
-    // another view or a direct Todo call replaced the plan.
-    const generation = this.#loadGeneration;
-    const revision = ++this.#todoRevision;
-    const entries = await readTranscriptEntries(file);
-    if (!entries || generation !== this.#loadGeneration || revision !== this.#todoRevision) {
-      return;
-    }
-    this.#setTodoPhases(latestTodoPhases(entries) ?? [], true);
   }
 
   /**
@@ -784,7 +765,6 @@ export class SubagentViewer {
    */
   #setTodoPhases(phases: RpcSessionState["todoPhases"], publish: boolean): void {
     this.#todoPhases = phases;
-    this.#todoRevision++;
     if (publish) {
       this.emit({ kind: "subagentTodoPhases", value: phases });
     }

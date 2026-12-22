@@ -64,6 +64,7 @@ export function settledSession(overrides: Partial<RpcSessionState> = {}): RpcSes
     isSettled: true,
     queuedMessages: { steering: [], followUp: [], liveSteered: 0 },
     goal: null,
+    loop: null,
     tokensPerSecond: null,
     messageCount: 0,
     queuedMessageCount: 0,

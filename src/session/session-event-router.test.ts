@@ -291,46 +291,16 @@ test("a bash call that ran propose reads the state; other bash calls do not", as
   expect(commands.activeModeToggles).not.toContain("plan");
 });
 
-test("an eval completion refreshes committed Todo changes even when a later cell fails", async () => {
-  // Committed changes survive an eval error; previews and malformed details do not change the plan.
-  for (const { details, isError, refreshes } of [
-    {
-      details: { cells: [{ statusEvents: [{ op: "todo", committed: true }] }] },
-      isError: false,
-      refreshes: true,
-    },
-    {
-      details: { cells: [{ statusEvents: [{ op: "todo", committed: true }] }] },
-      isError: true,
-      refreshes: true,
-    },
-    {
-      details: { cells: [{ statusEvents: [{ op: "todo", committed: false }] }] },
-      isError: false,
-      refreshes: false,
-    },
-    {
-      details: { cells: [null, { statusEvents: "invalid" }] },
-      isError: false,
-      refreshes: false,
-    },
-  ]) {
-    const { router, deltas } = buildRouter();
+test("a todo_updated frame replaces the plan in the session state", async () => {
+  // Start from a state with no plan.
+  const { router, commands } = buildRouter(undefined, undefined, undefined, () => settledSession());
+  await commands.refresh();
 
-    // Finish the eval call with the cell status events omp returned.
-    router.handle({
-      type: "tool_execution_end",
-      toolCallId: "eval-1",
-      toolName: "eval",
-      result: { content: [], details },
-      isError,
-    } as never);
-    await Promise.resolve();
-    await Promise.resolve();
+  // An eval cell changed the plan; the frame carries all of it.
+  const todoPhases = [{ name: "Build", tasks: [{ content: "Ship", status: "pending" as const }] }];
+  router.handle({ type: "todo_updated", phases: todoPhases });
 
-    // Only a committed change publishes authoritative session state.
-    expect(deltas.some((delta) => delta.kind === "sessionState")).toBe(refreshes);
-  }
+  expect(commands.sessionState?.todoPhases).toEqual(todoPhases);
 });
 
 test("only a select omp flags as an approval becomes one, whatever its text", () => {
