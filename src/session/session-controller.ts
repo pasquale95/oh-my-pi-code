@@ -226,6 +226,7 @@ export class SessionController implements Disposable {
       },
       () => this.#commands.sessionState?.continueShortcuts ?? [],
       async () => (await client.send({ type: "get_state" })).isSettled,
+      () => this.#commands.sessionState?.loop?.state,
     );
     this.#router = new SessionEventRouter(
       client,
@@ -1043,6 +1044,10 @@ export class SessionController implements Disposable {
         return;
       case "refreshSessionState":
         await this.#commands.refresh();
+
+        return;
+      case "enableLoop":
+        await this.#commands.enableLoop();
 
         return;
       case "requestModels": {

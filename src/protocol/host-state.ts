@@ -14,12 +14,13 @@ import type {
 } from "./omp";
 
 /**
- * The boolean slash-command toggles this host can drive and track, each
- * reported by a `get_state` field. `/vibe` and `/goal` also exist in omp but
+ * The slash-command modes this host can switch and track, each reported by a
+ * `get_state` field. A loop has more states than on and off; here it counts as on
+ * until it ends. `/vibe` and `/goal` also exist in omp but
  * are TUI-only and unreachable over this extension's RPC channel. `/vision`
  * has three states (on/off/auto), not a boolean, so it is excluded too.
  */
-export type ModeToggleId = "plan" | "advisor" | "fast" | "extendedContext" | "computer";
+export type ModeToggleId = "plan" | "advisor" | "fast" | "extendedContext" | "computer" | "loop";
 
 /**
  * What a transcript notice the extension adds outside the conversation
@@ -33,6 +34,20 @@ export interface NoticeDetails {
   // The notification level; absent for every other kind.
   readonly level?: "info" | "warning" | "error";
 }
+
+/**
+ * The loop change a transcript divider announces.
+ */
+export type LoopMarkDetails =
+  | { readonly change: "enabled" | "paused" | "disabled" }
+  | {
+      // omp counted a repetition and sends the loop prompt again.
+      readonly change: "repeated";
+      // Number of this repetition, counted from 1.
+      readonly run: number;
+      // Repetitions the loop allows; absent without a count limit.
+      readonly total?: number;
+    };
 
 /**
  * One field of a pending form, shown as one tab of the question card.

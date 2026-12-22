@@ -14,6 +14,7 @@ import { ContainerControl } from "../ContainerControl/ContainerControl";
 import { ContextControl } from "../ContextControl/ContextControl";
 import { DictationBars } from "../DictationBars/DictationBars";
 import { selectWork } from "../helpers/select-work";
+import { LoopControl } from "../LoopControl/LoopControl";
 import { ModelControl } from "../ModelControl/ModelControl";
 import { ModesControl } from "../ModesControl/ModesControl";
 import { SideQuestionsControl } from "../SideQuestionsControl/SideQuestionsControl";
@@ -54,7 +55,8 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * context statistics of the conversation on screen. While the conversation on
  * screen has an open task, its Todo button follows the thinking control; once it
  * has spawned a direct worker, the subagents button follows too. Skills in its
- * context get their own button before the Todo one. Their popovers
+ * context get their own button before the Todo one, and a loop in the main session
+ * gets one after the subagents. Their popovers
  * close when the conversation changes or their button goes away. The main
  * session's side questions get the last button, with the topic picker it opens,
  * which `/btw` alone opens too. While the tab runs in a container, a read-only container
@@ -69,7 +71,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * @param onSend called when the user sends the draft
  * @param store used to fetch the catalog and invoke host commands
  * @param activeModeToggles the tracked boolean toggles currently on
- *   (plan/advisor/fast/extended context/computer) — see ModeToggleId's own doc comment
+ *   (plan/advisor/fast/extended context/computer/loop) — see ModeToggleId's own doc comment
  * @param unavailableModeToggles toggles the CLI has reported unavailable for the
  *   active model — ModeTogglePopover disables their switch
  * @param disabled whether the model, thinking and mode controls are unavailable
@@ -145,6 +147,7 @@ export function DockBar({
     | "subagents"
     | "skills"
     | "container"
+    | "loop"
     | "sideQuestions"
     | undefined
   >(undefined);
@@ -167,6 +170,8 @@ export function DockBar({
   const hasWorkers = work.totalCount > 0;
   const hasSkills = work.skills.length > 0;
   const container = useHostSelector(store, selectContainerDetails);
+  // A loop repeats prompts of the main session only.
+  const loop = subagent ? undefined : sessionState?.loop;
   const [conversation, setConversation] = useState(work.conversation);
 
   // The plan and workers popovers never outlive their conversation or their button; the topic
@@ -179,6 +184,7 @@ export function DockBar({
     (popover === "todo" && (isNewConversation || !hasOpenTasks)) ||
     (popover === "skills" && (isNewConversation || !hasSkills)) ||
     (popover === "container" && !container) ||
+    (popover === "loop" && !loop) ||
     (popover === "subagents" && (isNewConversation || !hasWorkers)) ||
     (popover === "sideQuestions" && isNewConversation)
   ) {
@@ -285,6 +291,15 @@ export function DockBar({
             onClose={closePopover}
           />
         ) : null}
+        {loop ? (
+          <LoopControl
+            loop={loop}
+            store={store}
+            isOpen={popover === "loop"}
+            onToggle={() => setPopover((p) => (p === "loop" ? undefined : "loop"))}
+            onClose={closePopover}
+          />
+        ) : null}
         {subagent ? null : (
           <SideQuestionsControl
             store={store}
@@ -321,6 +336,7 @@ export function DockBar({
             unavailableModeToggles={unavailableModeToggles}
             // The roster shows whenever the setting is on, also while no advisor can review.
             advisors={sessionState?.advisorEnabled ? sessionState.advisors : undefined}
+            loop={loop}
             store={store}
             disabled={disabled}
             isOpen={popover === "modeToggles"}

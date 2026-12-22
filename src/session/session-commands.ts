@@ -74,6 +74,10 @@ function parseModeToggleUnavailable(text: string): ModeToggleId | undefined {
  */
 export class SessionCommands {
   #sessionState: RpcSessionState | undefined;
+  // Loop events applied so far, so a state read can tell that one arrived while it was pending.
+  #loopUpdates = 0;
+  // Whether a request to turn the loop on still waits for omp's answer.
+  #isEnablingLoop = false;
   /**
    * Mirror of the tracked boolean toggles — see ModeToggleId's doc
    * comment. Every one is set from the session state whenever it arrives, so
@@ -234,6 +238,7 @@ export class SessionCommands {
     );
     this.#setToggle("extendedContext", sessionState.extendedContextEnabled === true);
     this.#setToggle("computer", sessionState.computerActive === true);
+    this.#setToggle("loop", !!sessionState.loop);
     this.#resetUnavailableToggles(sessionState.model?.id);
   }
 
@@ -256,8 +261,11 @@ export class SessionCommands {
       queuedMessages: { steering: [], followUp: [], liveSteered: 0 },
       hasPendingAsyncWork: false,
       isSettled: true,
+      // The loop lives in the omp process, so it ends with it.
+      loop: null,
     };
     this.emit({ kind: "sessionState", value: this.#sessionState });
+    this.#setToggle("loop", false);
   }
 
   /**
@@ -267,11 +275,52 @@ export class SessionCommands {
    * session_info_update or config_update frame, so their callers must
    * request the resulting state explicitly.
    *
+   * A response and a later loop event can arrive in one chunk, and the event is
+   * then handled first. omp reports every loop change with an event, so a loop
+   * event that arrived during the read wins over the loop in the response.
+   *
    * @returns resolves once the fresh state has been emitted
    */
   async refresh(): Promise<void> {
+    const loopUpdates = this.#loopUpdates;
     const sessionState = await this.client.send({ type: "get_state" });
-    this.apply(sessionState);
+    this.apply(
+      loopUpdates === this.#loopUpdates
+        ? sessionState
+        : { ...sessionState, loop: this.#sessionState?.loop ?? null },
+    );
+  }
+
+  /**
+   * Applies the loop state omp reports in an event.
+   *
+   * @param loop the loop, or null once it ended
+   */
+  applyLoop(loop: RpcSessionState["loop"]): void {
+    if (this.#sessionState) {
+      this.#loopUpdates++;
+      this.apply({ ...this.#sessionState, loop });
+    }
+  }
+
+  /**
+   * Turns loop mode on without a limit; the next prompt becomes the one that repeats.
+   *
+   * omp ends a loop that is already on when it gets `/loop` alone, so a repeated or
+   * late request must send nothing. omp reports the new loop before it answers.
+   *
+   * @returns resolves once omp answered, or at once when the loop is on or being turned on
+   */
+  async enableLoop(): Promise<void> {
+    if (this.#sessionState?.loop || this.#isEnablingLoop) {
+      return;
+    }
+    this.#isEnablingLoop = true;
+    try {
+      await this.client.send({ type: "prompt", message: "/loop", streamingBehavior: "followUp" });
+    } finally {
+      this.#isEnablingLoop = false;
+    }
   }
 
   /**

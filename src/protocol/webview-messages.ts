@@ -549,6 +549,10 @@ export type ConversationIntent =
       kind: "refreshSessionState";
     }
   | {
+      // Turns loop mode on. It names the wanted state, because omp's own `/loop` also turns a loop off.
+      kind: "enableLoop";
+    }
+  | {
       // Requests selectable models.
       kind: "requestModels";
       // Identifier for matching the reply.

@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- **Loop** is now one of the modes. A **Loop** button in the dock shows how much of a loop is left and ends it, and waves in the chat mark where the loop starts, repeats, pauses and ends. Steering during a loop now runs your message once and keeps the loop's prompt ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
+
 ### Changed
 
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).

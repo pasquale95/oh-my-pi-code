@@ -3854,6 +3854,38 @@ describe("SessionController.handleIntent", () => {
     });
   });
 
+  test("a loop event right behind an older state response wins, so a steer still sends no abort", async () => {
+    // A state read is pending when the loop takes its prompt during a turn.
+    const { controller, transport } = await connectedHarness();
+    const waiting = { ...MINIMAL_SESSION_STATE, loop: { state: "waiting" } };
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "loop_updated", loop: { state: "waiting" } });
+    const refreshed = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+
+    // The response and the newer event arrive in one chunk, with no turn of the event loop between.
+    respondToNextCommand(transport, "get_state", waiting);
+    transport.emitFrame({ type: "loop_updated", loop: { state: "running" } });
+    await refreshed;
+    expect(controller.snapshot().sessionState?.loop).toEqual({ state: "running" });
+
+    // The steer joins the turn.
+    const steered = controller.handleIntent({ kind: "prompt", text: "look here", steer: true });
+    await waitForCommand(transport, "prompt");
+    respondToNextCommand(transport, "prompt", { agentInvoked: true });
+    await steered;
+    expect(transport.written.some((frame) => "type" in frame && frame.type === "abort")).toBe(
+      false,
+    );
+
+    // A read with no loop event behind it applies its own loop again.
+    const refreshedAgain = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+    respondToNextCommand(transport, "get_state", waiting);
+    await refreshedAgain;
+    expect(controller.snapshot().sessionState?.loop).toEqual({ state: "waiting" });
+  });
+
   test("prompt while streaming queues locally, emits pendingQueue, and sends no command", async () => {
     const { controller, transport } = buildStreamingHarness();
 

@@ -42,6 +42,34 @@ test("a malformed side-question record is dropped", () => {
   expect(decodeOmpEvent({ type: "btw_record" }, logger)).toBeUndefined();
 });
 
+test("a loop frame carries a state the dock can show, or null once the loop ends", () => {
+  const logger = fakeLogger();
+  const count = { kind: "iterations", initial: 10, remaining: 3 };
+  const time = { kind: "duration", durationMs: 1000, deadlineMs: 2000 };
+  const condition = { command: "bun test", until: true };
+
+  // An ended loop and every shape omp writes pass.
+  for (const loop of [
+    null,
+    { state: "waiting" },
+    { state: "running", limit: count, condition },
+    { state: "paused", limit: time },
+  ]) {
+    expect(decodeOmpEvent({ type: "loop_updated", loop }, logger)).toBeDefined();
+  }
+
+  // A missing or unknown shape is dropped.
+  for (const loop of [
+    undefined,
+    { state: "idle" },
+    { state: "running", limit: { kind: "iterations", initial: 10 } },
+    { state: "running", limit: { kind: "duration" } },
+    { state: "running", condition: { command: "bun test" } },
+  ]) {
+    expect(decodeOmpEvent({ type: "loop_updated", loop }, logger)).toBeUndefined();
+  }
+});
+
 test("a notice may name its source, which must be text", () => {
   const logger = fakeLogger();
   const notice = { type: "notice", level: "error", message: "Could not save" };

@@ -1,0 +1,36 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-loop-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s3);
+  margin: var(--omp-s3) 0 var(--omp-s4);
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The wave separates operations, so the timeline does not run into it. */
+.omp-turn-flow > .omp-operation:has(+ .omp-loop-divider)::after,
+.omp-turn-flow > .omp-message-row:has(+ .omp-loop-divider) > .omp-operation:last-child::after {
+  display: none;
+}
+
+/* One wave period repeats as a mask, so the accent gradient shows through the line. */
+.omp-loop-divider::before,
+.omp-loop-divider::after {
+  content: "";
+  flex: 1;
+  height: 6px;
+  background: var(--omp-accent-gradient) left / 200% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3Q4 -1 8 3T16 3' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E")
+    left center / 16px 6px repeat-x;
+}
+
+/* The right side continues the gradient where the left side stops. */
+.omp-loop-divider::after {
+  background-position: right;
+}

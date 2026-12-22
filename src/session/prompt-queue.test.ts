@@ -24,6 +24,7 @@ function buildQueue(
     resumeWith?: () => Promise<void>;
     // What get_state reports as isSettled when the queue confirms a settle.
     settled?: boolean;
+    loopState?: () => "waiting" | "running" | "paused" | undefined;
   } = {},
 ) {
   const sent: (Extract<RpcCommand, { type: "prompt" }> & { id: string })[] = [];
@@ -66,6 +67,7 @@ function buildQueue(
     },
     () => options.shortcuts ?? [".", "c"],
     async () => options.settled ?? true,
+    () => options.loopState?.(),
   );
 
   return {
@@ -162,6 +164,76 @@ test("keeps a rejected follow-up at the head of the queue", async () => {
     kind: "pendingQueue",
     value: queue.snapshot(),
   });
+});
+
+test.each([
+  [true, 0],
+  [false, 1],
+])(
+  "steers typed and queued text (loop running: %p) with %p aborts",
+  async (isLoopRunning, count) => {
+    // An abort would make omp forget the loop prompt and repeat the steered text instead.
+    const loopState = () => (isLoopRunning ? ("running" as const) : undefined);
+    const typed = buildQueue({ isStreaming: true, loopState });
+    await typed.queue.submit({ kind: "prompt", text: "look here", steer: true });
+    expect(typed.aborts()).toBe(count);
+    expect(typed.sent).toMatchObject([{ message: "look here", streamingBehavior: "steer" }]);
+
+    // A queued message steered from its row follows the same rule.
+    const queued = buildQueue({ isStreaming: true, loopState });
+    await queued.queue.submit({ kind: "prompt", text: "and here" });
+    await queued.queue.steer(queued.queue.snapshot()[0]!.id);
+    expect(queued.aborts()).toBe(count);
+    expect(queued.sent).toMatchObject([{ message: "and here", streamingBehavior: "steer" }]);
+    expect(queued.queue.snapshot()).toEqual([]);
+  },
+);
+
+test.each(["waiting", "paused"] as const)(
+  "a %s loop holds follow-ups, also behind a queued command that starts no turn",
+  async (held) => {
+    // Every delivery in this harness is a local command, so each one advances the next.
+    let loop: "running" | "waiting" | "paused" | undefined = "running";
+    const settleDeliveries = async () => {
+      for (let tick = 0; tick < 10; tick++) {
+        await Promise.resolve();
+      }
+    };
+    const { queue, sent, stopStreaming } = buildQueue({ isStreaming: true, loopState: () => loop });
+    for (const text of ["/local", "first", "second"]) {
+      await queue.submit({ kind: "prompt", text });
+    }
+    stopStreaming();
+
+    // The loop loses its prompt while the local command runs, so its end delivers nothing more.
+    queue.flushNext();
+    loop = held;
+    await settleDeliveries();
+    queue.flushNext();
+    expect(sent.map((prompt) => prompt.message)).toEqual(["/local"]);
+    expect(queue.snapshot().map((prompt) => prompt.text)).toEqual(["first", "second"]);
+
+    // A new prompt goes past the held ones, and ending the loop delivers them in order.
+    await queue.submit({ kind: "prompt", text: "new prompt" });
+    loop = undefined;
+    queue.releaseHeld();
+    await settleDeliveries();
+    expect(sent.map((prompt) => prompt.message)).toEqual([
+      "/local",
+      "new prompt",
+      "first",
+      "second",
+    ]);
+  },
+);
+
+test("a held follow-up stays while a turn runs after the loop ended", async () => {
+  const { queue, sent } = buildQueue({ isStreaming: true });
+  await queue.submit({ kind: "prompt", text: "first" });
+
+  // The running turn's own end delivers it.
+  queue.releaseHeld();
+  expect(sent).toEqual([]);
 });
 
 test("delivers queued follow-ups after a steer fails once its abort ended the turn", async () => {

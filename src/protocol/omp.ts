@@ -208,6 +208,7 @@ export type OmpEvent =
             | "model_changed"
             | "queue_update"
             | "todo_updated"
+            | "loop_updated"
             | "session_settled"
             | "advisor_catchup_start"
             | "advisor_catchup_end";

@@ -281,7 +281,7 @@ describe("DockBar", () => {
     expect(group.textContent).toContain("Extended context");
     expect(group.textContent).toContain("Computer use");
     expect(group.textContent).toContain("A second model reviews each turn");
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByRole("switch")).toHaveLength(6);
   });
 
   test("the Advisor row puts a lone advisor's catalog model on its title line and keeps the description", async () => {
@@ -967,6 +967,71 @@ test("the container button shows only in container mode and its popover closes w
   );
   expect(view.queryByRole("dialog", { name: "Container" })).toBeNull();
   expect(view.queryByRole("button", { name: "Running in a container" })).toBeNull();
+});
+
+test("the loop button shows while a loop is on, except in a subagent's dock", () => {
+  // Render the dock for one loop state, with or without a subagent on screen.
+  const store = new HostStore();
+  const dock = (loop: RpcSessionState["loop"], subagent?: { agent: string }) => (
+    <DockBar
+      sessionState={settledSession({ loop })}
+      isStreaming={false}
+      canSend={false}
+      onSend={() => {}}
+      store={store}
+      subagent={subagent}
+    />
+  );
+  const view = render(dock({ state: "running" }));
+
+  // The button opens the popover, and the end of the loop removes both.
+  fireEvent.click(view.getByRole("button", { name: /^Loop running/ }));
+  expect(view.getByRole("dialog", { name: "Loop" })).toBeTruthy();
+  view.rerender(dock(null));
+  expect(view.queryByRole("button", { name: /^Loop/ })).toBeNull();
+  expect(view.queryByRole("dialog", { name: "Loop" })).toBeNull();
+
+  // A new loop starts with its popover closed, and a subagent's dock hides it.
+  view.rerender(dock({ state: "waiting" }));
+  expect(view.getByRole("button", { name: /^Loop on/ })).toBeTruthy();
+  expect(view.queryByRole("dialog", { name: "Loop" })).toBeNull();
+  view.rerender(dock({ state: "waiting" }, { agent: "scout" }));
+  expect(view.queryByRole("button", { name: /^Loop/ })).toBeNull();
+});
+
+test("the Loop mode switch asks the host for a loop, shows what is left and ends it", () => {
+  // Render the dock with the modes popover open, for one loop state.
+  const intents: unknown[] = [];
+  const store = new HostStore((intent) => intents.push(intent));
+  const dock = (loop: RpcSessionState["loop"]) => (
+    <DockBar
+      sessionState={settledSession({ loop })}
+      isStreaming={false}
+      canSend={false}
+      onSend={() => {}}
+      store={store}
+      activeModeToggles={loop ? ["loop"] : []}
+    />
+  );
+  const view = render(dock(null));
+  fireEvent.click(view.getByRole("button", { name: "Modes" }));
+  const loopSwitch = () => view.getByRole("switch", { name: "Loop" });
+
+  // omp's `/loop` can also turn a loop off, so the view asks for the state instead of sending it.
+  fireEvent.click(loopSwitch());
+  expect(intents).toContainEqual({ kind: "enableLoop" });
+  expect(loopSwitch().getAttribute("aria-checked")).toBe("false");
+
+  // Once omp reports the loop, the row says that it has no limit and still needs a prompt.
+  view.rerender(dock({ state: "waiting" }));
+  expect(loopSwitch().getAttribute("aria-checked")).toBe("true");
+  expect(view.getByRole("dialog", { name: "Modes" }).textContent).toContain(
+    "Needs a prompt. Limit: No limit",
+  );
+
+  // Turning it off uses the command that never turns a loop on.
+  fireEvent.click(loopSwitch());
+  expect(intents.at(-1)).toEqual({ kind: "prompt", text: "/loop off" });
 });
 
 test("the Todo button opens the current plan and disappears when every task completes", () => {

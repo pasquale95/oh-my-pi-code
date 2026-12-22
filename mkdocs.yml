@@ -104,6 +104,7 @@ nav:
       - Sessions: guides/sessions.md
       - Approvals and questions: guides/approvals-and-questions.md
       - Plan mode: guides/plan-mode.md
+      - Loops: guides/loops.md
       - Models and thinking: guides/models-and-thinking.md
       - Subagents: guides/subagents.md
       - Side questions: guides/side-questions.md
