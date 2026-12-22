@@ -63,7 +63,6 @@ function harness(
   // Commands and deltas in the order they happened.
   const log: (RpcCommand | HostDelta)[] = [];
   const warnings: string[] = [];
-  // Resolves the wait for the next plan delta, when a test is waiting for one.
   // Resolves the wait for the next whole-view delta, when a test is waiting for one.
   let viewPublished: (() => void) | undefined;
   let refusals = options.refuseSubscribe ?? 0;
@@ -783,4 +782,24 @@ test.each([
 
   // The later frame wins.
   expect(viewer.snapshot()?.todoPhases).toEqual(expected);
+});
+
+test("while a view loads, a held todo_updated frame older than the file's Todo result does not win", async () => {
+  // The file already holds a newer Todo result than the plan frame that arrived during the load.
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [
+    assignment,
+    planEditEntry("e1", plan("completed")),
+    todoResultEntry("t1", plan("completed", "completed")),
+  ]);
+  const stale = forwarded("Explore", { type: "todo_updated", phases: plan("completed") });
+  const result = savedResult("call-t1", "todo", { phases: plan("completed", "completed") });
+  const { viewer } = harness([{ id: "Explore", index: 0, agent: "scout", status: "running" }], {
+    duringSubscribe: [stale, result],
+  });
+
+  // Open it while both frames are held.
+  await viewer.open("Explore", [], 0);
+
+  // The saved Todo result, replayed last, keeps its plan.
+  expect(viewer.snapshot()?.todoPhases).toEqual(plan("completed", "completed"));
 });

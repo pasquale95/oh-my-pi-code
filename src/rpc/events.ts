@@ -139,7 +139,9 @@ const EVENT_HANDLING = {
     typeof frame.captureId === "string" && typeof frame.text === "string",
   // Microphone loudness while dictation records.
   dictation_levels: (frame) =>
-    typeof frame.captureId === "string" && typeof frame.level === "number",
+    typeof frame.captureId === "string" &&
+    typeof frame.level === "number" &&
+    Number.isFinite(frame.level),
   // Dictation ended.
   dictation_end: (frame) =>
     typeof frame.captureId === "string" &&

@@ -88,10 +88,6 @@
   .omp-composer[data-dictating][style*="--omp-dictation-level"] {
     animation: none;
     transition: none;
-  }
-
-  .omp-composer[data-dictating],
-  .omp-composer[data-dictating][style*="--omp-dictation-level"] {
     box-shadow:
       0 0 0 1px var(--omp-accent-start),
       0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);

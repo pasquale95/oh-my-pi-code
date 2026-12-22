@@ -6,8 +6,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Changed
 
-- While you dictate, the composer glow and the recording bars follow your microphone loudness.
-- The todo list and a subagent's plan now update the moment they change from an eval cell.
+- While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
+- The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 
 ## [1.1.1] - 2026-12-21
 

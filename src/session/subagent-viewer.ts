@@ -704,6 +704,8 @@ export class SubagentViewer {
       ) {
         this.#transcript.discardStreamingMessage();
       }
+      // A held plan frame replayed after the file may be older than this saved Todo result, so it still sets the plan.
+      this.#trackTodo(event.message, publish);
       if (publish) {
         this.emit({ kind: "subagentStreamingMessage", value: this.#transcript.streamingMessage });
       }
