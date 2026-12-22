@@ -40,10 +40,19 @@
   }
 }
 
+/* Once omp reports loudness, the voice sets how tall the moving bars get, on top of their loop. */
+.omp-composer[style*="--omp-dictation-level"] .omp-dictation-bars rect {
+  scale: 1 calc(0.3 + 0.7 * var(--omp-dictation-level));
+  transition: scale 100ms linear;
+}
+
 /* Without motion the bars stand still at different heights. */
 @media (prefers-reduced-motion: reduce) {
-  .omp-dictation-bars rect {
+  .omp-dictation-bars rect,
+  .omp-composer[style*="--omp-dictation-level"] .omp-dictation-bars rect {
     animation: none;
+    scale: none;
+    transition: none;
   }
 
   .omp-dictation-bars rect:nth-child(odd) {

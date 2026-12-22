@@ -1945,14 +1945,14 @@ describe("Composer dictation", () => {
       );
     const before = root.style.getPropertyValue("--omp-dictation-level");
 
-    // Act: two readings arrive, the second out of range.
-    deliver(0.25);
+    // Act: a normal speaking level arrives, then one out of range.
+    deliver(0.05);
     const quiet = root.style.getPropertyValue("--omp-dictation-level");
     deliver(2);
     const loud = root.style.getPropertyValue("--omp-dictation-level");
 
-    // Assert: absent first, then tracking the level, clamped to 1.
-    expect([before, quiet, loud]).toEqual(["", "0.25", "1"]);
+    // Assert: absent first, then speech lights the glow halfway, clamped to 1.
+    expect([before, quiet, loud]).toEqual(["", "0.5", "1"]);
   });
 
   test("a capture that changes state leaves focus where the user put it", () => {

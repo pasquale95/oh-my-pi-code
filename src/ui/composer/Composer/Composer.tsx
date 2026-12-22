@@ -466,7 +466,8 @@ export const Composer = memo(function Composer({
       style={
         dictationState === "recording" && dictation?.level !== undefined
           ? ({
-              "--omp-dictation-level": Math.min(1, Math.max(0, dictation.level)),
+              // Raw RMS of speech sits near 0.05, so this uses omp's own meter curve to turn it into a visible glow.
+              "--omp-dictation-level": Math.min(1, Math.sqrt(Math.max(0, dictation.level) * 5)),
             } as CSSProperties)
           : undefined
       }

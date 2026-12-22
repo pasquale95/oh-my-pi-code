@@ -8,7 +8,7 @@ const BAR_POSITIONS = [3, 6.5, 10, 13.5];
 
 /**
  * Four bars that rise and fall like a voice meter, shown in the send button while omp records a
- * dictation. They move on a fixed loop: omp reports no microphone loudness for dictation.
+ * dictation. They move on a fixed loop, and the composer's microphone level sets how tall they get.
  *
  * @returns the bars as an inline svg sized like a codicon
  */
