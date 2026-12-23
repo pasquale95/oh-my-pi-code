@@ -63,7 +63,8 @@ test("a loop frame carries a state the dock can show, or null once the loop ends
     undefined,
     { state: "idle" },
     { state: "running", limit: { kind: "iterations", initial: 10 } },
-    { state: "running", limit: { kind: "duration" } },
+    { state: "running", limit: { kind: "duration", durationMs: 1000 } },
+    { state: "running", limit: { kind: "duration", deadlineMs: 2000 } },
     { state: "running", condition: { command: "bun test" } },
   ]) {
     expect(decodeOmpEvent({ type: "loop_updated", loop }, logger)).toBeUndefined();

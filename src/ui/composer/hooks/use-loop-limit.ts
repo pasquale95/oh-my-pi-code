@@ -11,10 +11,10 @@ import type { RpcSessionState } from "../../../protocol/omp";
 export type Loop = NonNullable<RpcSessionState["loop"]>;
 
 /**
- * Shortens a duration to its largest units.
+ * Shortens a duration to its two largest units.
  *
  * @param ms the duration in milliseconds; a negative one reads as zero
- * @returns the duration, such as `1h5m`, `2h`, `12m` or `45s`
+ * @returns the duration, such as `1h5m`, `2h`, `1m30s` or `45s`
  */
 function formatDuration(ms: number): string {
   // A passed deadline reads as zero until omp ends the loop.
@@ -24,7 +24,11 @@ function formatDuration(ms: number): string {
     return `${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ""}`;
   }
 
-  return minutes > 0 ? `${minutes}m` : `${seconds}s`;
+  if (minutes > 0) {
+    return `${minutes}m${seconds % 60 ? `${seconds % 60}s` : ""}`;
+  }
+
+  return `${seconds}s`;
 }
 
 /**

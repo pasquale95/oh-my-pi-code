@@ -72,14 +72,13 @@ test("advisor batches stay on the timeline and do not group across a reply", () 
 });
 
 test("loop dividers sit between the turns and name each loop change", () => {
-  // A loop that repeats once with a count and once without, pauses and ends.
+  // A loop that repeats once with a count and once without, then pauses.
   const transcript = new TranscriptStore();
   const say = (role: "user" | "assistant", text: string, timestamp: number) =>
     transcript.apply({
       type: "message_end",
       message: { role, content: [{ type: "text", text }], timestamp },
     } as never);
-  transcript.appendLoopMark({ change: "enabled" });
   say("user", "Say hi", 1);
   say("assistant", "Hi", 2);
   transcript.appendLoopMark({ change: "repeated", run: 1, total: 3 });
@@ -88,7 +87,6 @@ test("loop dividers sit between the turns and name each loop change", () => {
   transcript.appendLoopMark({ change: "repeated", run: 2 });
   say("user", "Say hi", 5);
   transcript.appendLoopMark({ change: "paused" });
-  transcript.appendLoopMark({ change: "disabled" });
 
   const store = new HostStore();
   store.handleMessage({
@@ -100,14 +98,12 @@ test("loop dividers sit between the turns and name each loop change", () => {
   // The dividers and prompts read in the order they happened.
   const rows = view.container.querySelectorAll('[role="separator"], [data-role="user"]');
   expect([...rows].map((row) => row.getAttribute("aria-label") ?? "prompt")).toEqual([
-    "Loop mode enabled",
     "prompt",
     "Loop repetition 1 of 3",
     "prompt",
     "Loop repetition 2",
     "prompt",
     "Loop paused, needs a prompt",
-    "Loop mode disabled",
   ]);
 });
 

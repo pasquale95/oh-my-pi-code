@@ -304,6 +304,16 @@ export class SessionCommands {
   }
 
   /**
+   * What the loop does with the next prompt. A loop being turned on already counts as waiting,
+   * because omp handles its `/loop` before any prompt sent after it.
+   *
+   * @returns the loop's state, or undefined while no loop is on or being turned on
+   */
+  get loopState(): NonNullable<RpcSessionState["loop"]>["state"] | undefined {
+    return this.#sessionState?.loop?.state ?? (this.#isEnablingLoop ? "waiting" : undefined);
+  }
+
+  /**
    * Turns loop mode on without a limit; the next prompt becomes the one that repeats.
    *
    * omp ends a loop that is already on when it gets `/loop` alone, so a repeated or

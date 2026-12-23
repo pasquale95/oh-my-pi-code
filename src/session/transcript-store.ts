@@ -689,6 +689,14 @@ export class TranscriptStore {
   }
 
   /**
+   * Forgets the loop dividers when another conversation or path replaces this one,
+   * so a later return to the same rows does not bring them back.
+   */
+  clearLoopMarks(): void {
+    this.#loopMarks.clear();
+  }
+
+  /**
    * Finds the newest row that omp saves, past the notices and loop dividers added here.
    *
    * @returns its index, or -1 when there is none

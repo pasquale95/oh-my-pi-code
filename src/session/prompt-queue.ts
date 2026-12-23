@@ -543,9 +543,9 @@ export class PromptQueue {
    * The aborted turn's terminal boundary must not flush queued follow-ups
    * into this handoff, so follow-up delivery waits for the steering window to close.
    *
-   * A running loop is the exception: omp reads an abort as "pause the loop and
-   * forget its prompt", so the steered text would repeat in its place. There the
-   * steer joins the running turn without an abort, and the loop keeps its prompt.
+   * A loop is the exception: omp reads an abort as "pause the loop and forget its
+   * prompt". So there the steer goes out without an abort: a running loop keeps its
+   * prompt, and a loop that needs one takes the steer without reporting a pause.
    *
    * @param text the prompt to steer into the running turn
    * @param images images attached to the prompt
@@ -558,11 +558,12 @@ export class PromptQueue {
     echoId?: string,
   ): Promise<void> {
     // In a loop, only Stop may abort.
-    if (this.loopState() === "running") {
+    if (this.loopState() !== undefined) {
       await this.sendPrompt(
         { id: randomUUID(), type: "prompt", message: text, images, streamingBehavior: "steer" },
         echoId,
       );
+
       return;
     }
     // The aborted turn's terminal boundary must not flush queued follow-ups

@@ -39,7 +39,7 @@ export interface NoticeDetails {
  * The loop change a transcript divider announces.
  */
 export type LoopMarkDetails =
-  | { readonly change: "enabled" | "paused" | "disabled" }
+  | { readonly change: "paused" }
   | {
       // omp counted a repetition and sends the loop prompt again.
       readonly change: "repeated";

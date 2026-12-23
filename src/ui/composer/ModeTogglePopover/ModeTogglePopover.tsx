@@ -66,7 +66,7 @@ function AdvisorModel({ advisor, store }: { advisor: AdvisorInfo; store: HostSto
 function LoopStatus({ loop }: { loop: Loop }): ReactNode {
   const limit = useLoopLimit(loop);
   if (loop.state === "running") {
-    return `${limit.name}: ${limit.value}`;
+    return l10n.t("{0}: {1}", limit.name, limit.value);
   }
 
   return loop.state === "paused"

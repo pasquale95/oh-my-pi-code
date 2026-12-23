@@ -31,14 +31,14 @@ Every repetition uses tokens. A loop without a limit or a condition repeats unti
 
 ## Follow the loop
 
-Wave lines in the chat mark where the loop turns on, repeats, pauses and turns off. Each repetition shows its number. omp does not save these lines, so they are gone after you reload the window or reopen the session.
+Wave lines in the chat mark where the loop repeats and pauses. Each repetition shows its number. omp does not save these lines, so they are gone after you reload the window or reopen the session. A message from omp says when the loop turns on or off, and why it ended.
 
 While a loop is on, the modes control shows the loop icon, and a **Loop** button appears in the dock. Click it to see the limit, how much of it is left, and the condition.
 
 | The button shows | Meaning |
 | --- | --- |
 | `3/10` | 3 of 10 repetitions are left |
-| `12m` | 12 minutes are left |
+| `1m30s` | 1 minute and 30 seconds are left |
 | `∞` | The loop has no limit |
 | `needs prompt` | The loop has no prompt yet, or it is paused. The next prompt you send repeats |
 
@@ -59,6 +59,6 @@ Stopping the turn pauses the loop. Ending the loop turns it off.
 
 omp forgets the prompt of a paused loop. The next prompt you send becomes the new loop prompt and starts the loop again, with the count or time that is left. A time limit keeps running during the pause. Sending only `.` or `c` continues the stopped turn, but does not start the loop again.
 
-Queued messages wait while the loop needs a prompt. They are sent after your next prompt, or when you end the loop. If you click **Steer now** on one of them, it becomes the new loop prompt.
+Queued messages wait while the loop needs a prompt. They are sent after your next prompt, or when you end the loop. To send one of them now, click **Use as loop prompt** next to it.
 
 The loop also ends when it reaches its limit, when its condition says so, or when you switch to another session.

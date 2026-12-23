@@ -226,7 +226,7 @@ export class SessionController implements Disposable {
       },
       () => this.#commands.sessionState?.continueShortcuts ?? [],
       async () => (await client.send({ type: "get_state" })).isSettled,
-      () => this.#commands.sessionState?.loop?.state,
+      () => this.#commands.loopState,
     );
     this.#router = new SessionEventRouter(
       client,
@@ -1047,7 +1047,17 @@ export class SessionController implements Disposable {
 
         return;
       case "enableLoop":
-        await this.#commands.enableLoop();
+        // A click during a session change would turn the loop on in whichever session omp has then.
+        if (this.#lifecycle.connectionState === "ready") {
+          try {
+            await this.#commands.enableLoop();
+          } finally {
+            // A turn that ended meanwhile held the queue for a loop omp then refused.
+            if (this.#commands.loopState === undefined) {
+              this.#queue.releaseHeld();
+            }
+          }
+        }
 
         return;
       case "requestModels": {

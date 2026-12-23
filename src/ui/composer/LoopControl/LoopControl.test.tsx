@@ -13,22 +13,17 @@ import { LoopControl } from "./LoopControl";
  *
  * @param loop the loop omp reports
  * @param isOpen whether the popover shows
- * @returns the rendered control and the intents it sent
+ * @returns the rendered control, the intents it sent and how often it asked to close
  */
 function renderLoop(loop: Loop, isOpen = false) {
   const intents: ConversationIntent[] = [];
+  const onClose = jest.fn();
   const store = new HostStore((intent) => intents.push(intent));
   const view = render(
-    <LoopControl
-      loop={loop}
-      store={store}
-      isOpen={isOpen}
-      onToggle={() => {}}
-      onClose={() => {}}
-    />,
+    <LoopControl loop={loop} store={store} isOpen={isOpen} onToggle={() => {}} onClose={onClose} />,
   );
 
-  return { view, intents };
+  return { view, intents, onClose };
 }
 
 const COUNT = { kind: "iterations", initial: 10, remaining: 3 } as const;
@@ -62,13 +57,13 @@ test("a time limit counts down to zero without news from omp", () => {
     const texts = [button.textContent];
 
     // The button follows the clock through minutes and seconds, and stays at zero once late.
-    for (const step of [3_180_000, 675_000, 60_000]) {
+    for (const step of [3_150_000, 30_000, 675_000, 60_000]) {
       act(() => {
         jest.advanceTimersByTime(step);
       });
       texts.push(button.textContent);
     }
-    expect(texts).toEqual(["1h5m", "12m", "45s", "0s"]);
+    expect(texts).toEqual(["1h5m", "12m30s", "12m", "45s", "0s"]);
 
     // The popover keeps the original duration next to it.
     expect(view.getByRole("dialog").textContent).toContain("Time left0s of 1h5m");
@@ -78,7 +73,7 @@ test("a time limit counts down to zero without news from omp", () => {
 });
 
 test("the popover keeps a paused loop's limit and condition, and its button ends the loop", () => {
-  const { view, intents } = renderLoop(
+  const { view, intents, onClose } = renderLoop(
     { state: "paused", limit: COUNT, condition: { command: "bun test", until: true } },
     true,
   );
@@ -90,7 +85,8 @@ test("the popover keeps a paused loop's limit and condition, and its button ends
   expect(text).toContain("Your next prompt runs once, then repeats with what is left.");
   expect(text).toContain("Continuing the stopped turn does not restart the loop.");
 
-  // Ending uses the command that never turns a loop on.
+  // Ending uses the command that never turns a loop on, and closes so a second click cannot follow.
   fireEvent.click(view.getByRole("button", { name: "End loop" }));
   expect(intents).toEqual([{ kind: "prompt", text: "/loop off" }]);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

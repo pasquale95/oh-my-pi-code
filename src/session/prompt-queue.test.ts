@@ -167,27 +167,26 @@ test("keeps a rejected follow-up at the head of the queue", async () => {
 });
 
 test.each([
-  [true, 0],
-  [false, 1],
-])(
-  "steers typed and queued text (loop running: %p) with %p aborts",
-  async (isLoopRunning, count) => {
-    // An abort would make omp forget the loop prompt and repeat the steered text instead.
-    const loopState = () => (isLoopRunning ? ("running" as const) : undefined);
-    const typed = buildQueue({ isStreaming: true, loopState });
-    await typed.queue.submit({ kind: "prompt", text: "look here", steer: true });
-    expect(typed.aborts()).toBe(count);
-    expect(typed.sent).toMatchObject([{ message: "look here", streamingBehavior: "steer" }]);
+  ["running", 0],
+  ["waiting", 0],
+  ["paused", 0],
+  [undefined, 1],
+] as const)("steers typed and queued text (loop: %p) with %p aborts", async (loop, count) => {
+  // An abort would make omp forget a running loop's prompt, or report a pause nobody asked for.
+  const loopState = () => loop;
+  const typed = buildQueue({ isStreaming: true, loopState });
+  await typed.queue.submit({ kind: "prompt", text: "look here", steer: true });
+  expect(typed.aborts()).toBe(count);
+  expect(typed.sent).toMatchObject([{ message: "look here", streamingBehavior: "steer" }]);
 
-    // A queued message steered from its row follows the same rule.
-    const queued = buildQueue({ isStreaming: true, loopState });
-    await queued.queue.submit({ kind: "prompt", text: "and here" });
-    await queued.queue.steer(queued.queue.snapshot()[0]!.id);
-    expect(queued.aborts()).toBe(count);
-    expect(queued.sent).toMatchObject([{ message: "and here", streamingBehavior: "steer" }]);
-    expect(queued.queue.snapshot()).toEqual([]);
-  },
-);
+  // A queued message steered from its row follows the same rule.
+  const queued = buildQueue({ isStreaming: true, loopState });
+  await queued.queue.submit({ kind: "prompt", text: "and here" });
+  await queued.queue.steer(queued.queue.snapshot()[0]!.id);
+  expect(queued.aborts()).toBe(count);
+  expect(queued.sent).toMatchObject([{ message: "and here", streamingBehavior: "steer" }]);
+  expect(queued.queue.snapshot()).toEqual([]);
+});
 
 test.each(["waiting", "paused"] as const)(
   "a %s loop holds follow-ups, also behind a queued command that starts no turn",

@@ -10,6 +10,8 @@ interface QueuedPromptsProps {
   readonly items: readonly QueuedPrompt[];
   // Whether the host connection can accept steering right now.
   readonly isConnected: boolean;
+  // Whether a loop repeats the next prompt that reaches the agent.
+  readonly isLoopWaiting?: boolean;
   // Steers a queued prompt into the running turn; absent when the rows cannot be steered.
   readonly onSteer?: (id: string) => void;
   // Drops a queued prompt without sending it; absent when the rows cannot be removed.
@@ -27,6 +29,7 @@ interface QueuedPromptsProps {
 export function QueuedPrompts({
   items,
   isConnected,
+  isLoopWaiting,
   onSteer,
   onRemove,
 }: QueuedPromptsProps): ReactNode {
@@ -40,6 +43,7 @@ export function QueuedPrompts({
         <QueuedPromptItem
           item={item}
           isConnected={isConnected}
+          isLoopWaiting={isLoopWaiting}
           key={item.id}
           onSteer={onSteer}
           onRemove={onRemove}

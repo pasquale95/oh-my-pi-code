@@ -14,12 +14,8 @@ import type { SessionEntry } from "../../../protocol/omp";
  */
 function describeMark(mark: LoopMarkDetails): string {
   switch (mark.change) {
-    case "enabled":
-      return l10n.t("Loop mode enabled");
     case "paused":
       return l10n.t("Loop paused, needs a prompt");
-    case "disabled":
-      return l10n.t("Loop mode disabled");
     case "repeated":
       return mark.total === undefined
         ? l10n.t("Loop repetition {0}", mark.run)
@@ -28,7 +24,7 @@ function describeMark(mark: LoopMarkDetails): string {
 }
 
 /**
- * Draws a wave across the transcript where the loop turned on, repeated, paused or ended.
+ * Draws a wave across the transcript where the loop repeated or paused.
  *
  * @param entry the loop entry the transcript store added
  * @returns the divider with the loop change in the middle

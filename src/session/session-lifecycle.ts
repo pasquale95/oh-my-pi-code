@@ -285,6 +285,7 @@ export class SessionLifecycle {
       this.emit({ kind: "composerRestore", value: undefined });
       this.pendingRequests.leaveSession();
       this.transcript.discardStreamingMessage();
+      this.transcript.clearLoopMarks();
       this.transcript.historyExpanded = false;
       this.emit({ kind: "streamingMessage", value: undefined });
       this.queue.interrupt();
@@ -498,6 +499,7 @@ export class SessionLifecycle {
 
       // The new path replaces the transcript; an earlier pending draft no longer applies.
       this.emit({ kind: "composerRestore", value: undefined });
+      this.transcript.clearLoopMarks();
       this.transcript.historyExpanded = false;
 
       // omp sends no state for a move, yet context usage and todos follow the new path.
@@ -574,6 +576,7 @@ export class SessionLifecycle {
     this.emit({ kind: "composerRestore", value: undefined });
     this.pendingRequests.leaveSession();
     this.transcript.discardStreamingMessage();
+    this.transcript.clearLoopMarks();
     this.transcript.historyExpanded = false;
     this.emit({ kind: "streamingMessage", value: undefined });
     this.queue.interrupt();

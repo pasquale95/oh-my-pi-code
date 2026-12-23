@@ -110,6 +110,8 @@ export class SessionEventRouter {
   #loopRuns = 0;
   // Whether the loop paused during a turn whose last rows have not arrived yet.
   #isLoopPauseHeld = false;
+  // Whether the latest reply of the current run ended in a provider error.
+  #hasReplyFailed = false;
   // Each token identifies the current operation so a cancelled or replaced call cannot reply late.
   #pendingHostTools = new Map<string, symbol>();
   #pendingHostUris = new Map<string, symbol>();
@@ -185,10 +187,8 @@ export class SessionEventRouter {
   interrupt(): void {
     // Discard streaming state when interrupted work can no longer finish.
     this.#isStreaming = false;
+    this.#isLoopPauseHeld = false;
     this.#setAdvisorWait(undefined);
-
-    // The loop lives in the omp process, so it ends with it.
-    this.#markLoopChange(this.commands.sessionState?.loop, null);
 
     // Settle each request once and invalidate its token before an editor result can arrive.
     for (const id of this.#pendingHostTools.keys()) {
@@ -391,6 +391,7 @@ export class SessionEventRouter {
       // Turn boundaries control streaming; prompt results settle only their correlated delivery.
       case "agent_start":
         this.#isStreaming = true;
+        this.#hasReplyFailed = false;
         this.queue.noteRunStarted();
         this.emit({ kind: "streaming", value: true });
 
@@ -575,6 +576,9 @@ export class SessionEventRouter {
     // Automatic job deliveries update worker state without becoming transcript rows.
     if (event.type === "message_end") {
       this.subagents.restoreResult(event.message);
+      if (isRecord(event.message) && event.message.role === "assistant") {
+        this.#hasReplyFailed = event.message.stopReason === "error";
+      }
     }
     const skillCount = this.transcript.skills.size;
     const appended = this.transcript.apply(event);
@@ -607,7 +611,8 @@ export class SessionEventRouter {
   }
 
   /**
-   * Adds a divider to the transcript when the loop turned on, repeated, paused or ended.
+   * Adds a divider to the transcript when the loop repeated or paused. omp itself says
+   * when a loop turns on or off, and why it ended.
    *
    * @param previous the loop before this change, absent until the first state read
    * @param loop the loop now, or null once it ended
@@ -615,14 +620,9 @@ export class SessionEventRouter {
   #markLoopChange(previous: LoopState | undefined, loop: LoopState): void {
     this.#placeHeldLoopPause();
 
-    // Turning on and off are the two ends of a loop; a new one counts from the start.
+    // A new loop counts its repetitions from the start.
     if (!previous || !loop) {
-      if (loop) {
-        this.#loopRuns = 0;
-        this.#appendLoopMark({ change: "enabled" });
-      } else if (previous) {
-        this.#appendLoopMark({ change: "disabled" });
-      }
+      this.#loopRuns = 0;
 
       return;
     }
@@ -710,16 +710,10 @@ export class SessionEventRouter {
       void this.#adoptPersistedUserIds();
     }
 
-    // A provider error in the last reply pauses a loop, but omp reports the pause only after this
-    // event. The event itself can lack the reply, because omp trims long runs to fit a frame.
-    const lastReply = this.transcript.entries.findLast(
-      (entry) => entry.type === "message" && entry.message.role === "assistant",
-    );
+    // A provider error in the run's last reply pauses a loop, but omp reports the pause only after
+    // this event. The event itself can lack the reply, because omp trims long runs to fit a frame.
     const isLoopFailing =
-      this.commands.sessionState?.loop?.state === "running" &&
-      lastReply?.type === "message" &&
-      lastReply.message.role === "assistant" &&
-      lastReply.message.stopReason === "error";
+      this.#hasReplyFailed && this.commands.sessionState?.loop?.state === "running";
 
     // Leave follow-up delivery to steering while its replacement prompt is in flight.
     if (this.queue.isSteering()) {

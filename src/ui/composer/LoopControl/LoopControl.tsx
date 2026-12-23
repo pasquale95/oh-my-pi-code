@@ -15,7 +15,7 @@ import { useLoopLimit, type Loop } from "../hooks/use-loop-limit";
  * @param loop the loop omp reports
  * @param limit the name and value of what is left
  * @param store sends the command that ends the loop
- * @param onClose called on Escape or a click outside
+ * @param onClose called on Escape, a click outside or once the loop is asked to end
  * @returns the loop popover
  */
 function LoopPopover({
@@ -54,7 +54,10 @@ function LoopPopover({
         <button
           type="button"
           className="omp-secondary-button omp-stop-button"
-          onClick={() => store.sendIntent({ kind: "prompt", text: "/loop off" }, { echo: false })}
+          onClick={() => {
+            store.sendIntent({ kind: "prompt", text: "/loop off" }, { echo: false });
+            onClose();
+          }}
         >
           <Icon name="debug-stop" />
           {l10n.t("End loop")}
@@ -136,8 +139,11 @@ export function LoopControl({
         aria-expanded={isOpen}
         onClick={onToggle}
       >
-        <Icon name="sync" />
-        <span aria-hidden>{isRunning ? limit.short : l10n.t("needs prompt")}</span>
+        {/* The icon also turns between turns, when the chat looks idle but the loop goes on. */}
+        <Icon name="sync" spin={isRunning} />
+        <span className="omp-loop-chip-label" aria-hidden>
+          {isRunning ? limit.short : l10n.t("needs prompt")}
+        </span>
       </button>
       {isOpen ? <LoopPopover loop={loop} limit={limit} store={store} onClose={onClose} /> : null}
     </>

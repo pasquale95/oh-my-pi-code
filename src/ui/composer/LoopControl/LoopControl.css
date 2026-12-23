@@ -4,9 +4,26 @@
  */
 
 /* A loop without a prompt needs attention: the next prompt is the one that repeats. */
-.omp-loop-chip[data-needs-prompt],
-.omp-mode-needs-prompt {
+.omp-loop-chip[data-needs-prompt] {
   color: var(--omp-warning-fg);
+}
+
+/* What is left is short and stays readable; other dock buttons shrink first. */
+.omp-loop-chip:not([data-needs-prompt]) {
+  flex-shrink: 0;
+}
+
+/* A narrow dock cuts the text instead of wrapping it out of the button. */
+.omp-loop-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-loop-chip .codicon {
+    animation: none;
+  }
 }
 
 /* A long condition wraps in the space its label leaves, so the label stays on one line. */

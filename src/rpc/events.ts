@@ -32,7 +32,9 @@ function isLoopState(loop: unknown): boolean {
       ((limit.kind === "iterations" &&
         typeof limit.initial === "number" &&
         typeof limit.remaining === "number") ||
-        (limit.kind === "duration" && typeof limit.deadlineMs === "number")));
+        (limit.kind === "duration" &&
+          typeof limit.durationMs === "number" &&
+          typeof limit.deadlineMs === "number")));
 
   return (
     isLimitValid &&
