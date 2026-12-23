@@ -293,6 +293,27 @@ describe("Composer integration", () => {
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "plain send", images: undefined }]);
   });
 
+  test("a loop that needs a prompt says so and takes a queued message only from its button", () => {
+    const store = createStore({
+      sessionState: settledSession({ loop: { state: "paused" } }),
+      pendingQueue: [
+        { id: "q1", text: "one" },
+        { id: "q2", text: "/local" },
+      ],
+    });
+    render(<Composer store={store} />);
+
+    // An empty Enter sends nothing.
+    const input = screen.getByPlaceholderText("The loop repeats your next prompt");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(store.sentIntents).toEqual([]);
+
+    // Only a message is sure to repeat; a command may never reach the agent.
+    expect(screen.getAllByRole("button", { name: "Steer now" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Use as loop prompt" }));
+    expect(store.sentIntents).toEqual([{ kind: "steerQueuedPrompt", id: "q1" }]);
+  });
+
   test("steers the oldest queued follow-up when an empty draft is submitted", () => {
     // Render a streaming composer with queued prompts.
     const store = createStore({

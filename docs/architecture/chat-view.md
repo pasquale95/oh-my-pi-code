@@ -94,7 +94,7 @@ flowchart TD
     TAB --> P2[Pane]
     P1 --> HD[Header]
     P1 --> TR[Transcript, scrollable]
-    P1 --> DK[Dock: model, thinking, modes, plan, subagents, context]
+    P1 --> DK[Dock: model, thinking, modes, plan, subagents, loop, context]
     P1 --> CP[Composer]
 ```
 
@@ -156,6 +156,8 @@ flowchart LR
 - **Highlights.** The input and sent messages highlight confirmed file references, `owner/repo#123` references and the command omp will run. Only file references open something on click; issue references are not looked up. Text in code stays plain, and messages sent to a subagent highlight no command.
 - **Who handles a command.** Commands the extension runs itself (`/new`, `/resume`, `/delete`, `/switch`, `/branch`, `/tree`, `/fork`, `/restart`, `/hotkeys`, `/btw`) give way to a plugin, custom or file command with the same name, which goes to omp unchanged. Skills cannot clash, because omp lists them as `/skill:<name>`. Other terminal-only omp commands go to omp unchanged.
 - **Queue.** A prompt submitted during a turn is queued in the host; it can be removed or promoted to steer, and an empty submit promotes the oldest. A builtin omp command is never queued and never stops the turn: it goes to the CLI at once and runs next to the turn, and a prompt it passes on to the model waits in omp's own queue. A queued prompt whose delivery times out is not sent again, because the CLI may still process the original; later prompts advance at later turn boundaries.
+- **Steering in a loop.** The CLI reads an abort during a loop as "pause and forget the loop prompt", so only Stop aborts there. A steer joins the running turn instead of replacing it: it runs once and the loop keeps its prompt. A waiting or paused loop takes the next prompt that reaches the agent, so queued prompts wait, an empty submit promotes none of them, and the dock says so for as long as it applies.
+- **Loop mode.** The Loop switch asks the host for a loop instead of sending a command, because the CLI's bare `/loop` also ends a loop that is on. The host sends it only while no loop is on and no earlier request is open. Each repetition and pause the CLI reports adds a divider to the transcript; the CLI's own messages say when a loop turns on or off. The CLI does not save repetitions and pauses, so a reloaded session has no dividers.
 - **Context.** The active file is a candidate, never automatic context. Attached files go with the next non-command prompt and are then cleared. A slash command leaves them attached, unless it changes the session, which clears the draft. See [Context in prompts](editor-integration.md#context-in-prompts).
 - **Recall.** In the main composer, Up on an empty draft walks the displayed transcript's sent messages, newest first; editing ends recall. Recall restores text only, removes appended file-attachment tags, keeps the latest occurrence of repeated text and does not open palettes.
 - **Branch draft.** Branching puts the message back as a draft, replacing the current draft, and never sends it automatically.

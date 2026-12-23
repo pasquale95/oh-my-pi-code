@@ -4,7 +4,12 @@
 import { randomUUID } from "node:crypto";
 import { RpcCommandError } from "../protocol/errors";
 import type { HostDelta, QueuedPrompt } from "../protocol/host-state";
-import type { ImageContent, RpcAvailableSlashCommand, RpcCommand } from "../protocol/omp";
+import type {
+  ImageContent,
+  RpcAvailableSlashCommand,
+  RpcCommand,
+  RpcSessionState,
+} from "../protocol/omp";
 import type { ConversationIntent, ConversationMessage } from "../protocol/webview-messages";
 import type { ResponseDataFor } from "../rpc/client";
 
@@ -121,6 +126,7 @@ export class PromptQueue {
    * @param resume asks omp to continue the agent without a new message
    * @param continueShortcuts returns the texts omp treats as its continue shortcut
    * @param isSettled asks omp whether the session is settled now
+   * @param loopState reports the state of omp's loop, absent while no loop is on
    */
   constructor(
     // Sends prompt commands to the CLI.
@@ -147,6 +153,8 @@ export class PromptQueue {
     private readonly continueShortcuts: () => readonly string[],
     // Asks omp whether the session is settled now, idle with nothing pending.
     private readonly isSettled: () => Promise<boolean>,
+    // Reports the state of the loop, absent while no loop is on.
+    private readonly loopState: () => NonNullable<RpcSessionState["loop"]>["state"] | undefined,
   ) {}
 
   /**
@@ -183,7 +191,7 @@ export class PromptQueue {
    *
    * Builtin slash commands go to the CLI at once, even during a turn: omp runs
    * them next to the turn. Cmd/Ctrl+Enter steers other text immediately
-   * (interrupts any running turn). Everything else is a follow-up: queued
+   * (interrupts any running turn, except in a loop). Everything else is a follow-up: queued
    * locally and delivered one-at-a-time, each after the prior turn ends.
    *
    * @param intent the prompt intent from the webview
@@ -237,7 +245,7 @@ export class PromptQueue {
     // current answer.
     if (intent.steer) {
       if (this.isStreaming()) {
-        await this.#interruptAndSteer(intent.text, intent.images, intent.echoId);
+        await this.#steerNow(intent.text, intent.images, intent.echoId);
         return;
       }
       await this.sendPrompt(
@@ -300,7 +308,7 @@ export class PromptQueue {
 
   /**
    * Promotes one queued follow-up into an immediate steer. Steer a queued row
-   * = stop the current turn and run this one now.
+   * = stop the current turn and run this one now, or join the turn in a loop.
    *
    * @param id the queued prompt id
    * @param echoId the echo to settle for the steered delivery
@@ -316,7 +324,15 @@ export class PromptQueue {
     // Remove the prompt before delivering it as a steer.
     this.#queue = this.#queue.filter((queued) => queued.id !== id);
     this.#emitQueue();
-    await this.#interruptAndSteer(item.text, item.images, echoId ?? item.echoId);
+    await this.#steerNow(item.text, item.images, echoId ?? item.echoId);
+  }
+
+  /**
+   * Delivers the follow-ups a loop without a prompt held, once that loop ended. Ending a loop
+   * starts no turn, so without a running one no agent_end would deliver them.
+   */
+  releaseHeld(): void {
+    this.#advanceAfterLocalDelivery(this.#generation);
   }
 
   /**
@@ -324,8 +340,16 @@ export class PromptQueue {
    * terminal turn boundary so each queued message gets its own answer. A local
    * command that starts no turn immediately advances the following item. Failed
    * deliveries return to the queue unless a timeout leaves their outcome unknown.
+   *
+   * A loop that waits for its prompt or is paused takes the next one as its own, so
+   * follow-ups wait until the user sends one or ends the loop.
    */
   flushNext(): void {
+    const loopState = this.loopState();
+    if (loopState === "waiting" || loopState === "paused") {
+      return;
+    }
+
     // Retain the session generation and remove the next follow-up.
     const generation = this.#generation;
     const item = this.#queue.shift();
@@ -519,16 +543,29 @@ export class PromptQueue {
    * The aborted turn's terminal boundary must not flush queued follow-ups
    * into this handoff, so follow-up delivery waits for the steering window to close.
    *
+   * A loop is the exception: omp reads an abort as "pause the loop and forget its
+   * prompt". So there the steer goes out without an abort: a running loop keeps its
+   * prompt, and a loop that needs one takes the steer without reporting a pause.
+   *
    * @param text the prompt to steer into the running turn
    * @param images images attached to the prompt
    * @param echoId the view's optimistic echo, if one exists
    * @returns resolves after the steer is delivered or its session is retired
    */
-  async #interruptAndSteer(
+  async #steerNow(
     text: string,
     images: ImageContent[] | undefined,
     echoId?: string,
   ): Promise<void> {
+    // In a loop, only Stop may abort.
+    if (this.loopState() !== undefined) {
+      await this.sendPrompt(
+        { id: randomUUID(), type: "prompt", message: text, images, streamingBehavior: "steer" },
+        echoId,
+      );
+
+      return;
+    }
     // The aborted turn's terminal boundary must not flush queued follow-ups
     // into this handoff, hence the steering window.
     const generation = this.#generation;

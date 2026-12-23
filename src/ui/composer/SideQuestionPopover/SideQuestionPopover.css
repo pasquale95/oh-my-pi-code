@@ -28,20 +28,6 @@
   gap: var(--omp-s2);
 }
 
-/* Stop reads as an error chip, the tool-card badge recipe with a border, and keeps its icon on the text's centre line. */
-.omp-side-question-stop {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--omp-s1);
-  color: var(--omp-error-fg);
-  background: color-mix(in oklch, var(--omp-error-fg) 14%, transparent);
-  border-color: color-mix(in oklch, var(--omp-error-fg) 45%, transparent);
-}
-
-.omp-side-question-stop:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--omp-error-fg) 24%, transparent);
-}
-
 /* The drafted steering prompt reads as a quoted card, with its Send button under the text. */
 .omp-side-question-inject {
   display: flex;

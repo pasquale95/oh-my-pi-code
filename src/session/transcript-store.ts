@@ -3,7 +3,7 @@
 
 import { titleTextFromSkillPrompt } from "@oh-my-pi/pi-coding-agent/session/transcript/skill-title-input";
 import { randomUUID } from "node:crypto";
-import type { EarlierHistory, NoticeDetails } from "../protocol/host-state";
+import type { EarlierHistory, LoopMarkDetails, NoticeDetails } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type {
   AssistantContent,
@@ -96,6 +96,16 @@ export interface RehydratedEntry {
  */
 function isRehydratedEntry(value: unknown): value is RehydratedEntry {
   return isRecord(value) && "message" in value;
+}
+
+/**
+ * True for a loop divider, which exists only here because omp never saves loop changes.
+ *
+ * @param entry one transcript row
+ * @returns whether the row is a loop divider
+ */
+function isLoopMark(entry: SessionEntry): boolean {
+  return entry.type === "custom_message" && entry.customType === "loop";
 }
 
 /**
@@ -414,6 +424,10 @@ export class TranscriptStore {
   // Only raw user messages accept CLI branch targets; custom skill rows do not.
   readonly #userMessageIds = new Set<string>();
 
+  // Loop dividers keyed by the time of the saved row they follow. omp never saves them, so a rebuild puts them back.
+  // shortcut: a divider without a saved row before it goes on a rebuild, upgrade when omp saves loop changes
+  readonly #loopMarks = new Map<string, SessionEntry[]>();
+
   /**
    * Calls started but not yet ended, keyed by toolCallId.
    */
@@ -482,6 +496,12 @@ export class TranscriptStore {
               Date.parse(entry.timestamp) >= keepNoticesSince,
           );
 
+    // A compaction can drop the row before the newest loop dividers, which still belong at the end.
+    const trailingMarks =
+      keepNoticesSince === undefined
+        ? []
+        : this.entries.slice(this.#lastSavedIndex() + 1).filter(isLoopMark);
+
     this.entries = [];
     this.earlierHistory = earlierHistory;
     this.branchableEntryIds = new Set();
@@ -509,7 +529,12 @@ export class TranscriptStore {
         continue;
       }
 
+      // The loop dividers behind this row come back with it, once even when rows share a time.
       this.entries.push(entry);
+      const marks = this.#loopMarks.get(entry.timestamp);
+      if (marks && !this.entries.includes(marks[0]!)) {
+        this.entries.push(...marks);
+      }
 
       // Only a persisted user message is a branch target.
       if (isRecord(hydrated.message) && hydrated.message.role === "user") {
@@ -521,8 +546,8 @@ export class TranscriptStore {
       }
     }
 
-    // Put the kept notices back after the rebuilt history.
-    this.entries.push(...notices);
+    // Put the newest dividers and the kept notices back after the rebuilt history.
+    this.entries.push(...trailingMarks.filter((mark) => !this.entries.includes(mark)), ...notices);
   }
 
   /**
@@ -633,6 +658,54 @@ export class TranscriptStore {
     this.entries.push(entry);
 
     return entry;
+  }
+
+  /**
+   * Appends a divider that marks a change of the loop, and returns it for the caller to publish.
+   *
+   * @param details the loop change the divider announces
+   * @returns the appended entry
+   */
+  appendLoopMark(details: LoopMarkDetails): SessionEntry {
+    const mark: SessionEntry = {
+      type: "custom_message",
+      id: `loop-${randomUUID()}`,
+      parentId: null,
+      timestamp: new Date().toISOString(),
+      customType: "loop",
+      content: "",
+      details,
+      display: true,
+    };
+
+    // Remember which saved row it follows, so a rebuild can put it back there.
+    const anchor = this.entries[this.#lastSavedIndex()]?.timestamp;
+    if (anchor !== undefined) {
+      this.#loopMarks.set(anchor, [...(this.#loopMarks.get(anchor) ?? []), mark]);
+    }
+    this.entries.push(mark);
+
+    return mark;
+  }
+
+  /**
+   * Forgets the loop dividers when another conversation or path replaces this one,
+   * so a later return to the same rows does not bring them back.
+   */
+  clearLoopMarks(): void {
+    this.#loopMarks.clear();
+  }
+
+  /**
+   * Finds the newest row that omp saves, past the notices and loop dividers added here.
+   *
+   * @returns its index, or -1 when there is none
+   */
+  #lastSavedIndex(): number {
+    return this.entries.findLastIndex(
+      (entry) =>
+        !isLoopMark(entry) && !(entry.type === "custom_message" && entry.customType === "notice"),
+    );
   }
 
   /**

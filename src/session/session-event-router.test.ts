@@ -56,6 +56,7 @@ function buildRouter(
   hostUris = { schemes: () => [], handle: async () => ({ type: "host_uri_result" }) } as never,
   readState = () => settledSession(),
   resume?: () => Promise<void>,
+  isReady = resume !== undefined,
 ) {
   const deltas: HostDelta[] = [];
   const responses: unknown[] = [];
@@ -71,9 +72,9 @@ function buildRouter(
       sent.push({ message: command.message });
       return { agentInvoked: false };
     },
-    () => resume !== undefined,
-    (): boolean => resume !== undefined && router.isStreaming(),
-    () => resume === undefined,
+    () => isReady,
+    (): boolean => isReady && router.isStreaming(),
+    () => !isReady,
     async () => {},
     (delta) => deltas.push(delta),
     () => {},
@@ -81,6 +82,7 @@ function buildRouter(
     resume ?? (async () => {}),
     () => [".", "c"],
     async () => true,
+    () => commands.sessionState?.loop?.state,
   );
   const subagents = new SubagentStore((delta) => deltas.push(delta));
   const logger = { child: () => ({}) as never, warn: () => {} } as never;
@@ -301,6 +303,212 @@ test("a todo_updated frame replaces the plan in the session state", async () => 
   router.handle({ type: "todo_updated", phases: todoPhases });
 
   expect(commands.sessionState?.todoPhases).toEqual(todoPhases);
+});
+
+test("a loop_updated frame replaces the loop in the session state, and null ends it", async () => {
+  // Start from a state with no loop.
+  const { router, commands } = buildRouter(undefined, undefined, undefined, () => settledSession());
+  await commands.refresh();
+
+  // The loop runs, then ends.
+  const loop = {
+    state: "running" as const,
+    limit: { kind: "iterations" as const, initial: 3, remaining: 2 },
+  };
+  router.handle({ type: "loop_updated", loop });
+  expect(commands.sessionState?.loop).toEqual(loop);
+  router.handle({ type: "loop_updated", loop: null });
+  expect(commands.sessionState?.loop).toBeNull();
+});
+
+test("a repetition or pause adds a divider where it happened, and a rebuild keeps them", async () => {
+  const { router, commands, transcript, deltas } = buildRouter();
+  await commands.refresh();
+  const loop = (state: "waiting" | "running" | "paused", remaining?: number) =>
+    router.handle({
+      type: "loop_updated",
+      loop: {
+        state,
+        limit: remaining === undefined ? undefined : { kind: "iterations", initial: 3, remaining },
+      },
+    });
+  const messages: { role: string; content: string; timestamp: number }[] = [];
+  const prompt = (text: string) => {
+    const message = { role: "user", content: text, timestamp: messages.length + 1 };
+    messages.push(message);
+    router.handle({ type: "message_end", message } as never);
+  };
+  const rows = () =>
+    transcript.entries.map((entry) =>
+      entry.type === "custom_message"
+        ? entry.details
+        : entry.type === "message" && entry.message.role === "user" && entry.message.content,
+    );
+
+  // Counting adds a divider at once; turning on and taking the first prompt add none.
+  prompt("before");
+  loop("waiting", 3);
+  loop("running", 3);
+  prompt("first");
+  deltas.length = 0;
+  loop("running", 2);
+  expect(deltas.find((delta) => delta.kind === "entriesAppended")).toMatchObject({
+    entries: [{ customType: "loop", details: { change: "repeated", run: 1, total: 3 } }],
+  });
+  prompt("second");
+
+  // A stopped turn still reports its last rows, so its pause shows behind them.
+  router.handle({ type: "agent_start" });
+  loop("paused", 2);
+  prompt("last row of the stopped turn");
+  router.handle({ type: "agent_end" });
+  prompt("after the pause");
+
+  // Ending adds none, and a new loop without a count numbers its repetitions from 1.
+  router.handle({ type: "loop_updated", loop: null });
+  loop("waiting");
+  loop("running");
+  prompt("first again");
+  loop("running");
+  prompt("second again");
+  const expected = [
+    "before",
+    "first",
+    { change: "repeated", run: 1, total: 3 },
+    "second",
+    "last row of the stopped turn",
+    { change: "paused" },
+    "after the pause",
+    "first again",
+    { change: "repeated", run: 1 },
+    "second again",
+  ];
+  expect(rows()).toEqual(expected);
+
+  // omp saves no divider, so a rebuild from its history puts them back.
+  transcript.rehydrate(messages);
+  expect(rows()).toEqual(expected);
+
+  // A compaction can drop the row before the newest divider, which then stays at the end.
+  loop("running");
+  transcript.rehydrate([{ role: "user", content: "kept", timestamp: 99 }], undefined, Date.now());
+  expect(rows()).toEqual(["kept", { change: "repeated", run: 2 }]);
+
+  // Once the conversation was left, returning to the same rows brings none of them back.
+  transcript.clearLoopMarks();
+  transcript.rehydrate(messages);
+  expect(rows()).toEqual(messages.map((message) => message.content));
+});
+
+test("a loop ends in the transcript with omp's reason", async () => {
+  const { router, commands, transcript } = buildRouter();
+  await commands.refresh();
+  const rows = () =>
+    transcript.entries.map(
+      (entry) => entry.type === "custom_message" && (entry.content || entry.details),
+    );
+
+  // omp explains the end in an info notice; other info notices stay out of the transcript.
+  router.handle({ type: "loop_updated", loop: { state: "running" } });
+  router.handle({ type: "loop_updated", loop: null });
+  router.handle({ type: "notice", level: "info", message: "Limit reached.", source: "loop" });
+  router.handle({ type: "notice", level: "info", message: "Something else" });
+  expect(rows()).toEqual(["Limit reached."]);
+});
+
+test.each([
+  ["the user stops it", "aborted"],
+  ["the provider fails", "error"],
+])(
+  "a loop that pauses because %s keeps queued messages until it ends",
+  async (_name, stopReason) => {
+    // A message waits behind the running turn of a loop.
+    const sent: { message: string }[] = [];
+    const { router, commands, queue } = buildRouter(
+      sent,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
+    await commands.refresh();
+    router.handle({ type: "loop_updated", loop: { state: "running" } });
+    router.handle({ type: "agent_start" });
+    await queue.submit({ kind: "prompt", text: "queued" });
+
+    // A notice can land behind the reply, so the transcript's last row does not tell the outcome.
+    // Neither does a steered message that omp added behind it.
+    const message = { role: "assistant", content: [], stopReason, timestamp: 1 };
+    router.handle({ type: "message_end", message } as never);
+    router.handle({ type: "notice", level: "warning", message: "Something else" });
+    router.handle({
+      type: "message_end",
+      message: { role: "user", content: "steered", timestamp: 2 },
+    } as never);
+
+    // omp reports the pause before the end of a stopped turn, and after the end of a failed one.
+    if (stopReason === "aborted") {
+      router.handle({ type: "loop_updated", loop: { state: "paused" } });
+      router.handle({ type: "agent_end" });
+    } else {
+      router.handle({ type: "agent_end" });
+      router.handle({ type: "loop_updated", loop: { state: "paused" } });
+    }
+    expect(sent).toEqual([]);
+
+    // No turn follows the end of the loop, so the end itself delivers the message.
+    router.handle({ type: "loop_updated", loop: null });
+    expect(sent).toEqual([{ message: "queued" }]);
+  },
+);
+
+test("an error from an earlier run does not hold the queue of a loop", async () => {
+  const sent: { message: string }[] = [];
+  const { router, commands, queue } = buildRouter(
+    sent,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+  await commands.refresh();
+  router.handle({ type: "agent_start" });
+  const message = { role: "assistant", content: [], stopReason: "error", timestamp: 1 };
+  router.handle({ type: "message_end", message } as never);
+  router.handle({ type: "agent_end" });
+
+  // The next run ends without any reply, so nothing in it failed.
+  router.handle({ type: "loop_updated", loop: { state: "running" } });
+  router.handle({ type: "agent_start" });
+  await queue.submit({ kind: "prompt", text: "queued" });
+  router.handle({ type: "agent_end" });
+  expect(sent).toEqual([{ message: "queued" }]);
+});
+
+test("a loop turn that recovered from an error still delivers the queue", async () => {
+  const sent: { message: string }[] = [];
+  const { router, commands, queue } = buildRouter(
+    sent,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+  await commands.refresh();
+  router.handle({ type: "loop_updated", loop: { state: "running" } });
+  router.handle({ type: "agent_start" });
+  await queue.submit({ kind: "prompt", text: "queued" });
+
+  // Only the last reply decides whether the loop pauses.
+  for (const stopReason of ["error", "stop"]) {
+    const message = { role: "assistant", content: [], stopReason, timestamp: 1 };
+    router.handle({ type: "message_end", message } as never);
+  }
+  router.handle({ type: "agent_end" });
+  expect(sent).toEqual([{ message: "queued" }]);
 });
 
 test("only a select omp flags as an approval becomes one, whatever its text", () => {

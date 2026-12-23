@@ -11,3 +11,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The loop's icon stands out while the next prompt is the one that repeats. */
+.omp-mode-needs-prompt {
+  display: inline-flex;
+  color: var(--omp-warning-fg);
+}

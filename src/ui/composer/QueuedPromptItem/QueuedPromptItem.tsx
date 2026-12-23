@@ -12,6 +12,8 @@ interface QueuedPromptItemProps {
   readonly item: QueuedPrompt;
   // Whether the host connection can accept steering right now.
   readonly isConnected: boolean;
+  // Whether a loop repeats the next prompt that reaches the agent.
+  readonly isLoopWaiting?: boolean;
   // Steers the queued prompt into the running turn; absent hides the button.
   readonly onSteer?: (id: string) => void;
   // Drops the queued prompt without sending it; absent hides the button.
@@ -27,9 +29,14 @@ interface QueuedPromptItemProps {
 export function QueuedPromptItem({
   item,
   isConnected,
+  isLoopWaiting,
   onSteer,
   onRemove,
 }: QueuedPromptItemProps): ReactNode {
+  // A slash command can run without reaching the agent, so only a message is sure to repeat.
+  const isLoopPrompt = isLoopWaiting && !item.text.startsWith("/");
+  const steerLabel = isLoopPrompt ? l10n.t("Use as loop prompt") : l10n.t("Steer now");
+
   return (
     <div className="omp-queue-row" role="listitem">
       <Icon name="reply" />
@@ -42,10 +49,11 @@ export function QueuedPromptItem({
           className="omp-queue-steer"
           disabled={!isConnected}
           onClick={() => onSteer(item.id)}
-          aria-label={l10n.t("Steer now")}
-          title={l10n.t("Steer now")}
+          aria-label={steerLabel}
+          title={steerLabel}
         >
-          <Icon name="debug-step-over" /> {l10n.t("Steer")}
+          <Icon name={isLoopPrompt ? "sync" : "debug-step-over"} />{" "}
+          {isLoopPrompt ? steerLabel : l10n.t("Steer")}
         </button>
       ) : null}
       {onRemove ? (

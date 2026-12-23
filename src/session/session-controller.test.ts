@@ -2779,6 +2779,71 @@ describe("SessionController — live transcript events", () => {
     controller.dispose();
   });
 
+  test.each(["branch", "clear", "switch away and back"])(
+    "loop dividers do not come back after a %s",
+    async (change) => {
+      // A saved row has a divider behind it.
+      const { controller, transport } = await connectedHarness();
+      const message = { role: "user", content: "before the loop", timestamp: 1 };
+      transport.emitFrame({ type: "message_end", message });
+      transport.emitFrame({ type: "loop_updated", loop: { state: "running" } });
+      transport.emitFrame({ type: "loop_updated", loop: { state: "running" } });
+      const dividers = () =>
+        controller
+          .snapshot()
+          .entries.filter((e) => e.type === "custom_message" && e.customType === "loop").length;
+      expect(dividers()).toBe(1);
+
+      // Answer every command until the change is done; the new history has the same row.
+      const history = {
+        entries: [{ type: "message", id: "A", parentId: null, message }],
+        leafId: "A",
+      };
+      const answers: Record<string, unknown> = {
+        get_state: MINIMAL_SESSION_STATE,
+        get_entries: history,
+        navigate_tree: { cancelled: false },
+        clear_context: { droppedCount: 1 },
+        get_subagents: { subagents: [] },
+        switch_session: { cancelled: false },
+      };
+      const { sessionId } = MINIMAL_SESSION_STATE;
+      const changing =
+        change === "branch"
+          ? controller.navigateTree(sessionId, "A")
+          : change === "clear"
+            ? controller.clearContext()
+            : controller.switchSession("/other.jsonl");
+      let isDone = false;
+      void changing.finally(() => (isDone = true));
+
+      // Turning the loop on meanwhile would reach whichever session omp has then.
+      await controller.handleIntent({ kind: "enableLoop" });
+      const answered = new Set<unknown>();
+      while (!isDone) {
+        for (const frame of [...transport.written]) {
+          if ("type" in frame && "id" in frame && !answered.has(frame.id)) {
+            answered.add(frame.id);
+            transport.emitFrame({
+              type: "response",
+              id: frame.id,
+              command: frame.type,
+              success: true,
+              data: answers[frame.type as string] ?? {},
+            });
+          }
+        }
+        await Bun.sleep(0);
+      }
+      await changing;
+
+      expect(dividers()).toBe(0);
+      expect(controller.snapshot().entries.some((entry) => entry.type === "message")).toBe(true);
+      expect(transport.written.some((f) => "message" in f && f.message === "/loop")).toBe(false);
+      controller.dispose();
+    },
+  );
+
   test("navigateTree for another session is ignored", async () => {
     const { controller } = await connectedHarness();
 
@@ -3853,6 +3918,66 @@ describe("SessionController.handleIntent", () => {
       streamingBehavior: "steer",
     });
   });
+
+  test("a loop event right behind an older state response wins, so a steer still sends no abort", async () => {
+    // A state read is pending when the loop takes its prompt during a turn.
+    const { controller, transport } = await connectedHarness();
+    const waiting = { ...MINIMAL_SESSION_STATE, loop: { state: "waiting" } };
+    transport.emitFrame({ type: "agent_start" });
+    transport.emitFrame({ type: "loop_updated", loop: { state: "waiting" } });
+    const refreshed = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+
+    // The response and the newer event arrive in one chunk, with no turn of the event loop between.
+    respondToNextCommand(transport, "get_state", waiting);
+    transport.emitFrame({ type: "loop_updated", loop: { state: "running" } });
+    await refreshed;
+    expect(controller.snapshot().sessionState?.loop).toEqual({ state: "running" });
+
+    // The steer joins the turn.
+    const steered = controller.handleIntent({ kind: "prompt", text: "look here", steer: true });
+    await waitForCommand(transport, "prompt");
+    respondToNextCommand(transport, "prompt", { agentInvoked: true });
+    await steered;
+    expect(transport.written.some((frame) => "type" in frame && frame.type === "abort")).toBe(
+      false,
+    );
+
+    // A read with no loop event behind it applies its own loop again.
+    const refreshedAgain = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+    respondToNextCommand(transport, "get_state", waiting);
+    await refreshedAgain;
+    expect(controller.snapshot().sessionState?.loop).toEqual({ state: "waiting" });
+  });
+
+  test.each([true, false])(
+    "a turn that ends while the loop is being turned on holds the queue (omp accepts: %p)",
+    async (isAccepted) => {
+      // A message waits behind a turn when the user turns the loop on.
+      const { controller, transport } = await connectedHarness();
+      transport.emitFrame({ type: "agent_start" });
+      await controller.handleIntent({ kind: "prompt", text: "queued" });
+      const enabling = controller.handleIntent({ kind: "enableLoop" });
+      await waitForCommand(transport, "prompt");
+      const prompts = () =>
+        transport.written.flatMap((frame) => ("message" in frame ? [frame.message] : []));
+
+      // The turn ends before omp reports the loop, which would repeat the message without a limit.
+      transport.emitFrame({ type: "agent_end" });
+      expect(prompts()).toEqual(["/loop"]);
+
+      // Only a refusal delivers it, because no other turn end will.
+      if (isAccepted) {
+        transport.emitFrame({ type: "loop_updated", loop: { state: "waiting" } });
+      }
+      respondToNextCommand(transport, "prompt", { agentInvoked: false });
+      await enabling;
+      expect(prompts()).toEqual(isAccepted ? [] : ["queued"]);
+      expect(controller.snapshot().pendingQueue).toHaveLength(isAccepted ? 1 : 0);
+      controller.dispose();
+    },
+  );
 
   test("prompt while streaming queues locally, emits pendingQueue, and sends no command", async () => {
     const { controller, transport } = buildStreamingHarness();

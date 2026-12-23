@@ -57,6 +57,7 @@ function buildLifecycle(responses: Record<string, unknown>) {
     async () => {},
     () => [],
     async () => true,
+    () => undefined,
   );
   const router = {
     interrupt: () => {},

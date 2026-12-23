@@ -1,0 +1,50 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A loop without a prompt needs attention: the next prompt is the one that repeats. */
+.omp-loop-chip[data-needs-prompt] {
+  color: var(--omp-warning-fg);
+}
+
+/* What is left is short and stays readable; other dock buttons shrink first. */
+.omp-loop-chip:not([data-needs-prompt]) {
+  flex-shrink: 0;
+}
+
+/* A narrow dock cuts the text instead of wrapping it out of the button. */
+.omp-loop-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-loop-chip .codicon {
+    animation: none;
+  }
+}
+
+/* A long condition wraps in the space its label leaves, so the label stays on one line. */
+.omp-loop-popover .omp-stat-label {
+  flex: none;
+}
+
+.omp-loop-popover .omp-stat-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.omp-loop-note {
+  margin: var(--omp-s2) 0 0;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+}
+
+/* The state reads next to the title, away from the button that ends the loop. */
+.omp-loop-popover .omp-control-value {
+  margin-right: auto;
+  color: var(--omp-description-fg);
+}

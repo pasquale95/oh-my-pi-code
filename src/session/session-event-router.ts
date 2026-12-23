@@ -8,10 +8,15 @@ import type { HostToolHandlerPort, HostUriHandlerPort } from "../ports/host-brid
 import type { LoggerPort } from "../ports/platform";
 import type { NotifierPort } from "../ports/ui";
 import { errorMessage } from "../protocol/errors";
-import type { HostDelta, NoticeDetails } from "../protocol/host-state";
+import type { HostDelta, LoopMarkDetails, NoticeDetails } from "../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
-import type { OmpEvent, RpcAvailableSlashCommand, SessionEntry } from "../protocol/omp";
+import type {
+  OmpEvent,
+  RpcAvailableSlashCommand,
+  RpcSessionState,
+  SessionEntry,
+} from "../protocol/omp";
 import type { OmpClient } from "../rpc/client";
 import type { BtwStore } from "./btw-store";
 import type { PendingRequests } from "./pending-requests";
@@ -24,6 +29,7 @@ import type { TranscriptEvent, TranscriptStore } from "./transcript-store";
 type ExtensionUiRequestEvent = Extract<OmpEvent, { type: "extension_ui_request" }>;
 type SubagentEvent = Extract<OmpEvent, { type: "subagent_lifecycle" | "subagent_progress" }>;
 type AgentEndEvent = Extract<OmpEvent, { type: "agent_end" }>;
+type LoopState = RpcSessionState["loop"];
 
 // Terminal control sequences: an escape, `[`, parameters with `;` or `:`, and a final letter.
 const TERMINAL_SEQUENCE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
@@ -100,6 +106,12 @@ function userTextFromLastEntry(entries: readonly SessionEntry[]): string | undef
  */
 export class SessionEventRouter {
   #isStreaming = false;
+  // Repetitions seen since the loop turned on.
+  #loopRuns = 0;
+  // Whether the loop paused during a turn whose last rows have not arrived yet.
+  #isLoopPauseHeld = false;
+  // Whether the latest reply of the current run ended in a provider error.
+  #hasReplyFailed = false;
   // Each token identifies the current operation so a cancelled or replaced call cannot reply late.
   #pendingHostTools = new Map<string, symbol>();
   #pendingHostUris = new Map<string, symbol>();
@@ -165,6 +177,7 @@ export class SessionEventRouter {
    */
   clearStreaming(): void {
     this.#isStreaming = false;
+    this.#isLoopPauseHeld = false;
     this.#setAdvisorWait(undefined);
   }
 
@@ -174,6 +187,7 @@ export class SessionEventRouter {
   interrupt(): void {
     // Discard streaming state when interrupted work can no longer finish.
     this.#isStreaming = false;
+    this.#isLoopPauseHeld = false;
     this.#setAdvisorWait(undefined);
 
     // Settle each request once and invalidate its token before an editor result can arrive.
@@ -324,6 +338,17 @@ export class SessionEventRouter {
 
         return;
       }
+      // The loop started, moved on, paused or ended.
+      case "loop_updated": {
+        const previous = this.commands.sessionState?.loop;
+        this.#markLoopChange(previous, event.loop);
+        this.commands.applyLoop(event.loop);
+        if (previous && previous.state !== "running" && !event.loop) {
+          this.queue.releaseHeld();
+        }
+
+        return;
+      }
       // Subagent lifecycle and progress frames update the worker registry.
       case "subagent_lifecycle":
       case "subagent_progress":
@@ -366,6 +391,7 @@ export class SessionEventRouter {
       // Turn boundaries control streaming; prompt results settle only their correlated delivery.
       case "agent_start":
         this.#isStreaming = true;
+        this.#hasReplyFailed = false;
         this.queue.noteRunStarted();
         this.emit({ kind: "streaming", value: true });
 
@@ -437,7 +463,8 @@ export class SessionEventRouter {
 
         return;
       // omp's warnings and errors, such as a compaction that cannot free enough context.
-      // Info notices are transient status in the terminal, so they stay out of the transcript.
+      // Info notices are transient status in the terminal, so they stay out of the transcript,
+      // except the reason why a loop ended.
       case "notice":
         // A side question's history could not be read or saved; the transcript is not its place.
         if (event.source === "btw-history") {
@@ -445,7 +472,7 @@ export class SessionEventRouter {
 
           return;
         }
-        if (event.level !== "info") {
+        if (event.level !== "info" || event.source === "loop") {
           this.#appendNotice(event.message, { kind: "notification", level: event.level });
         }
 
@@ -549,6 +576,9 @@ export class SessionEventRouter {
     // Automatic job deliveries update worker state without becoming transcript rows.
     if (event.type === "message_end") {
       this.subagents.restoreResult(event.message);
+      if (isRecord(event.message) && event.message.role === "assistant") {
+        this.#hasReplyFailed = event.message.stopReason === "error";
+      }
     }
     const skillCount = this.transcript.skills.size;
     const appended = this.transcript.apply(event);
@@ -581,6 +611,68 @@ export class SessionEventRouter {
   }
 
   /**
+   * Adds a divider to the transcript when the loop repeated or paused. omp itself says
+   * when a loop turns on or off, and why it ended.
+   *
+   * @param previous the loop before this change, absent until the first state read
+   * @param loop the loop now, or null once it ended
+   */
+  #markLoopChange(previous: LoopState | undefined, loop: LoopState): void {
+    this.#placeHeldLoopPause();
+
+    // A new loop counts its repetitions from the start.
+    if (!previous || !loop) {
+      this.#loopRuns = 0;
+
+      return;
+    }
+
+    // omp pauses before the stopped turn reports its last rows, so the divider waits for its end.
+    if (loop.state === "paused" && previous.state !== "paused") {
+      this.#isLoopPauseHeld = true;
+      if (!this.#isStreaming) {
+        this.#placeHeldLoopPause();
+      }
+
+      return;
+    }
+
+    // omp reports a running loop as running again only when it counts a repetition.
+    // A count limit already numbers the repetitions; other loops are counted here.
+    if (previous.state === "running" && loop.state === "running") {
+      this.#loopRuns++;
+      this.#appendLoopMark(
+        loop.limit?.kind === "iterations"
+          ? {
+              change: "repeated",
+              run: loop.limit.initial - loop.limit.remaining,
+              total: loop.limit.initial,
+            }
+          : { change: "repeated", run: this.#loopRuns },
+      );
+    }
+  }
+
+  /**
+   * Adds the divider of a pause that waited for its turn to end.
+   */
+  #placeHeldLoopPause(): void {
+    if (this.#isLoopPauseHeld) {
+      this.#isLoopPauseHeld = false;
+      this.#appendLoopMark({ change: "paused" });
+    }
+  }
+
+  /**
+   * Adds a loop divider to the transcript and publishes it.
+   *
+   * @param details the loop change the divider announces
+   */
+  #appendLoopMark(details: LoopMarkDetails): void {
+    this.emit({ kind: "entriesAppended", entries: [this.transcript.appendLoopMark(details)] });
+  }
+
+  /**
    * Applies one subagent lifecycle or progress frame.
    *
    * @param event the subagent frame
@@ -605,6 +697,7 @@ export class SessionEventRouter {
     // Publish the streaming transition; a yielded pause still keeps the turn open.
     this.#isStreaming = false;
     this.emit({ kind: "streaming", value: false });
+    this.#placeHeldLoopPause();
     // A pause for advisor review never outlives the run, even if its end event is lost.
     this.#setAdvisorWait(undefined);
     if (!yielded) {
@@ -617,10 +710,15 @@ export class SessionEventRouter {
       void this.#adoptPersistedUserIds();
     }
 
+    // A provider error in the run's last reply pauses a loop, but omp reports the pause only after
+    // this event. The event itself can lack the reply, because omp trims long runs to fit a frame.
+    const isLoopFailing =
+      this.#hasReplyFailed && this.commands.sessionState?.loop?.state === "running";
+
     // Leave follow-up delivery to steering while its replacement prompt is in flight.
     if (this.queue.isSteering()) {
       this.queue.noteHeldRunEnd();
-    } else {
+    } else if (!isLoopFailing) {
       this.queue.flushNext();
     }
 

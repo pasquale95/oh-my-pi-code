@@ -63,6 +63,7 @@
 .omp-subagents-popover,
 .omp-skills-popover,
 .omp-container-popover,
+.omp-loop-popover,
 .omp-session-tree-popover,
 .omp-side-question-popover {
   --omp-floating-padding: var(--omp-s3);
@@ -72,12 +73,13 @@
   scrollbar-color: var(--omp-border) transparent;
 }
 
-/* The plan, workers, skills, container and session tree popovers span the whole composer, like the other
+/* The plan, workers, skills, container, loop and session tree popovers span the whole composer, like the other
    dock popovers. */
 .omp-todo-popover,
 .omp-subagents-popover,
 .omp-skills-popover,
 .omp-container-popover,
+.omp-loop-popover,
 .omp-session-tree-popover,
 .omp-side-question-popover {
   left: 0;

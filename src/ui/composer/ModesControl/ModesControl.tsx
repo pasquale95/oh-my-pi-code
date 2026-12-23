@@ -15,6 +15,7 @@ import { ModeTogglePopover, modeToggleDefs } from "../ModeTogglePopover/ModeTogg
  * @param activeModeToggles enabled mode toggles
  * @param unavailableModeToggles toggles unavailable for the current model
  * @param advisors the advisors omp runs while its advisor setting is on
+ * @param loop the loop omp reports, absent while loop mode is off
  * @param store forwards mode selections
  * @param disabled whether the mode popover cannot be opened
  * @param isOpen whether the mode popover is open
@@ -26,6 +27,7 @@ export function ModesControl({
   activeModeToggles,
   unavailableModeToggles,
   advisors,
+  loop,
   store,
   disabled = false,
   isOpen,
@@ -35,6 +37,7 @@ export function ModesControl({
   activeModeToggles: readonly ModeToggleId[];
   unavailableModeToggles: readonly ModeToggleId[];
   advisors?: RpcSessionState["advisors"];
+  loop?: RpcSessionState["loop"];
   store: HostStore;
   disabled?: boolean;
   isOpen: boolean;
@@ -44,6 +47,24 @@ export function ModesControl({
   // The toggle names come from the catalog, translated when the dock renders.
   const defs = modeToggleDefs();
   const loneToggle = activeModeToggles.length === 1 ? activeModeToggles[0] : undefined;
+
+  /**
+   * Shows the icon of an active mode; the loop's stands out while the loop needs a prompt.
+   *
+   * @param id the active mode
+   * @returns the mode's icon
+   */
+  const modeIcon = (id: ModeToggleId): ReactNode => {
+    const icon = <Icon key={id} name={defs.find((d) => d.id === id)?.icon ?? "zap"} />;
+
+    return id === "loop" && loop && loop.state !== "running" ? (
+      <span key={id} className="omp-mode-needs-prompt">
+        {icon}
+      </span>
+    ) : (
+      icon
+    );
+  };
 
   // Keep the summary and switches bound to the same host-reported mode state.
   return (
@@ -65,17 +86,15 @@ export function ModesControl({
       >
         {activeModeToggles.length === 0 ? (
           <span className="omp-mode-chip-label">{l10n.t("Modes")}</span>
-        ) : activeModeToggles.length === 1 ? (
+        ) : loneToggle ? (
           <>
-            <Icon name={defs.find((d) => d.id === loneToggle)?.icon ?? "zap"} />
+            {modeIcon(loneToggle)}
             <span className="omp-mode-chip-label">
               {defs.find((d) => d.id === loneToggle)?.label}
             </span>
           </>
         ) : (
-          activeModeToggles.map((id) => (
-            <Icon key={id} name={defs.find((d) => d.id === id)?.icon ?? "zap"} />
-          ))
+          activeModeToggles.map(modeIcon)
         )}
       </button>
       {isOpen ? (
@@ -83,6 +102,7 @@ export function ModesControl({
           activeModeToggles={activeModeToggles}
           unavailableModeToggles={unavailableModeToggles}
           advisors={advisors}
+          loop={loop}
           store={store}
           onClose={onClose}
         />

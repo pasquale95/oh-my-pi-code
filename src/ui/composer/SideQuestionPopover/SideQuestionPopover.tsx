@@ -191,7 +191,7 @@ export function SideQuestionPopover({
             <button
               ref={stopRef}
               type="button"
-              className="omp-secondary-button omp-side-question-stop"
+              className="omp-secondary-button omp-stop-button"
               aria-label={l10n.t("Stop the side question")}
               title={l10n.t("Stop the side question ({0})", "Esc")}
               onClick={() => store.cancelBtw(topic.id)}

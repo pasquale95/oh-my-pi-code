@@ -31,6 +31,20 @@
   background: var(--vscode-button-secondaryHoverBackground, var(--omp-list-hover-bg));
 }
 
+/* A button that stops running work reads as an error chip, the tool-card badge recipe with a border, and keeps its icon on the text's centre line. */
+.omp-stop-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s1);
+  color: var(--omp-error-fg);
+  background: color-mix(in oklch, var(--omp-error-fg) 14%, transparent);
+  border-color: color-mix(in oklch, var(--omp-error-fg) 45%, transparent);
+}
+
+.omp-stop-button:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--omp-error-fg) 24%, transparent);
+}
+
 .omp-primary-button:disabled,
 .omp-secondary-button:disabled {
   opacity: 0.5;

@@ -176,6 +176,8 @@ export const Composer = memo(function Composer({
   const activeModeToggles = snapshot?.activeModeToggles ?? EMPTY_MODES;
   const unavailableModeTogglesFromCli = snapshot?.unavailableModeToggles ?? EMPTY_MODES;
   const sessionState = snapshot?.sessionState;
+  // A loop without a prompt repeats the next one that reaches the agent.
+  const isLoopWaiting = sessionState?.loop ? sessionState.loop.state !== "running" : false;
   const activeFile = snapshot?.activeFile;
   const workspaceFolders = snapshot?.workspaceFolders;
   const isActiveTabAttachable = snapshot?.isActiveTabAttachable ?? false;
@@ -205,7 +207,8 @@ export const Composer = memo(function Composer({
   const draft = useComposerDraft(
     store,
     isConnected,
-    pendingQueue,
+    // An empty Enter must not turn a queued message into the loop prompt by accident.
+    isLoopWaiting ? EMPTY_QUEUE : pendingQueue,
     availableCommands,
     restore?.sessionId === sessionState?.sessionId ? restore : undefined,
     subagentId,
@@ -495,6 +498,7 @@ export const Composer = memo(function Composer({
           <QueuedPrompts
             items={pendingQueue}
             isConnected={isConnected}
+            isLoopWaiting={isLoopWaiting}
             onSteer={(id) => store.sendIntent({ kind: "steerQueuedPrompt", id })}
             onRemove={(id) => store.sendIntent({ kind: "removeQueuedPrompt", id })}
           />
@@ -554,7 +558,9 @@ export const Composer = memo(function Composer({
                     ? l10n.t("Listening…")
                     : dictationState === "transcribing"
                       ? l10n.t("Transcribing…")
-                      : undefined
+                      : isLoopWaiting && subagentId === undefined
+                        ? l10n.t("The loop repeats your next prompt")
+                        : undefined
         }
         textareaRef={textareaRef}
         store={store}

@@ -39,6 +39,12 @@ type TranscriptTurnRow =
       entry: CustomMessageEntry;
     }
   | {
+      // A divider where the loop turned on, repeated, paused or ended.
+      kind: "loop";
+      // The original protocol entry, preserved by reference.
+      entry: CustomMessageEntry;
+    }
+  | {
       // The control where shown earlier history ends and the messages the agent remembers begin.
       kind: "earlier";
     };
@@ -94,6 +100,10 @@ export function groupTranscriptTurns(
       pushRow({ kind: "compaction", entry });
       continue;
     }
+    if (entry.type === "custom_message" && entry.customType === "loop") {
+      pushRow({ kind: "loop", entry });
+      continue;
+    }
     if (entry.type === "custom_message" && entry.customType === "notice") {
       pushRow({ kind: "notice", entry });
       continue;
@@ -122,7 +132,12 @@ export function groupTranscriptTurns(
 
     // User messages become prompts, while all other visible messages retain their source index.
     if (entry.message.role === "user") {
-      turn = { id: entry.id, prompt: entry, rows: [], earlierBefore: controlPending || undefined };
+      turn = {
+        id: entry.id,
+        prompt: entry,
+        rows: [],
+        earlierBefore: controlPending || undefined,
+      };
       controlPending = false;
       turns.push(turn);
     } else {

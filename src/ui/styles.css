@@ -52,9 +52,11 @@
 @import "./composer/SubagentsControl/SubagentsControl.css";
 @import "./composer/SkillsControl/SkillsControl.css";
 @import "./composer/ContainerControl/ContainerControl.css";
+@import "./composer/LoopControl/LoopControl.css";
 @import "./transcript/AdvisorEvent/AdvisorEvent.css";
 @import "./transcript/CompactionEvent/CompactionEvent.css";
 @import "./transcript/NoticeEvent/NoticeEvent.css";
+@import "./transcript/LoopDivider/LoopDivider.css";
 @import "./transcript/EarlierHistory/EarlierHistory.css";
 @import "./requests/RequestList/RequestList.css";
 @import "./requests/RequestCard/RequestCard.css";

@@ -13,6 +13,38 @@ type Validator = (frame: RawFrame) => boolean;
 // Turn statuses omp writes for a side question.
 const BTW_STATUSES = ["running", "complete", "cancelled", "error", "interrupted"];
 
+/**
+ * Checks the state of a loop that is on.
+ *
+ * @param loop the loop carried by the frame
+ * @returns true when its state, limit and condition are safe to show
+ */
+function isLoopState(loop: unknown): boolean {
+  if (!isRecord(loop) || !["waiting", "running", "paused"].includes(loop.state as string)) {
+    return false;
+  }
+
+  // The limit is a count or a deadline, and both it and the condition can be absent.
+  const { limit, condition } = loop;
+  const isLimitValid =
+    limit === undefined ||
+    (isRecord(limit) &&
+      ((limit.kind === "iterations" &&
+        typeof limit.initial === "number" &&
+        typeof limit.remaining === "number") ||
+        (limit.kind === "duration" &&
+          typeof limit.durationMs === "number" &&
+          typeof limit.deadlineMs === "number")));
+
+  return (
+    isLimitValid &&
+    (condition === undefined ||
+      (isRecord(condition) &&
+        typeof condition.command === "string" &&
+        typeof condition.until === "boolean"))
+  );
+}
+
 // Protocol names mapped to validators, checked against upstream types; null
 // marks events the extension does not use, whose payloads stay opaque.
 const EVENT_HANDLING = {
@@ -94,8 +126,8 @@ const EVENT_HANDLING = {
   thinking_level_changed: null,
   // The session goal changed.
   goal_updated: null,
-  // The /loop state changed; loop UI is not shown yet.
-  loop_updated: null,
+  // The /loop state changed, or the loop ended.
+  loop_updated: (frame) => frame.loop === null || isLoopState(frame.loop),
   // The todo list changed outside the todo tool.
   todo_updated: (frame) => parseTodoPhases(frame) !== undefined,
   // The queue of steering and follow-up messages changed; the subagent view shows a subagent's queue.

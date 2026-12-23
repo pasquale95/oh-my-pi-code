@@ -118,9 +118,55 @@ test("advertising commands publishes the new catalog", () => {
   expect(deltas).toEqual([{ kind: "availableCommands", value: catalog }]);
 });
 
+test("turning the loop on sends one /loop, and none while a loop is on", async () => {
+  // omp answers each request only when the test says so.
+  const sent: unknown[] = [];
+  let answer = Promise.withResolvers<object>();
+  const commands = new SessionCommands(
+    {
+      send: (command: object) => {
+        sent.push(command);
+        return answer.promise;
+      },
+    } as never,
+    () => false,
+    () => {},
+    async () => {},
+  );
+  commands.apply({ sessionId: "s", loop: null } as RpcSessionState);
+
+  // A double click sends one command; a second `/loop` would end the loop again.
+  const first = commands.enableLoop();
+  await commands.enableLoop();
+  expect(sent).toEqual([{ type: "prompt", message: "/loop", streamingBehavior: "followUp" }]);
+
+  // After a refusal the switch works again.
+  answer.reject(new Error("refused"));
+  await expect(first).rejects.toThrow("refused");
+  answer = Promise.withResolvers<object>();
+  answer.resolve({});
+  await commands.enableLoop();
+  expect(sent).toHaveLength(2);
+
+  // A click made before the view heard of a running loop must not end it.
+  commands.applyLoop({ state: "running" });
+  expect(commands.activeModeToggles).toEqual(["loop"]);
+  await commands.enableLoop();
+  expect(sent).toHaveLength(2);
+
+  // The mode ends with the omp process.
+  commands.markInterrupted();
+  expect(commands.activeModeToggles).toEqual([]);
+});
+
 test("an interrupted session keeps its identity but drops every source of work", () => {
   const { commands, deltas } = buildCommands();
-  commands.apply({ sessionId: "s", sessionFile: "/s.jsonl", isStreaming: true } as RpcSessionState);
+  commands.apply({
+    sessionId: "s",
+    sessionFile: "/s.jsonl",
+    isStreaming: true,
+    loop: { state: "running" },
+  } as RpcSessionState);
   deltas.length = 0;
 
   commands.markInterrupted();
@@ -130,6 +176,7 @@ test("an interrupted session keeps its identity but drops every source of work",
     sessionFile: "/s.jsonl",
     isStreaming: false,
     isSettled: true,
+    loop: null,
   });
 });
 

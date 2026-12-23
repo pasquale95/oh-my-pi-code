@@ -9,6 +9,7 @@ import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
 import type { HostStore } from "../../state/store";
 import { FixedModel } from "../FixedModel/FixedModel";
+import { useLoopLimit, type Loop } from "../hooks/use-loop-limit";
 
 /**
  * One configured advisor as omp reports it in the session state.
@@ -54,6 +55,23 @@ function AdvisorModel({ advisor, store }: { advisor: AdvisorInfo; store: HostSto
       {status ? <span className="omp-advisor-status">{status}</span> : null}
     </>
   );
+}
+
+/**
+ * Says what the loop does and how much of it is left, in place of the mode's description.
+ *
+ * @param loop the loop omp reports
+ * @returns the loop's state in words
+ */
+function LoopStatus({ loop }: { loop: Loop }): ReactNode {
+  const limit = useLoopLimit(loop);
+  if (loop.state === "running") {
+    return l10n.t("{0}: {1}", limit.name, limit.value);
+  }
+
+  return loop.state === "paused"
+    ? l10n.t("Paused, needs a prompt. {0}: {1}", limit.name, limit.value)
+    : l10n.t("Needs a prompt. {0}: {1}", limit.name, limit.value);
 }
 
 /**
@@ -108,17 +126,25 @@ export function modeToggleDefs(): ReadonlyArray<{
       icon: "device-desktop",
       command: "computer",
     },
+    {
+      id: "loop",
+      label: l10n.t("Loop"),
+      description: l10n.t("Repeats your next prompt after every turn until you stop it."),
+      icon: "sync",
+      command: "loop",
+    },
   ];
 }
 
 /**
- * Lists every tracked boolean toggle (plan/advisor/fast/extended-context/
- * computer — see ModeToggleId's doc comment) as a titled row with an
+ * Lists every tracked toggle (plan/advisor/fast/extended-context/
+ * computer/loop — see ModeToggleId's doc comment) as a titled row with an
  * iOS-style switch, mirroring ModelPopover/ThinkingPopover's
  * spawn-above-the-composer style. Sends the same `/<name> on` /
  * `/<name> off` text a user would type — there is no dedicated RPC
  * command for any of these, so the prompt intent is the only way to
- * drive them. Stays open across flips so more than one can be changed
+ * drive them. omp has no `/loop on`, so the host turns a loop on.
+ * Stays open across flips so more than one can be changed
  * in one visit; only Escape or an outside click (DockBar's own
  * pointerdown listener) closes it.
  *
@@ -130,18 +156,21 @@ export function modeToggleDefs(): ReadonlyArray<{
  *   silently no-op
  * @param advisors the advisors omp runs while its advisor setting is on, shown in the
  *   Advisor row: a lone one on the title line, several on named lines
+ * @param loop the loop omp reports, shown in the Loop row; absent while loop mode is off
  * @returns the popover
  */
 export function ModeTogglePopover({
   activeModeToggles,
   unavailableModeToggles,
   advisors,
+  loop,
   store,
   onClose,
 }: {
   activeModeToggles: readonly ModeToggleId[];
   unavailableModeToggles: readonly ModeToggleId[];
   advisors?: readonly AdvisorInfo[];
+  loop?: RpcSessionState["loop"];
   store: HostStore;
   onClose: () => void;
 }): ReactNode {
@@ -197,7 +226,13 @@ export function ModeTogglePopover({
                 ) : null}
               </span>
               <span className="omp-mode-toggle-description">
-                {isUnavailable ? l10n.t("Unavailable for the current model.") : def.description}
+                {isUnavailable ? (
+                  l10n.t("Unavailable for the current model.")
+                ) : def.id === "loop" && loop ? (
+                  <LoopStatus loop={loop} />
+                ) : (
+                  def.description
+                )}
               </span>
               {/* Several advisors each get a named line under the description. */}
               {def.id === "advisor" && advisors && advisors.length > 1 ? (
@@ -221,7 +256,9 @@ export function ModeTogglePopover({
               disabled={isUnavailable}
               onClick={() =>
                 store.sendIntent(
-                  { kind: "prompt", text: `/${def.command} ${isOn ? "off" : "on"}` },
+                  def.id === "loop" && !isOn
+                    ? { kind: "enableLoop" }
+                    : { kind: "prompt", text: `/${def.command} ${isOn ? "off" : "on"}` },
                   { echo: false },
                 )
               }

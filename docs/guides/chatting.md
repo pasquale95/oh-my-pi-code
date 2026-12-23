@@ -89,5 +89,6 @@ Queue a follow-up, send it to the agent right away, or stop the current turn.
     | ++esc++ | Stop the current turn |
 
 - On a queued message, click **Steer now** to send it right away or **Remove from queue** to discard it. Click **Stop** to end the current turn.
+- During a [loop](loops.md#send-a-message-while-it-runs), a message you send to the running agent does not stop the current turn.
 - Queued messages appear above the message box. If one times out, it is not retried automatically.
 - If a search list is open, ++esc++ closes the list first.
