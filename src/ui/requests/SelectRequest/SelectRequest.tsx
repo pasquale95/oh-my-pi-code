@@ -33,9 +33,11 @@ export function SelectRequest({
   useRequestFocus(card, ".omp-generic-choice");
 
   // omp sends a long explanation as extra lines of the title.
-  const detailId = useId();
-  const [heading = "", ...rest] = request.title.split("\n");
-  const detail = rest.join("\n").replace(/^\n+/, "");
+  const idPrefix = useId();
+  const detailId = `${idPrefix}-detail`;
+  const [heading = "", ...rest] = request.title.split(/\r?\n/);
+  const rawDetail = rest.join("\n").replace(/^(?:[ \t]*\n)+/, "");
+  const detail = rawDetail.trim() ? rawDetail : "";
 
   return (
     <div
@@ -54,7 +56,7 @@ export function SelectRequest({
     >
       <RequestHeader icon="list-selection" title={heading} onCancel={onCancel} />
       {detail ? (
-        <div id={detailId} className="omp-generic-detail">
+        <div id={detailId} className="omp-generic-detail" tabIndex={0}>
           {detail}
         </div>
       ) : null}
@@ -84,18 +86,24 @@ export function SelectRequest({
       >
         {request.options.map((option, index) => {
           const description = request.optionDetails?.[index]?.description;
+          const labelId = description ? `${idPrefix}-option-${index}-label` : undefined;
+          const descriptionId = description ? `${idPrefix}-option-${index}-description` : undefined;
 
           return (
             <button
               key={option}
               type="button"
               className="omp-ask-option omp-generic-choice"
+              aria-labelledby={labelId}
+              aria-describedby={descriptionId}
               onClick={() => onSelect(option)}
             >
               <span className="omp-ask-option-body">
-                <span>{option}</span>
+                <span id={labelId}>{option}</span>
                 {description ? (
-                  <span className="omp-ask-option-description">{description}</span>
+                  <span id={descriptionId} className="omp-ask-option-description">
+                    {description}
+                  </span>
                 ) : null}
               </span>
               <Icon name="chevron-right" />

@@ -29,6 +29,11 @@
   white-space: pre-wrap;
 }
 
+.omp-generic-detail:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  border-radius: var(--omp-r-sm);
+}
+
 .omp-generic-options {
   display: flex;
   flex-direction: column;

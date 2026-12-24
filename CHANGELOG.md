@@ -16,7 +16,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.
 - Questions from omp and its extensions keep their line breaks and show the description of each option.
-- With omp 19.8.14, a side answer can draft a prompt for the agent without any setup, also when you only ask for a change or a correction. Turn off omp's `btw.inject` setting to stop it.
+- With omp 19.8.11 or later, a side answer can draft a prompt for the agent without any setup, also when you only ask for a change or a correction. Turn off omp's `btw.inject` setting to stop it.
 
 ## [1.1.1] - 2026-12-21
 
