@@ -462,6 +462,17 @@ export class HostStore {
   }
 
   /**
+   * Asks the host to change the token budget of a goal.
+   *
+   * @param goalId the goal the user changed
+   * @param tokenBudget the new budget, absent for no limit
+   * @returns resolves once omp took the budget, and rejects when the goal keeps its old one
+   */
+  async setGoalBudget(goalId: string, tokenBudget?: number): Promise<void> {
+    return this.requests.setGoalBudget(goalId, tokenBudget);
+  }
+
+  /**
    * Asks the host to start a side question in the session and conversation on screen. The host
    * answers once omp accepted it, and refuses it once the user's view is stale.
    *

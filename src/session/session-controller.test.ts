@@ -4149,6 +4149,8 @@ describe("SessionController.handleIntent", () => {
       goal: { enabled: true, mode: "active", goal },
     });
     transport.written.length = 0;
+    const replies: unknown[] = [];
+    controller.onOutboundMessage((message) => replies.push(message));
 
     // A number sets the budget, and no number removes it.
     for (const [change, message] of [
@@ -4158,6 +4160,7 @@ describe("SessionController.handleIntent", () => {
       const changed = controller.handleIntent({
         kind: "goal",
         op: "budget",
+        requestId: "set",
         goalId: "g",
         ...change,
       });
@@ -4165,6 +4168,7 @@ describe("SessionController.handleIntent", () => {
       expect(transport.written).toMatchObject([{ type: "prompt", message }]);
       respondToNextCommand(transport, "prompt", { agentInvoked: false });
       await changed;
+      expect(replies.splice(0)).toEqual([{ kind: "goalBudgetSet", requestId: "set" }]);
     }
 
     // The webview is untrusted, so only a whole number above zero gets into the command.
@@ -4172,10 +4176,12 @@ describe("SessionController.handleIntent", () => {
       await controller.handleIntent({
         kind: "goal",
         op: "budget",
+        requestId: "bad",
         goalId: "g",
         tokenBudget: tokenBudget as number,
       });
       expect(transport.written).toEqual([]);
+      expect(replies.splice(0)).toEqual([{ kind: "requestFailed", requestId: "bad" }]);
     }
 
     // A late change for "g" must not limit the goal that replaced it, or a session without one.
@@ -4191,10 +4197,12 @@ describe("SessionController.handleIntent", () => {
       await controller.handleIntent({
         kind: "goal",
         op: "budget",
+        requestId: "late",
         goalId: "g",
         tokenBudget: 2,
       });
       expect(transport.written).toEqual([]);
+      expect(replies.splice(0)).toEqual([{ kind: "requestFailed", requestId: "late" }]);
     }
     controller.dispose();
   });

@@ -1070,13 +1070,21 @@ export class SessionController implements Disposable {
 
         return;
       case "goal":
-        // A click during a session change would act on the goal of whichever session omp has then.
-        if (this.#lifecycle.connectionState !== "ready") {
+        if (intent.op === "budget") {
+          // The field shows the new budget already, so it must also hear when nothing was sent.
+          const isSet =
+            this.#lifecycle.connectionState === "ready" &&
+            (await this.#commands.setGoalBudget(intent.goalId, intent.tokenBudget));
+          this.#emitOutbound({
+            kind: isSet ? "goalBudgetSet" : "requestFailed",
+            requestId: intent.requestId,
+          });
+
           return;
         }
-        if (intent.op === "budget") {
-          await this.#commands.setGoalBudget(intent.goalId, intent.tokenBudget);
 
+        // A click during a session change would act on the goal of whichever session omp has then.
+        if (this.#lifecycle.connectionState !== "ready") {
           return;
         }
         if (intent.op !== "continue") {

@@ -355,22 +355,24 @@ export class SessionCommands {
    *
    * @param goalId the goal the user changed
    * @param tokenBudget the new budget, absent for no limit; it comes from the untrusted webview
-   * @returns resolves once omp answered, or at once when nothing is sent
+   * @returns resolves with true once omp took the budget, or with false when nothing is sent
    */
-  async setGoalBudget(goalId: string, tokenBudget?: number): Promise<void> {
+  async setGoalBudget(goalId: string, tokenBudget?: number): Promise<boolean> {
     const goal = liveGoal(this.#sessionState?.goal);
     if (
       goal?.id !== goalId ||
       goal.status === "paused" ||
       (tokenBudget !== undefined && !isTokenBudget(tokenBudget))
     ) {
-      return;
+      return false;
     }
     await this.client.send({
       type: "prompt",
       message: `/goal budget ${tokenBudget ?? "off"}`,
       streamingBehavior: "followUp",
     });
+
+    return true;
   }
 
   /**

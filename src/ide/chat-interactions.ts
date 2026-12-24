@@ -532,6 +532,13 @@ export class ChatInteractions implements vscode.Disposable {
           }
           break;
         case "goal":
+          // The budget field goes back to omp's budget.
+          if (intent.op === "budget") {
+            this.chatView
+              .bridge(conversation.id)
+              .post({ kind: "requestFailed", requestId: intent.requestId });
+          }
+
           // The popover closed with the click, so a refusal would go unnoticed; omp says why,
           // unless the connection was replaced meanwhile.
           if (controller && conversation.runtime.controller === controller) {

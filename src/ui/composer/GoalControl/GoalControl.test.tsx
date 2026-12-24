@@ -27,8 +27,8 @@ const GOAL: Goal = {
  * @param goal the goal omp reports, absent without one
  * @param isSettled whether omp has no turn left to run
  * @param hasLoop whether a loop is on
- * @returns the rendered control, the intents it sent, how often it asked to close, and `show` to
- *   report another goal or a lost connection
+ * @returns the rendered control, the intents it sent, how often it asked to close, `show` to
+ *   report another goal or a lost connection, and `refuse` to fail one budget change
  */
 function renderGoal(goal: Goal | undefined, isSettled = false, hasLoop = false) {
   const intents: ConversationIntent[] = [];
@@ -53,6 +53,14 @@ function renderGoal(goal: Goal | undefined, isSettled = false, hasLoop = false) 
     intents,
     onClose,
     show: (next: Goal, disabled?: boolean) => view.rerender(control(next, disabled)),
+    refuse: async (index: number) => {
+      const intent = intents[index]!;
+      if (!("requestId" in intent)) {
+        throw new Error("expected a budget change");
+      }
+      const { requestId } = intent;
+      await act(async () => store.handleMessage({ kind: "requestFailed", requestId }));
+    },
   };
 }
 
@@ -66,6 +74,7 @@ function budgetIntent(tokenBudget?: number): ConversationIntent {
   return {
     kind: "goal",
     op: "budget",
+    requestId: expect.any(String),
     goalId: "g",
     ...(tokenBudget === undefined ? {} : { tokenBudget }),
   };
@@ -212,6 +221,25 @@ test("a budget lost with the connection can be entered again", () => {
   report(100_000);
   enter("200000");
   expect(intents).toEqual([budgetIntent(200_000), budgetIntent(200_000)]);
+});
+
+test("a budget omp refuses goes back to the one the goal has", async () => {
+  // omp refuses the change while it stays connected and reports nothing.
+  const { input, intents, enter, refuse } = renderBudget();
+  enter("200000");
+  expect(input.value).toBe("200000");
+  await refuse(0);
+  expect(input.value).toBe("100000");
+
+  // A refusal that comes late touches neither a newer change nor text that is being typed.
+  enter("300000");
+  enter("400000");
+  await refuse(1);
+  expect(input.value).toBe("400000");
+  fireEvent.change(input, { target: { value: "5" } });
+  await refuse(2);
+  expect(input.value).toBe("5");
+  expect(intents).toEqual([budgetIntent(200_000), budgetIntent(300_000), budgetIntent(400_000)]);
 });
 
 test("the field follows omp, but never over a change of the user", () => {

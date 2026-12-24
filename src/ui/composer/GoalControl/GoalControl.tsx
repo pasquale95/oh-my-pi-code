@@ -117,8 +117,8 @@ function BudgetField({
   const draftRef = useRef(draft);
   // Whether the user changed the text since it was last sent or taken from omp.
   const isEditedRef = useRef(false);
-  // The budget omp got but has not reported yet.
-  const sentRef = useRef<string>(undefined);
+  // The budget sent to omp that it has not reported yet.
+  const sentRef = useRef<{ readonly text: string }>(undefined);
   const timerRef = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -151,7 +151,7 @@ function BudgetField({
     const text = draftRef.current.trim();
     const budget = parseBudget(text);
     if (text && budget === undefined) {
-      show(sentRef.current ?? reported, false);
+      show(sentRef.current?.text ?? reported, false);
 
       return;
     }
@@ -159,12 +159,16 @@ function BudgetField({
 
     // Until omp reports the budget it got, going back to the reported one is a change too.
     if (draftRef.current !== reported || sentRef.current !== undefined) {
-      sentRef.current = draftRef.current;
-      store.sendIntent({
-        kind: "goal",
-        op: "budget",
-        goalId: goal.id,
-        ...(budget === undefined ? {} : { tokenBudget: budget }),
+      const sent = { text: draftRef.current };
+      sentRef.current = sent;
+      store.setGoalBudget(goal.id, budget).catch(() => {
+        // The goal keeps its budget, unless a newer change or report took over meanwhile.
+        if (sentRef.current === sent) {
+          sentRef.current = undefined;
+          if (!isEditedRef.current) {
+            show(reported, false);
+          }
+        }
       });
     }
   };
@@ -216,7 +220,7 @@ function BudgetField({
       // The popover closes on Escape and takes the focus away, so the change must go first.
       onKeyDownCapture={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-          show(sentRef.current ?? reported, false);
+          show(sentRef.current?.text ?? reported, false);
         }
       }}
     >
