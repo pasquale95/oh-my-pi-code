@@ -559,6 +559,14 @@ export type ConversationIntent =
       op: "continue" | "pause" | "resume" | "drop";
     }
   | {
+      // Changes the token budget of one goal, and nothing once another goal replaced it.
+      kind: "goal";
+      op: "budget";
+      goalId: string;
+      // Absent removes the limit.
+      tokenBudget?: number;
+    }
+  | {
       // Requests selectable models.
       kind: "requestModels";
       // Identifier for matching the reply.

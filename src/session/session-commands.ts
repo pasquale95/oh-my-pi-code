@@ -350,6 +350,25 @@ export class SessionCommands {
   }
 
   /**
+   * Changes the token budget of a goal. omp's command names no goal, so a late change for a goal
+   * that ended or was replaced must send nothing.
+   *
+   * @param goalId the goal the user changed
+   * @param tokenBudget the new budget, absent for no limit
+   * @returns resolves once omp answered, or at once when the session no longer has that goal
+   */
+  async setGoalBudget(goalId: string, tokenBudget?: number): Promise<void> {
+    if (liveGoal(this.#sessionState?.goal)?.id !== goalId) {
+      return;
+    }
+    await this.client.send({
+      type: "prompt",
+      message: `/goal budget ${tokenBudget ?? "off"}`,
+      streamingBehavior: "followUp",
+    });
+  }
+
+  /**
    * What the loop does with the next prompt. A loop being turned on already counts as waiting,
    * because omp handles its `/loop` before any prompt sent after it.
    *

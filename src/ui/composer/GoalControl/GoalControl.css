@@ -24,39 +24,52 @@
   white-space: pre-wrap;
 }
 
-.omp-goal-budget {
-  display: flex;
-  flex-wrap: wrap;
+.omp-goal-budget .omp-stat-row {
   align-items: center;
-  gap: var(--omp-s2);
-  margin-top: var(--omp-s3);
-  padding-top: var(--omp-s3);
-  border-top: 1px solid var(--omp-border);
-  color: var(--omp-description-fg);
-  font-size: 0.9em;
 }
 
-.omp-goal-budget label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--omp-s2);
-}
-
-.omp-goal-budget input {
-  flex: 1;
-  min-width: 80px;
-  padding: 3px var(--omp-s2);
+/* The field draws the box, with minus at its left end, plus at its right end and the number between. */
+.omp-goal-budget-field {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
   color: var(--omp-input-fg);
   background: var(--omp-input-bg);
   border: 1px solid var(--omp-input-border);
   border-radius: var(--omp-r-sm);
-  font: inherit;
 }
 
-.omp-goal-budget input:focus-visible {
+.omp-goal-budget-field:has(input:focus-visible) {
   outline: 1px solid var(--omp-focus-border);
   outline-offset: -1px;
+}
+
+.omp-goal-budget-field button {
+  border-radius: 0;
+}
+
+.omp-goal-budget-field button:first-child {
+  border-right: 1px solid var(--omp-input-border);
+}
+
+.omp-goal-budget-field button:last-child {
+  border-left: 1px solid var(--omp-input-border);
+}
+
+.omp-goal-budget-field button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.omp-goal-budget-field input {
+  width: 80px;
+  padding: 2px var(--omp-s2);
+  color: inherit;
+  background: transparent;
+  border: none;
+  outline: none;
+  font: inherit;
+  text-align: center;
 }
 
 .omp-goal-note {
@@ -70,5 +83,21 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--omp-s2);
-  margin-top: var(--omp-s3);
+  margin-left: auto;
+}
+
+.omp-goal-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s1);
+}
+
+/* The state reads next to the title. A narrow panel moves the actions below both. */
+.omp-goal-popover .omp-control-header {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.omp-goal-popover .omp-control-value {
+  color: var(--omp-description-fg);
 }
