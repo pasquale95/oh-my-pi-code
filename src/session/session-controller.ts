@@ -1072,14 +1072,41 @@ export class SessionController implements Disposable {
 
         return;
       case "goal":
+        if (intent.op === "budget") {
+          // The field shows the new budget already, so it must also hear when nothing was sent.
+          const isSet =
+            this.#lifecycle.connectionState === "ready" &&
+            (await this.#commands.setGoalBudget(intent.goalId, intent.tokenBudget));
+          this.#emitOutbound({
+            kind: isSet ? "goalBudgetSet" : "requestFailed",
+            requestId: intent.requestId,
+          });
+
+          return;
+        }
+
         // A click during a session change would act on the goal of whichever session omp has then.
         if (this.#lifecycle.connectionState !== "ready") {
           return;
         }
         if (intent.op !== "continue") {
+          // omp resumes a goal without a turn unless its settings let goals go on by themselves.
+          const sessionId = this.#commands.sessionState?.sessionId;
+          const goalId = liveGoal(this.#commands.sessionState?.goal)?.id;
+          const runCount = this.#router.runCount();
           await this.#commands.changeGoal(intent.op);
 
-          return;
+          // The click asks for one turn: none if omp ran one since, however short, or if the
+          // session or its goal was replaced meanwhile.
+          if (
+            intent.op !== "resume" ||
+            this.#router.runCount() !== runCount ||
+            this.#lifecycle.connectionState !== "ready" ||
+            this.#commands.sessionState?.sessionId !== sessionId ||
+            liveGoal(this.#commands.sessionState?.goal)?.id !== goalId
+          ) {
+            return;
+          }
         }
 
         // The goal can end, get a turn or yield to a loop while the click is on its way. Continuing a

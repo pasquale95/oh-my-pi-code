@@ -280,6 +280,12 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       requestId: string;
     }
   | {
+      // omp took the new token budget of the goal.
+      kind: "goalBudgetSet";
+      // Identifier of the originating request.
+      requestId: string;
+    }
+  | {
       // Failure of a result request without exposing host error details.
       kind: "requestFailed";
       // Identifier of the originating request.
@@ -557,6 +563,16 @@ export type ConversationIntent =
       kind: "goal";
       // `continue` runs another turn of a goal that waits; the others change its state.
       op: "continue" | "pause" | "resume" | "drop";
+    }
+  | {
+      // Changes the token budget of one goal, and nothing once another goal replaced it.
+      kind: "goal";
+      op: "budget";
+      // Identifier for matching the reply, which tells whether omp took the budget.
+      requestId: string;
+      goalId: string;
+      // Absent removes the limit.
+      tokenBudget?: number;
     }
   | {
       // Requests selectable models.

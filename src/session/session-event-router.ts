@@ -132,6 +132,8 @@ export class SessionEventRouter {
   #hasReplyFailed = false;
   // Whether a `/guided-goal` interview asks the user questions.
   #isInterviewing = false;
+  // Counts the runs omp started, so a run that already ended still shows.
+  #runCount = 0;
   // Each token identifies the current operation so a cancelled or replaced call cannot reply late.
   #pendingHostTools = new Map<string, symbol>();
   #pendingHostUris = new Map<string, symbol>();
@@ -192,6 +194,16 @@ export class SessionEventRouter {
    */
   isStreaming(): boolean {
     return this.#isStreaming;
+  }
+
+  /**
+   * Counts the runs omp started. Two equal reads mean that none started in between, not even a
+   * short one that already ended.
+   *
+   * @returns the number of runs since the controller exists
+   */
+  runCount(): number {
+    return this.#runCount;
   }
 
   /**
@@ -499,6 +511,7 @@ export class SessionEventRouter {
       // Turn boundaries control streaming; prompt results settle only their correlated delivery.
       case "agent_start":
         this.#isStreaming = true;
+        this.#runCount++;
         this.#hasReplyFailed = false;
         this.queue.noteRunStarted();
         this.emit({ kind: "streaming", value: true });
