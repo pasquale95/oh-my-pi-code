@@ -35,6 +35,7 @@ function renderGoal(goal: Goal | undefined, isSettled = false, hasLoop = false) 
       goal={goal}
       isSettled={isSettled}
       hasLoop={hasLoop}
+      disabled={false}
       store={store}
       isOpen
       onToggle={() => {}}
@@ -61,6 +62,7 @@ test.each<[string, Partial<Goal>, boolean, boolean, string, string[]]>([
 ])(
   "a goal that %s offers only what omp accepts",
   (_name, change, isSettled, hasLoop, name, actions) => {
+    // Render the goal in one state.
     const { view } = renderGoal({ ...GOAL, ...change }, isSettled, hasLoop);
 
     // The button and the popover name the same state.
@@ -79,11 +81,14 @@ test.each<[string, Partial<Goal>, boolean, boolean, string, string[]]>([
 );
 
 test("Continue acts at once, while Drop asks first", () => {
+  // A waiting goal offers both actions.
   const { view, intents, onClose } = renderGoal(GOAL, true);
 
   // The first click on Drop only changes its text.
   fireEvent.click(view.getByRole("button", { name: "Drop" }));
   expect(intents).toEqual([]);
+
+  // The second click on Drop and the first on Continue each send their action and close.
   fireEvent.click(view.getByRole("button", { name: "Click again to drop" }));
   fireEvent.click(view.getByRole("button", { name: "Continue" }));
   expect(intents).toEqual([
@@ -98,15 +103,20 @@ test.each([
   ["1e6", "/goal budget 1000000"],
   ["", "/goal budget off"],
 ])("a budget of %p sends %p", (typed, text) => {
+  // Render a goal that already has a budget.
   const { view, intents } = renderGoal({ ...GOAL, tokenBudget: 100_000 });
   const input = view.getByRole("spinbutton", { name: "Token budget" });
 
+  // Submit the typed budget.
   fireEvent.change(input, { target: { value: typed } });
   fireEvent.submit(input.closest("form")!);
+
+  // omp gets a whole number, or `off` for an empty field.
   expect(intents).toEqual([{ kind: "prompt", text }]);
 });
 
 test("a new goal needs an objective, which never reads as a subcommand", () => {
+  // Without a goal the popover asks for one, ready for typing.
   const { view, intents, onClose } = renderGoal(undefined);
   const start = view.getByRole("button", { name: "Start goal" }) as HTMLButtonElement;
   const input = view.getByRole("textbox", { name: "Objective" });

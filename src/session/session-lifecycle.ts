@@ -502,6 +502,9 @@ export class SessionLifecycle {
       this.transcript.clearModeMarks();
       this.transcript.historyExpanded = false;
 
+      // An interview of the old path asks nothing on the new one.
+      this.router.clearStreaming();
+
       // omp sends no state for a move, yet context usage and todos follow the new path.
       await this.commands.refresh();
       await this.rehydrate();

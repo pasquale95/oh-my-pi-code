@@ -367,6 +367,7 @@ export const Composer = memo(function Composer({
       draft.setText("");
       palette.setTrigger(undefined);
       setGoalRequest((request) => request + 1);
+
       return;
     }
     if (result) {

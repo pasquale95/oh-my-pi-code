@@ -483,6 +483,7 @@
   "{0}: could not delete the session — {1}": "{0}：无法删除会话 — {1}",
   "{0}: could not branch the conversation — {1}": "{0}：无法为对话创建分支 — {1}",
   "{0}: could not move to that message — {1}": "{0}：无法转到该消息 — {1}",
+  "{0}: could not update the goal — {1}": "{0}：无法更新目标 — {1}",
   "Attach": "附加",
   "The omp connection closed before the list could be sent.": "在发送列表之前，与 omp 的连接已关闭。",
   "deleteSession expects a session path while a session is open.": "会话打开时，deleteSession 需要会话路径。",

@@ -483,6 +483,7 @@
   "{0}: could not delete the session — {1}": "{0}: セッションを削除できませんでした — {1}",
   "{0}: could not branch the conversation — {1}": "{0}: 会話を分岐できませんでした — {1}",
   "{0}: could not move to that message — {1}": "{0}: そのメッセージに移動できませんでした — {1}",
+  "{0}: could not update the goal — {1}": "{0}: ゴールを更新できませんでした — {1}",
   "Attach": "添付",
   "The omp connection closed before the list could be sent.": "リストを送信する前に omp との接続が閉じられました。",
   "deleteSession expects a session path while a session is open.": "セッションが開いている間、deleteSession にはセッションのパスが必要です。",

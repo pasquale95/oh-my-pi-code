@@ -20,12 +20,13 @@ import type {
 } from "../protocol/omp";
 import type { OmpClient } from "../rpc/client";
 import type { BtwStore } from "./btw-store";
+import { isGuidedGoalInterview } from "./guided-goal";
 import type { PendingRequests } from "./pending-requests";
 import type { PromptQueue } from "./prompt-queue";
 import type { SessionCommands } from "./session-commands";
 import type { SubagentStore } from "./subagent-store";
 import { selectActivePath } from "./transcript-hydrator";
-import type { TranscriptEvent, TranscriptStore } from "./transcript-store";
+import { textOf, type TranscriptEvent, type TranscriptStore } from "./transcript-store";
 
 type ExtensionUiRequestEvent = Extract<OmpEvent, { type: "extension_ui_request" }>;
 type SubagentEvent = Extract<OmpEvent, { type: "subagent_lifecycle" | "subagent_progress" }>;
@@ -624,12 +625,15 @@ export class SessionEventRouter {
     this.#emitTranscriptDelta(event, appended);
     this.#maybeStartAutoTitle(appended);
 
-    // The interview starts with the row of its command, and a tool call means the questions are over.
+    // The interview starts with omp's instructions, read before the transcript shows them as the
+    // command. A tool call means the questions are over.
     if (event.type === "tool_execution_start") {
       this.#isInterviewing = false;
     } else if (
-      appended &&
-      userTextFromLastEntry(this.transcript.entries)?.startsWith("/guided-goal")
+      event.type === "message_end" &&
+      isRecord(event.message) &&
+      event.message.role === "user" &&
+      isGuidedGoalInterview(textOf(event.message.content))
     ) {
       this.#isInterviewing = true;
     }

@@ -636,6 +636,7 @@
   "{0}: could not delete the session — {1}": "{0}: could not delete the session — {1}",
   "{0}: could not branch the conversation — {1}": "{0}: could not branch the conversation — {1}",
   "{0}: could not move to that message — {1}": "{0}: could not move to that message — {1}",
+  "{0}: could not update the goal — {1}": "{0}: could not update the goal — {1}",
   "Attach": "Attach",
   "The omp connection closed before the list could be sent.": "The omp connection closed before the list could be sent.",
   "deleteSession expects a session path while a session is open.": "deleteSession expects a session path while a session is open.",

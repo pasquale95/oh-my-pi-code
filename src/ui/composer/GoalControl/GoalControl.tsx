@@ -203,20 +203,30 @@ function GoalDetails({
 /**
  * Asks for the objective of a new goal, for `/goal` typed alone in a session without one.
  *
+ * @param disabled whether omp is not connected; the text stays until the goal can start
  * @param store sends the command that starts the goal
  * @param onClose called on Escape, a click outside or once the goal is sent
  * @returns the popover of a session without a goal
  */
-function NewGoal({ store, onClose }: { store: HostStore; onClose: () => void }): ReactNode {
+function NewGoal({
+  disabled,
+  store,
+  onClose,
+}: {
+  disabled: boolean;
+  store: HostStore;
+  onClose: () => void;
+}): ReactNode {
   const { ref } = usePopover<HTMLDivElement>(onClose);
   const [objective, setObjective] = useState("");
   const trimmed = objective.trim();
+  const canStart = !disabled && trimmed !== "";
 
   /**
    * Starts the goal. `set` keeps an objective such as "show the logs" from reading as a subcommand.
    */
   const start = () => {
-    if (trimmed) {
+    if (canStart) {
       store.sendIntent({ kind: "prompt", text: `/goal set ${trimmed}` });
       onClose();
     }
@@ -258,7 +268,7 @@ function NewGoal({ store, onClose }: { store: HostStore; onClose: () => void }):
         {l10n.t("Not sure how to put it? Send /guided-goal, and the agent asks you.")}
       </p>
       <div className="omp-goal-actions">
-        <button type="button" className="omp-primary-button" disabled={!trimmed} onClick={start}>
+        <button type="button" className="omp-primary-button" disabled={!canStart} onClick={start}>
           {l10n.t("Start goal")}
         </button>
       </div>
@@ -274,6 +284,7 @@ function NewGoal({ store, onClose }: { store: HostStore; onClose: () => void }):
  * @param goal the goal omp reports, absent without one
  * @param isSettled whether omp runs no turn and has none scheduled
  * @param hasLoop whether a loop is on
+ * @param disabled whether omp is not connected, so no goal can start
  * @param store sends the actions of the popover
  * @param isOpen whether the dock's shared popover state selects the goal
  * @param onToggle toggles the goal popover while closing any other dock popover
@@ -284,6 +295,7 @@ export function GoalControl({
   goal,
   isSettled,
   hasLoop,
+  disabled,
   store,
   isOpen,
   onToggle,
@@ -292,13 +304,14 @@ export function GoalControl({
   goal: Goal | undefined;
   isSettled: boolean;
   hasLoop: boolean;
+  disabled: boolean;
   store: HostStore;
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
 }): ReactNode {
   if (!goal) {
-    return isOpen ? <NewGoal store={store} onClose={onClose} /> : null;
+    return isOpen ? <NewGoal disabled={disabled} store={store} onClose={onClose} /> : null;
   }
 
   // The button is short; its label says the same in words.

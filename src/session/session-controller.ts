@@ -1076,8 +1076,19 @@ export class SessionController implements Disposable {
         }
         if (intent.op !== "continue") {
           await this.#commands.changeGoal(intent.op);
-        } else if (!this.#router.isStreaming() && !this.#queue.isSteering()) {
-          // Continuing a running turn would stop it first, and a stopped turn pauses the goal.
+
+          return;
+        }
+
+        // The goal can end, get a turn or yield to a loop while the click is on its way. Continuing a
+        // running turn would also stop it first, and a stopped turn pauses the goal.
+        if (
+          liveGoal(this.#commands.sessionState?.goal)?.status === "active" &&
+          this.#commands.sessionState?.isSettled === true &&
+          this.#commands.loopState === undefined &&
+          !this.#router.isStreaming() &&
+          !this.#queue.isSteering()
+        ) {
           await this.#queue.resumeAgent();
         }
 

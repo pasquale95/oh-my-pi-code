@@ -483,6 +483,7 @@
   "{0}: could not delete the session — {1}": "{0}: не удалось удалить сеанс — {1}",
   "{0}: could not branch the conversation — {1}": "{0}: не удалось создать ветвь беседы — {1}",
   "{0}: could not move to that message — {1}": "{0}: не удалось перейти к этому сообщению — {1}",
+  "{0}: could not update the goal — {1}": "{0}: не удалось обновить цель — {1}",
   "Attach": "Прикрепить",
   "The omp connection closed before the list could be sent.": "Соединение с omp закрылось до отправки списка.",
   "deleteSession expects a session path while a session is open.": "deleteSession ожидает путь к сеансу, пока сеанс открыт.",

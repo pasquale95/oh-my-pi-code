@@ -319,6 +319,7 @@ export function DockBar({
             goal={goal}
             isSettled={!isStreaming && sessionState?.isSettled === true}
             hasLoop={!!loop}
+            disabled={disabled}
             store={store}
             isOpen={popover === "goal"}
             onToggle={() => setPopover((p) => (p === "goal" ? undefined : "goal"))}

@@ -483,6 +483,7 @@
   "{0}: could not delete the session — {1}": "{0}: não foi possível excluir a sessão — {1}",
   "{0}: could not branch the conversation — {1}": "{0}: não foi possível ramificar a conversa — {1}",
   "{0}: could not move to that message — {1}": "{0}: não foi possível ir para essa mensagem — {1}",
+  "{0}: could not update the goal — {1}": "{0}: não foi possível atualizar o objetivo — {1}",
   "Attach": "Anexar",
   "The omp connection closed before the list could be sent.": "A conexão com o omp foi encerrada antes de a lista poder ser enviada.",
   "deleteSession expects a session path while a session is open.": "deleteSession espera um caminho de sessão enquanto uma sessão está aberta.",

@@ -394,7 +394,7 @@ function showGuidedGoal(content: UserMessage["content"]): UserMessage["content"]
  * @param content the raw message content
  * @returns the text parts joined with newlines
  */
-function textOf(content: unknown): string {
+export function textOf(content: unknown): string {
   if (typeof content === "string") {
     return content;
   }

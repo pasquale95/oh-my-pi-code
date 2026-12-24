@@ -483,6 +483,7 @@
   "{0}: could not delete the session — {1}": "{0}: Sitzung konnte nicht gelöscht werden — {1}",
   "{0}: could not branch the conversation — {1}": "{0}: Unterhaltung konnte nicht abgezweigt werden — {1}",
   "{0}: could not move to that message — {1}": "{0}: Zu dieser Nachricht konnte nicht gewechselt werden — {1}",
+  "{0}: could not update the goal — {1}": "{0}: Das Ziel konnte nicht aktualisiert werden — {1}",
   "Attach": "Anhängen",
   "The omp connection closed before the list could be sent.": "Die omp-Verbindung wurde geschlossen, bevor die Liste gesendet werden konnte.",
   "deleteSession expects a session path while a session is open.": "deleteSession erwartet einen Sitzungspfad, solange eine Sitzung geöffnet ist.",
@@ -593,7 +594,7 @@
   "Token budget": "Token-Budget",
   "Set budget": "Budget festlegen",
   "The loop decides the next turn. The goal can go on when the loop ends.": "Die Schleife bestimmt den nächsten Zug. Das Ziel kann weiterlaufen, wenn die Schleife endet.",
-  "Raise the budget, or clear it, to let the goal go on.": "Erhöhe das Budget oder entferne es, damit das Ziel weiterläuft.",
+  "Raise the budget, or clear it, to let the goal go on.": "Erhöhen Sie das Budget oder entfernen Sie es, damit das Ziel weiterläuft.",
   "Continue": "Weiter",
   "Resume": "Fortsetzen",
   "Pause": "Pausieren",
@@ -602,7 +603,7 @@
   "New goal": "Neues Ziel",
   "Objective": "Zielbeschreibung",
   "What must be true when the goal is done?": "Was muss gelten, wenn das Ziel erreicht ist?",
-  "Not sure how to put it? Send /guided-goal, and the agent asks you.": "Unsicher bei der Formulierung? Sende /guided-goal, dann stellt dir der Agent Fragen.",
+  "Not sure how to put it? Send /guided-goal, and the agent asks you.": "Unsicher bei der Formulierung? Senden Sie /guided-goal, dann stellt Ihnen der Agent Fragen.",
   "Start goal": "Ziel starten",
   "Goal: {0}. Tokens used: {1}": "Ziel: {0}. Verwendete Tokens: {1}"
 }

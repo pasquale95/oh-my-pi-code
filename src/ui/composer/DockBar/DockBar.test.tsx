@@ -1021,6 +1021,7 @@ test("the goal popover follows the goal of the main session, and `/goal` alone o
       request = 0,
       isStreaming = false,
       subagent = undefined as { agent: string } | undefined,
+      disabled = false,
     } = {},
   ) => (
     <DockBar
@@ -1030,6 +1031,7 @@ test("the goal popover follows the goal of the main session, and `/goal` alone o
       onSend={() => {}}
       store={store}
       goalRequest={request}
+      disabled={disabled}
       subagent={subagent}
     />
   );
@@ -1040,6 +1042,19 @@ test("the goal popover follows the goal of the main session, and `/goal` alone o
   expect(button()).toBeNull();
   view.rerender(dock(null, { request: 1 }));
   expect(view.getByRole("dialog", { name: "New goal" })).toBeTruthy();
+
+  // While omp is disconnected the text stays, and neither the button nor the keyboard sends it.
+  const intents: unknown[] = [];
+  store.sendIntent = (intent) => void intents.push(intent);
+  const objective = view.getByRole("textbox", { name: "Objective" }) as HTMLTextAreaElement;
+  const start = view.getByRole("button", { name: "Start goal" }) as HTMLButtonElement;
+  fireEvent.change(objective, { target: { value: "Fix it" } });
+  expect(start.disabled).toBe(false);
+  view.rerender(dock(null, { request: 1, disabled: true }));
+  expect(start.disabled).toBe(true);
+  fireEvent.keyDown(objective, { key: "Enter", ctrlKey: true });
+  expect(intents).toEqual([]);
+  expect(objective.value).toBe("Fix it");
 
   // The new goal closes the form and shows its button; the next request opens the goal.
   view.rerender(dock(goal("active"), { request: 1, isStreaming: true }));

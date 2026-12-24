@@ -543,6 +543,34 @@ test.each(["requestMentions", "requestModels", "requestSessionStats", "requestSe
   },
 );
 
+test.each([false, true])(
+  "a goal action omp refuses tells the user why, unless its connection was replaced (%p)",
+  async (isReplaced) => {
+    // omp refuses to resume the goal, and its connection may be replaced meanwhile.
+    const state = setup();
+    state.runtime.handleIntent = async () => {
+      if (isReplaced) {
+        state.runtime.controller = undefined;
+      }
+      throw new Error("Exit plan mode before starting a goal.");
+    };
+
+    // Let the detached request settle.
+    state.emitFor(state.first.id, { kind: "goal", op: "resume" });
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setTimeout(resolve, 0);
+    await promise;
+
+    // Only the reason of the current connection is worth a message.
+    expect(state.popups).toEqual(
+      isReplaced
+        ? []
+        : ["Oh My Pi Code: could not update the goal — Exit plan mode before starting a goal."],
+    );
+    state.interactions.dispose();
+  },
+);
+
 test("path validation answers from the editor without a connected CLI", async () => {
   // Drop the controller and the runtime route to prove neither is needed.
   const store = new HostStore();
