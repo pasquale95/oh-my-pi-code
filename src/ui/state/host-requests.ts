@@ -22,7 +22,8 @@ type QueryReplyKind =
   | "sessionStats"
   | "sessionResults"
   | "sessionTreeResult"
-  | "btwStarted";
+  | "btwStarted"
+  | "goalBudgetSet";
 
 type QueryResultByReplyKind = {
   // Result carried by a mentionResults reply.
@@ -41,6 +42,8 @@ type QueryResultByReplyKind = {
   sessionTreeResult: SessionTree;
   // A btwStarted reply carries nothing but its acceptance.
   btwStarted: undefined;
+  // A goalBudgetSet reply carries nothing but its acceptance.
+  goalBudgetSet: undefined;
 };
 
 type QueryResult = QueryResultByReplyKind[QueryReplyKind];
@@ -255,6 +258,23 @@ export class HostRequests {
   }
 
   /**
+   * Asks the host to change the token budget of a goal.
+   *
+   * @param goalId the goal the user changed
+   * @param tokenBudget the new budget, absent for no limit
+   * @returns promise resolving once omp took the budget
+   */
+  async setGoalBudget(goalId: string, tokenBudget?: number): Promise<void> {
+    return this.#openRequest("goalBudgetSet", (requestId) => ({
+      kind: "goal",
+      op: "budget",
+      requestId,
+      goalId,
+      ...(tokenBudget === undefined ? {} : { tokenBudget }),
+    })).promise;
+  }
+
+  /**
    * Asks the host to delete a session once the user confirms it. The host answers only after
    * the user has decided, so this wait has no deadline; a reset or disposal still ends it.
    *
@@ -332,7 +352,8 @@ export class HostRequests {
         this.#resolve(message.requestId, message.kind, message.tree);
         return;
       }
-      case "btwStarted": {
+      case "btwStarted":
+      case "goalBudgetSet": {
         this.#resolve(message.requestId, message.kind, undefined);
         return;
       }

@@ -4133,6 +4133,135 @@ describe("SessionController.handleIntent", () => {
     controller.dispose();
   });
 
+  test("a budget change reaches omp only for the goal the session still has", async () => {
+    // The session has goal "g".
+    const goal = {
+      id: "g",
+      objective: "Fix it",
+      status: "active",
+      tokensUsed: 0,
+      timeUsedSeconds: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const { controller, transport } = await connectedHarness(undefined, {
+      ...MINIMAL_SESSION_STATE,
+      goal: { enabled: true, mode: "active", goal },
+    });
+    transport.written.length = 0;
+    const replies: unknown[] = [];
+    controller.onOutboundMessage((message) => replies.push(message));
+
+    // A number sets the budget, and no number removes it.
+    for (const [change, message] of [
+      [{ tokenBudget: 50_000 }, "/goal budget 50000"],
+      [{}, "/goal budget off"],
+    ] as const) {
+      const changed = controller.handleIntent({
+        kind: "goal",
+        op: "budget",
+        requestId: "set",
+        goalId: "g",
+        ...change,
+      });
+      await waitForCommand(transport, "prompt");
+      expect(transport.written).toMatchObject([{ type: "prompt", message }]);
+      respondToNextCommand(transport, "prompt", { agentInvoked: false });
+      await changed;
+      expect(replies.splice(0)).toEqual([{ kind: "goalBudgetSet", requestId: "set" }]);
+    }
+
+    // The webview is untrusted, so only a whole number above zero gets into the command.
+    for (const tokenBudget of [0, 1.5, "5 tokens"]) {
+      await controller.handleIntent({
+        kind: "goal",
+        op: "budget",
+        requestId: "bad",
+        goalId: "g",
+        tokenBudget: tokenBudget as number,
+      });
+      expect(transport.written).toEqual([]);
+      expect(replies.splice(0)).toEqual([{ kind: "requestFailed", requestId: "bad" }]);
+    }
+
+    // A late change for "g" must not limit the goal that replaced it, or a session without one.
+    // omp would refuse it for a goal that was just paused.
+    const next = { ...goal, id: "next" };
+    const paused = { ...goal, status: "paused" };
+    for (const state of [
+      { enabled: false, mode: "active", goal: paused },
+      { enabled: true, mode: "active", goal: next },
+      null,
+    ]) {
+      transport.emitFrame({ type: "goal_updated", goal: state?.goal ?? null, state });
+      await controller.handleIntent({
+        kind: "goal",
+        op: "budget",
+        requestId: "late",
+        goalId: "g",
+        tokenBudget: 2,
+      });
+      expect(transport.written).toEqual([]);
+      expect(replies.splice(0)).toEqual([{ kind: "requestFailed", requestId: "late" }]);
+    }
+    controller.dispose();
+  });
+
+  test.each<[string, string[], object, boolean]>([
+    ["starts a turn when omp starts none", [], {}, true],
+    ["adds no turn to one that already ended", ["agent_start", "agent_end"], {}, false],
+    ["adds no turn to one that runs", ["agent_start"], {}, false],
+    ["adds no turn to one that is due", [], { isSettled: false }, false],
+    ["leaves the next turn to a loop", [], { loop: { state: "waiting" } }, false],
+    ["starts nothing for another session", [], { sessionId: "other" }, false],
+    ["starts nothing for a goal that ended", [], { goal: null }, false],
+  ])("Resume %s", async (_name, events, state, isContinued) => {
+    // The session has a paused goal.
+    const goal = {
+      id: "g",
+      objective: "Fix it",
+      status: "paused",
+      tokensUsed: 0,
+      timeUsedSeconds: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const { controller, transport } = await connectedHarness(undefined, {
+      ...MINIMAL_SESSION_STATE,
+      isSettled: true,
+      goal: { enabled: false, mode: "active", goal },
+    });
+    transport.written.length = 0;
+
+    // omp makes the goal active, and may run a turn before it answers the state read.
+    const active = { enabled: true, mode: "active", goal: { ...goal, status: "active" } };
+    const resumed = controller.handleIntent({ kind: "goal", op: "resume" });
+    await waitForCommand(transport, "goal");
+    transport.emitFrame({ type: "goal_updated", goal: active.goal, state: active });
+    respondToNextCommand(transport, "goal", { goal: active.goal, state: active });
+    await waitForCommand(transport, "get_state");
+    for (const type of events) {
+      transport.emitFrame({ type });
+    }
+    respondToNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      isSettled: true,
+      goal: active,
+      ...state,
+    });
+
+    // One click gives at most one turn; answering a command removes it from the written ones.
+    if (isContinued) {
+      await waitForCommand(transport, "resume");
+      respondToNextCommand(transport, "resume", undefined);
+    }
+    await resumed;
+    expect(transport.written.filter((frame) => "type" in frame && frame.type === "resume")).toEqual(
+      [],
+    );
+    controller.dispose();
+  });
+
   test.each([true, false])(
     "a turn that ends while the loop is being turned on holds the queue (omp accepts: %p)",
     async (isAccepted) => {

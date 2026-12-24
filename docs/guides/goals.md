@@ -57,7 +57,7 @@ While a [loop](loops.md#follow-the-loop) is on, the loop decides the next turn, 
 
 ## Set a token budget
 
-A budget limits the tokens a goal can use. Open the **Goal** popover, enter a number in **Token budget** and click **Set budget**, or type `/goal budget 200000`. To remove the limit, empty the field or type `/goal budget off`.
+A budget limits the tokens a goal can use. Open the **Goal** popover and change **Token budget** with the plus and minus buttons, or enter a number and press ++enter++. You can also type `/goal budget 200000`. To remove the limit, click the **×** in the field or type `/goal budget off`.
 
 When the goal reaches its budget, omp tells the agent to finish its turn with a summary and what is left. The goal does not count as complete. You cannot change the budget of a paused goal, so resume it first.
 
@@ -71,7 +71,7 @@ Pausing keeps the goal for later. Dropping it removes the goal from the session.
 
 - **Pause now:** click **Stop** in the message box or press ++esc++. This stops the current turn too.
 - **Pause after this turn:** click **Pause** in the **Goal** popover or type `/goal pause`.
-- **Resume:** click **Resume** in the popover or type `/goal resume`.
-- **Drop:** click **Drop** in the popover twice, or type `/goal drop`.
+- **Resume:** click **Resume** in the popover, and the agent goes on. Typing `/goal resume` makes the goal active again, but the next turn starts by itself only if you [let the goal run by itself](#let-the-goal-run-by-itself).
+- **Drop:** click **Drop** in the popover or type `/goal drop`.
 
 omp saves the goal with the session. After you reload the window or restart omp, the goal is paused until you resume it.

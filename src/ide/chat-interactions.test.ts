@@ -556,10 +556,13 @@ test.each([false, true])(
     };
 
     // Let the detached request settle.
-    state.emitFor(state.first.id, { kind: "goal", op: "resume" });
+    state.emitFor(state.first.id, { kind: "goal", op: "budget", requestId: "b", goalId: "g" });
     const { promise, resolve } = Promise.withResolvers<void>();
     setTimeout(resolve, 0);
     await promise;
+
+    // The budget field hears of the refusal in both cases.
+    expect(state.messages).toContainEqual({ kind: "requestFailed", requestId: "b" });
 
     // Only the reason of the current connection is worth a message.
     expect(state.popups).toEqual(
