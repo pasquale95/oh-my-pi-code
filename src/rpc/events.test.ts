@@ -71,6 +71,41 @@ test("a loop frame carries a state the dock can show, or null once the loop ends
   }
 });
 
+test("a goal frame carries a goal the dock can show, or null without one", () => {
+  const logger = fakeLogger();
+  const goal = {
+    id: "g",
+    objective: "Fix it",
+    status: "active",
+    tokensUsed: 10,
+    timeUsedSeconds: 2,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const frame = (changes: object) => ({
+    type: "goal_updated",
+    goal,
+    state: { enabled: true, mode: "active", goal: { ...goal, ...changes } },
+  });
+
+  // No goal, and every status with or without a budget, pass.
+  expect(decodeOmpEvent({ type: "goal_updated", goal: null }, logger)).toBeDefined();
+  for (const status of ["active", "paused", "budget-limited", "complete", "dropped"]) {
+    expect(decodeOmpEvent(frame({ status, tokenBudget: 100 }), logger)).toBeDefined();
+  }
+
+  // A goal without its state, or with a field the dock cannot show, is dropped.
+  expect(decodeOmpEvent({ type: "goal_updated", goal }, logger)).toBeUndefined();
+  for (const changes of [
+    { status: "idle" },
+    { objective: 1 },
+    { tokensUsed: "10" },
+    { tokenBudget: "100" },
+  ]) {
+    expect(decodeOmpEvent(frame(changes), logger)).toBeUndefined();
+  }
+});
+
 test("a notice may name its source, which must be text", () => {
   const logger = fakeLogger();
   const notice = { type: "notice", level: "error", message: "Could not save" };

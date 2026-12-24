@@ -127,6 +127,7 @@ export class PromptQueue {
    * @param continueShortcuts returns the texts omp treats as its continue shortcut
    * @param isSettled asks omp whether the session is settled now
    * @param loopState reports the state of omp's loop, absent while no loop is on
+   * @param isGoalActive reports whether omp works on a goal
    */
   constructor(
     // Sends prompt commands to the CLI.
@@ -155,6 +156,8 @@ export class PromptQueue {
     private readonly isSettled: () => Promise<boolean>,
     // Reports the state of the loop, absent while no loop is on.
     private readonly loopState: () => NonNullable<RpcSessionState["loop"]>["state"] | undefined,
+    // Reports whether omp works on a goal.
+    private readonly isGoalActive: () => boolean,
   ) {}
 
   /**
@@ -191,7 +194,7 @@ export class PromptQueue {
    *
    * Builtin slash commands go to the CLI at once, even during a turn: omp runs
    * them next to the turn. Cmd/Ctrl+Enter steers other text immediately
-   * (interrupts any running turn, except in a loop). Everything else is a follow-up: queued
+   * (interrupts any running turn, except in a loop or a goal). Everything else is a follow-up: queued
    * locally and delivered one-at-a-time, each after the prior turn ends.
    *
    * @param intent the prompt intent from the webview
@@ -219,7 +222,7 @@ export class PromptQueue {
       if (intent.echoId) {
         this.outbound({ kind: "promptSettled", echoId: intent.echoId });
       }
-      await this.#resumeAgent();
+      await this.resumeAgent();
       return;
     }
 
@@ -308,7 +311,7 @@ export class PromptQueue {
 
   /**
    * Promotes one queued follow-up into an immediate steer. Steer a queued row
-   * = stop the current turn and run this one now, or join the turn in a loop.
+   * = stop the current turn and run this one now, or join the turn in a loop or a goal.
    *
    * @param id the queued prompt id
    * @param echoId the echo to settle for the steered delivery
@@ -546,6 +549,7 @@ export class PromptQueue {
    * A loop is the exception: omp reads an abort as "pause the loop and forget its
    * prompt". So there the steer goes out without an abort: a running loop keeps its
    * prompt, and a loop that needs one takes the steer without reporting a pause.
+   * An active goal is the other exception, because an abort pauses it.
    *
    * @param text the prompt to steer into the running turn
    * @param images images attached to the prompt
@@ -557,8 +561,8 @@ export class PromptQueue {
     images: ImageContent[] | undefined,
     echoId?: string,
   ): Promise<void> {
-    // In a loop, only Stop may abort.
-    if (this.loopState() !== undefined) {
+    // In a loop or a goal, only Stop may abort.
+    if (this.loopState() !== undefined || this.isGoalActive()) {
       await this.sendPrompt(
         { id: randomUUID(), type: "prompt", message: text, images, streamingBehavior: "steer" },
         echoId,
@@ -667,7 +671,7 @@ export class PromptQueue {
    *
    * @returns resolves once omp has started the continuation
    */
-  async #resumeAgent(): Promise<void> {
+  async resumeAgent(): Promise<void> {
     const generation = this.#generation;
     const handoff = {};
     const awaitingRun: ResumeHandoff = {

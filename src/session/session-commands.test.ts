@@ -159,6 +159,47 @@ test("turning the loop on sends one /loop, and none while a loop is on", async (
   expect(commands.activeModeToggles).toEqual([]);
 });
 
+test("a goal that starts during a state read keeps the session unsettled, more usage does not", async () => {
+  // omp answers each read only when the test says so.
+  let answer = Promise.withResolvers<object>();
+  const commands = new SessionCommands(
+    { send: () => answer.promise } as never,
+    () => false,
+    () => {},
+    async () => {},
+  );
+  const goal = (tokensUsed: number): RpcSessionState["goal"] => ({
+    enabled: true,
+    mode: "active",
+    goal: {
+      id: "g",
+      objective: "Fix it",
+      status: "active",
+      tokensUsed,
+      timeUsedSeconds: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  });
+  const settled = { sessionId: "s", isSettled: true, goal: null } as RpcSessionState;
+  commands.apply(settled);
+
+  // The answer is older than the goal, whose turn is about to start.
+  const older = commands.refresh();
+  commands.applyGoal(goal(0));
+  answer.resolve(settled);
+  await older;
+  expect(commands.sessionState).toMatchObject({ isSettled: false, goal: goal(0) });
+
+  // A usage update starts no turn, so omp's answer that nothing runs stands.
+  answer = Promise.withResolvers<object>();
+  const newer = commands.refresh();
+  commands.applyGoal(goal(10));
+  answer.resolve(settled);
+  await newer;
+  expect(commands.sessionState).toMatchObject({ isSettled: true, goal: goal(10) });
+});
+
 test("an interrupted session keeps its identity but drops every source of work", () => {
   const { commands, deltas } = buildCommands();
   commands.apply({

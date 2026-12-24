@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { renderGuidedGoalInterview } from "@oh-my-pi/pi-coding-agent/goals/guided-interview";
 import { describe, expect, test, vi } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -1582,6 +1583,42 @@ async function connectedHarness(
   return harness;
 }
 
+/**
+ * Answers every command the controller sends until an operation is done.
+ *
+ * @param transport the scripted connection
+ * @param operation the operation that sends the commands
+ * @param answers the reply data keyed by command type
+ * @returns resolves with the operation
+ */
+async function answerUntilDone(
+  transport: Harness["transport"],
+  operation: Promise<unknown>,
+  answers: Record<string, unknown>,
+): Promise<void> {
+  let isDone = false;
+  void operation.finally(() => (isDone = true));
+
+  // Each command gets one answer.
+  const answered = new Set<unknown>();
+  while (!isDone) {
+    for (const frame of [...transport.written]) {
+      if ("type" in frame && "id" in frame && !answered.has(frame.id)) {
+        answered.add(frame.id);
+        transport.emitFrame({
+          type: "response",
+          id: frame.id,
+          command: frame.type,
+          success: true,
+          data: answers[frame.type as string] ?? {},
+        });
+      }
+    }
+    await Bun.sleep(0);
+  }
+  await operation;
+}
+
 test("saving a live message preserves its display id and rewinds with the CLI id", async () => {
   // Display a live user message before its persisted identity is known.
   const { controller, transport } = await connectedHarness();
@@ -2814,28 +2851,10 @@ describe("SessionController — live transcript events", () => {
           : change === "clear"
             ? controller.clearContext()
             : controller.switchSession("/other.jsonl");
-      let isDone = false;
-      void changing.finally(() => (isDone = true));
 
       // Turning the loop on meanwhile would reach whichever session omp has then.
       await controller.handleIntent({ kind: "enableLoop" });
-      const answered = new Set<unknown>();
-      while (!isDone) {
-        for (const frame of [...transport.written]) {
-          if ("type" in frame && "id" in frame && !answered.has(frame.id)) {
-            answered.add(frame.id);
-            transport.emitFrame({
-              type: "response",
-              id: frame.id,
-              command: frame.type,
-              success: true,
-              data: answers[frame.type as string] ?? {},
-            });
-          }
-        }
-        await Bun.sleep(0);
-      }
-      await changing;
+      await answerUntilDone(transport, changing, answers);
 
       expect(dividers()).toBe(0);
       expect(controller.snapshot().entries.some((entry) => entry.type === "message")).toBe(true);
@@ -3949,6 +3968,169 @@ describe("SessionController.handleIntent", () => {
     respondToNextCommand(transport, "get_state", waiting);
     await refreshedAgain;
     expect(controller.snapshot().sessionState?.loop).toEqual({ state: "waiting" });
+  });
+
+  test.each(["the agent uses a tool", "the goal starts", "the user moves in the tree"])(
+    "`c` answers a /guided-goal interview until %s, while `.` always resumes",
+    async (end) => {
+      const { controller, transport } = await connectedHarness(undefined, {
+        ...MINIMAL_SESSION_STATE,
+        continueShortcuts: [".", "c"],
+      });
+      // Sends a text and reports whether it reached omp as a prompt or as a resume.
+      const submit = async (text: string) => {
+        transport.written = [];
+        const submitted = controller.handleIntent({ kind: "prompt", text });
+        const command = () =>
+          transport.written.find(
+            (frame): frame is { type: "prompt" | "resume" } & typeof frame =>
+              "type" in frame && (frame.type === "prompt" || frame.type === "resume"),
+          )?.type;
+        while (command() === undefined) {
+          await Promise.resolve();
+        }
+        const type = command()!;
+        respondToNextCommand(transport, type, undefined);
+        await submitted;
+
+        return type;
+      };
+      expect(await submit("c")).toBe("resume");
+
+      // A command that only shares the name starts no interview.
+      transport.emitFrame({
+        type: "message_end",
+        message: { role: "user", content: "/guided-goal-foo", timestamp: 1 },
+      });
+      expect(await submit("c")).toBe("resume");
+
+      // The interview's instructions arrive as the user's message, and the agent asks.
+      const content = [{ type: "text", text: renderGuidedGoalInterview("improve the tests") }];
+      transport.emitFrame({
+        type: "message_end",
+        message: { role: "user", content, timestamp: 1 },
+      });
+      transport.emitFrame({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "a, b or c?" }],
+          timestamp: 2,
+        },
+      });
+      expect(await submit("c")).toBe("prompt");
+      expect(await submit(".")).toBe("resume");
+
+      // Past the questions, `c` is the shortcut again.
+      if (end === "the agent uses a tool") {
+        transport.emitFrame({
+          type: "tool_execution_start",
+          toolCallId: "t",
+          toolName: "read",
+          args: {},
+        });
+      } else if (end === "the user moves in the tree") {
+        const message = { role: "user", content: "before the interview", timestamp: 1 };
+        await answerUntilDone(
+          transport,
+          controller.navigateTree(MINIMAL_SESSION_STATE.sessionId, "A"),
+          {
+            get_state: { ...MINIMAL_SESSION_STATE, continueShortcuts: [".", "c"] },
+            get_entries: {
+              entries: [{ type: "message", id: "A", parentId: null, message }],
+              leafId: "A",
+            },
+            navigate_tree: { cancelled: false },
+            get_subagents: { subagents: [] },
+          },
+        );
+      } else {
+        const goal = {
+          id: "g",
+          objective: "Fix it",
+          status: "active",
+          tokensUsed: 0,
+          timeUsedSeconds: 0,
+          createdAt: 1,
+          updatedAt: 1,
+        };
+        transport.emitFrame({
+          type: "goal_updated",
+          goal,
+          state: { enabled: true, mode: "active", goal },
+        });
+      }
+      expect(await submit("c")).toBe("resume");
+      controller.dispose();
+    },
+  );
+
+  test("goal actions change the goal, and Continue resumes only a goal that waits", async () => {
+    const { controller, transport } = await connectedHarness();
+    const goal = {
+      id: "g",
+      objective: "Fix it",
+      status: "paused",
+      tokensUsed: 0,
+      timeUsedSeconds: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const types = () => transport.written.flatMap((frame) => ("type" in frame ? [frame.type] : []));
+
+    // Resuming the goal reads the state, which tells whether omp starts a turn.
+    const resumed = controller.handleIntent({ kind: "goal", op: "resume" });
+    await waitForCommand(transport, "goal");
+    expect(transport.written.at(-1)).toMatchObject({ type: "goal", op: "resume" });
+    respondToNextCommand(transport, "goal", { goal: null, state: null });
+    await waitForCommand(transport, "get_state");
+
+    // A goal event right behind the older response wins over it.
+    const active = { enabled: true, mode: "active", goal: { ...goal, status: "active" } };
+    respondToNextCommand(transport, "get_state", {
+      ...MINIMAL_SESSION_STATE,
+      goal: { enabled: false, mode: "active", goal },
+    });
+    transport.emitFrame({ type: "goal_updated", goal: active.goal, state: active });
+    await resumed;
+    expect(controller.snapshot().sessionState?.goal?.goal.status).toBe("active");
+
+    // Sets what omp reports, as the dock and the host both read it.
+    const report = async (state: object) => {
+      const refreshed = controller.handleIntent({ kind: "refreshSessionState" });
+      await waitForCommand(transport, "get_state");
+      respondToNextCommand(transport, "get_state", { ...MINIMAL_SESSION_STATE, ...state });
+      await refreshed;
+      transport.written.length = 0;
+    };
+
+    // A late click does nothing once the goal ended or paused, a loop took over or a turn is due.
+    const paused = { enabled: false, mode: "active", goal };
+    for (const state of [
+      { isSettled: true, goal: null },
+      { isSettled: true, goal: paused },
+      { isSettled: true, goal: active, loop: { state: "waiting" } },
+      { isSettled: false, goal: active },
+    ]) {
+      await report(state);
+      await controller.handleIntent({ kind: "goal", op: "continue" });
+      expect(types()).toEqual([]);
+    }
+
+    // Continuing a waiting goal uses omp's resume and sends no prompt.
+    await report({ isSettled: true, goal: active });
+    const continued = controller.handleIntent({ kind: "goal", op: "continue" });
+    await waitForCommand(transport, "resume");
+    respondToNextCommand(transport, "resume", undefined);
+    await continued;
+    expect(types()).not.toContain("prompt");
+
+    // During a turn, a resume would stop the turn and pause the goal, so nothing is sent.
+    transport.emitFrame({ type: "agent_start" });
+    transport.written.length = 0;
+    await controller.handleIntent({ kind: "goal", op: "continue" });
+    expect(types()).toEqual([]);
+    controller.dispose();
   });
 
   test.each([true, false])(

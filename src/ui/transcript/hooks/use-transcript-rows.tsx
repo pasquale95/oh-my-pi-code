@@ -7,8 +7,8 @@ import type { ModelCatalog } from "../../composer/hooks/use-model-name";
 import type { HostStore } from "../../state/store";
 import { AdvisorEvent } from "../AdvisorEvent/AdvisorEvent";
 import { CompactionEvent } from "../CompactionEvent/CompactionEvent";
-import { LoopDivider } from "../LoopDivider/LoopDivider";
 import { MessageRow } from "../MessageRow/MessageRow";
+import { ModeDivider } from "../ModeDivider/ModeDivider";
 import { NoticeEvent } from "../NoticeEvent/NoticeEvent";
 import { ToolCard } from "../ToolCard/ToolCard";
 import { groupTranscriptTurns } from "../helpers/group-transcript-turns";
@@ -389,8 +389,8 @@ export function useTranscriptRows({
           <CompactionEvent key={row.entry.id} entry={row.entry} onOpenFile={onOpenFile} />
         ) : row.kind === "notice" ? (
           <NoticeEvent key={row.entry.id} entry={row.entry} onOpenFile={onOpenFile} />
-        ) : row.kind === "loop" ? (
-          <LoopDivider key={row.entry.id} entry={row.entry} />
+        ) : row.kind === "divider" ? (
+          <ModeDivider key={row.entry.id} entry={row.entry} />
         ) : row.kind === "earlier" ? (
           earlierSplit?.node
         ) : (

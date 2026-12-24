@@ -39,8 +39,8 @@ type TranscriptTurnRow =
       entry: CustomMessageEntry;
     }
   | {
-      // A divider where the loop turned on, repeated, paused or ended.
-      kind: "loop";
+      // A divider where a loop or a goal changed.
+      kind: "divider";
       // The original protocol entry, preserved by reference.
       entry: CustomMessageEntry;
     }
@@ -100,8 +100,11 @@ export function groupTranscriptTurns(
       pushRow({ kind: "compaction", entry });
       continue;
     }
-    if (entry.type === "custom_message" && entry.customType === "loop") {
-      pushRow({ kind: "loop", entry });
+    if (
+      entry.type === "custom_message" &&
+      (entry.customType === "loop" || entry.customType === "goal")
+    ) {
+      pushRow({ kind: "divider", entry });
       continue;
     }
     if (entry.type === "custom_message" && entry.customType === "notice") {

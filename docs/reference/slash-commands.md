@@ -82,6 +82,8 @@ These commands change the model, its effort and the modes of the session.
 | `/effort [level]` | Show or set the thinking level |
 | `/plan [on, off or task]` | Turn plan mode on or off. With a task, turn it on and plan that task |
 | `/loop [limit] [condition] [prompt]` | Repeat a prompt after every turn. `/loop off` ends the loop. See [Loops](../guides/loops.md#start-a-loop) |
+| `/goal [objective]` | Work toward an objective over many turns. Alone, open the goal, or start one. `/goal` also takes `set`, `show`, `budget`, `pause`, `resume` and `drop`. See [Goals](../guides/goals.md#start-a-goal) |
+| `/guided-goal [idea]` | Have the agent ask you questions, then write and start the goal |
 | `/fast` | Turn fast service on or off |
 | `/ultrafast` | Turn Ultrafast service on or off, on supported OpenAI models |
 | `/slow` | Turn slow mode on or off: a cheaper, lower-priority service tier |

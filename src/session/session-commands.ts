@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { liveGoal } from "../protocol/goal";
 import type { HostDelta, ModeToggleId } from "../protocol/host-state";
 import type { RpcAvailableSlashCommand, RpcSessionState } from "../protocol/omp";
 import type { ThinkingLevelSetting } from "../protocol/thinking";
@@ -39,12 +40,13 @@ function parseModeToggleChange(text: string): { id: ModeToggleId; enabled: boole
  * read the state again.
  *
  * @param text the command_output frame's text
- * @returns true for a plan, advisor, extended-context or computer-use change
+ * @returns true for a plan, goal, advisor, extended-context or computer-use change
  */
 function reportsStateMode(text: string): boolean {
   return (
     text.startsWith("Plan mode on.") ||
     text.startsWith("Plan mode off.") ||
+    text.startsWith("Goal ") ||
     text.startsWith("Advisor ") ||
     text.startsWith("Extended context ") ||
     text.startsWith("Computer use enabled") ||
@@ -76,6 +78,10 @@ export class SessionCommands {
   #sessionState: RpcSessionState | undefined;
   // Loop events applied so far, so a state read can tell that one arrived while it was pending.
   #loopUpdates = 0;
+  // The same for goal events.
+  #goalUpdates = 0;
+  // Counts the goals that became active, so a state read from before one cannot settle the session.
+  #goalStarts = 0;
   // Whether a request to turn the loop on still waits for omp's answer.
   #isEnablingLoop = false;
   /**
@@ -263,6 +269,8 @@ export class SessionCommands {
       isSettled: true,
       // The loop lives in the omp process, so it ends with it.
       loop: null,
+      // omp saves the goal, but nothing works on it until a restart reads it again.
+      goal: null,
     };
     this.emit({ kind: "sessionState", value: this.#sessionState });
     this.#setToggle("loop", false);
@@ -276,19 +284,23 @@ export class SessionCommands {
    * request the resulting state explicitly.
    *
    * A response and a later loop event can arrive in one chunk, and the event is
-   * then handled first. omp reports every loop change with an event, so a loop
-   * event that arrived during the read wins over the loop in the response.
+   * then handled first. omp reports every loop and goal change with an event, so an
+   * event that arrived during the read wins over the loop or goal in the response. A goal
+   * that became active meanwhile also keeps the session unsettled.
    *
    * @returns resolves once the fresh state has been emitted
    */
   async refresh(): Promise<void> {
     const loopUpdates = this.#loopUpdates;
+    const goalUpdates = this.#goalUpdates;
+    const goalStarts = this.#goalStarts;
     const sessionState = await this.client.send({ type: "get_state" });
-    this.apply(
-      loopUpdates === this.#loopUpdates
-        ? sessionState
-        : { ...sessionState, loop: this.#sessionState?.loop ?? null },
-    );
+    this.apply({
+      ...sessionState,
+      ...(loopUpdates === this.#loopUpdates ? {} : { loop: this.#sessionState?.loop ?? null }),
+      ...(goalUpdates === this.#goalUpdates ? {} : { goal: this.#sessionState?.goal ?? null }),
+      ...(goalStarts === this.#goalStarts ? {} : { isSettled: false }),
+    });
   }
 
   /**
@@ -301,6 +313,40 @@ export class SessionCommands {
       this.#loopUpdates++;
       this.apply({ ...this.#sessionState, loop });
     }
+  }
+
+  /**
+   * Applies the goal state omp reports in an event.
+   *
+   * A goal that becomes active usually gets a turn at once, so the session stops counting as
+   * settled until omp says so again. Otherwise the goal would show as waiting for a moment.
+   *
+   * @param goal the goal state, or null without a goal
+   */
+  applyGoal(goal: RpcSessionState["goal"]): void {
+    if (!this.#sessionState) {
+      return;
+    }
+    const previous = liveGoal(this.#sessionState.goal);
+    const next = liveGoal(goal);
+    const isStarting =
+      next?.status === "active" && (previous?.status !== "active" || previous.id !== next.id);
+    this.#goalUpdates++;
+    if (isStarting) {
+      this.#goalStarts++;
+    }
+    this.apply({ ...this.#sessionState, goal, ...(isStarting ? { isSettled: false } : {}) });
+  }
+
+  /**
+   * Pauses, resumes or drops the goal, then reads whether omp starts a turn for it.
+   *
+   * @param op the change to make
+   * @returns resolves once omp made the change and its state is published
+   */
+  async changeGoal(op: "pause" | "resume" | "drop"): Promise<void> {
+    await this.client.send({ type: "goal", op });
+    await this.refresh();
   }
 
   /**

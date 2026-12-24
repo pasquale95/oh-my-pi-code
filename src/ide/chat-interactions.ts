@@ -530,6 +530,19 @@ export class ChatInteractions implements vscode.Disposable {
               ),
             );
           }
+          break;
+        case "goal":
+          // The popover closed with the click, so a refusal would go unnoticed; omp says why,
+          // unless the connection was replaced meanwhile.
+          if (controller && conversation.runtime.controller === controller) {
+            this.env.window.showErrorMessage(
+              l10n.t(
+                "{0}: could not update the goal — {1}",
+                EXTENSION_DISPLAY_NAME,
+                errorMessage(error),
+              ),
+            );
+          }
       }
     });
   }

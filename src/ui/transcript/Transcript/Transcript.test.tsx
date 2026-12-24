@@ -71,7 +71,7 @@ test("advisor batches stay on the timeline and do not group across a reply", () 
   expect(view.container.querySelectorAll<HTMLDetailsElement>(".omp-advisor")[1]?.open).toBe(false);
 });
 
-test("loop dividers sit between the turns and name each loop change", () => {
+test("dividers sit between the turns and name each loop and goal change", () => {
   // A loop that repeats once with a count and once without, then pauses.
   const transcript = new TranscriptStore();
   const say = (role: "user" | "assistant", text: string, timestamp: number) =>
@@ -81,12 +81,17 @@ test("loop dividers sit between the turns and name each loop change", () => {
     } as never);
   say("user", "Say hi", 1);
   say("assistant", "Hi", 2);
-  transcript.appendLoopMark({ change: "repeated", run: 1, total: 3 });
+  transcript.appendModeMark({
+    customType: "loop",
+    details: { change: "repeated", run: 1, total: 3 },
+  });
   say("user", "Say hi", 3);
   say("assistant", "Hi", 4);
-  transcript.appendLoopMark({ change: "repeated", run: 2 });
+  transcript.appendModeMark({ customType: "loop", details: { change: "repeated", run: 2 } });
   say("user", "Say hi", 5);
-  transcript.appendLoopMark({ change: "paused" });
+  transcript.appendModeMark({ customType: "loop", details: { change: "paused" } });
+  transcript.appendModeMark({ customType: "goal", details: { change: "paused" } });
+  transcript.appendModeMark({ customType: "goal", details: { change: "budgetReached" } });
 
   const store = new HostStore();
   store.handleMessage({
@@ -104,6 +109,8 @@ test("loop dividers sit between the turns and name each loop change", () => {
     "Loop repetition 2",
     "prompt",
     "Loop paused, needs a prompt",
+    "Goal paused",
+    "Goal budget reached",
   ]);
 });
 

@@ -25,6 +25,7 @@ function buildQueue(
     // What get_state reports as isSettled when the queue confirms a settle.
     settled?: boolean;
     loopState?: () => "waiting" | "running" | "paused" | undefined;
+    isGoalActive?: boolean;
   } = {},
 ) {
   const sent: (Extract<RpcCommand, { type: "prompt" }> & { id: string })[] = [];
@@ -68,6 +69,7 @@ function buildQueue(
     () => options.shortcuts ?? [".", "c"],
     async () => options.settled ?? true,
     () => options.loopState?.(),
+    () => options.isGoalActive ?? false,
   );
 
   return {
@@ -186,6 +188,15 @@ test.each([
   expect(queued.aborts()).toBe(count);
   expect(queued.sent).toMatchObject([{ message: "and here", streamingBehavior: "steer" }]);
   expect(queued.queue.snapshot()).toEqual([]);
+});
+
+test("a steer joins the turn of an active goal, because an abort would pause the goal", async () => {
+  const { queue, sent, aborts } = buildQueue({ isStreaming: true, isGoalActive: true });
+
+  await queue.submit({ kind: "prompt", text: "look here", steer: true });
+
+  expect(aborts()).toBe(0);
+  expect(sent).toMatchObject([{ message: "look here", streamingBehavior: "steer" }]);
 });
 
 test.each(["waiting", "paused"] as const)(

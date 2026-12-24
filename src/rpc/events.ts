@@ -45,6 +45,28 @@ function isLoopState(loop: unknown): boolean {
   );
 }
 
+/**
+ * Checks the goal state of a session that has a goal.
+ *
+ * @param state the goal state carried by the frame
+ * @returns true when its goal is safe to show
+ */
+function isGoalState(state: unknown): boolean {
+  if (!isRecord(state) || !isRecord(state.goal)) {
+    return false;
+  }
+  const { id, objective, status, tokenBudget, tokensUsed, timeUsedSeconds } = state.goal;
+
+  return (
+    typeof id === "string" &&
+    typeof objective === "string" &&
+    ["active", "paused", "budget-limited", "complete", "dropped"].includes(status as string) &&
+    (tokenBudget === undefined || typeof tokenBudget === "number") &&
+    typeof tokensUsed === "number" &&
+    typeof timeUsedSeconds === "number"
+  );
+}
+
 // Protocol names mapped to validators, checked against upstream types; null
 // marks events the extension does not use, whose payloads stay opaque.
 const EVENT_HANDLING = {
@@ -124,8 +146,9 @@ const EVENT_HANDLING = {
     (frame.level === "info" || frame.level === "warning" || frame.level === "error"),
   // The thinking level changed.
   thinking_level_changed: null,
-  // The session goal changed.
-  goal_updated: null,
+  // The session goal changed, or its usage grew; without a goal the state is absent.
+  goal_updated: (frame) =>
+    frame.state === undefined ? frame.goal === null : isGoalState(frame.state),
   // The /loop state changed, or the loop ended.
   loop_updated: (frame) => frame.loop === null || isLoopState(frame.loop),
   // The todo list changed outside the todo tool.
