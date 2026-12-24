@@ -251,6 +251,7 @@ describe("Composer integration", () => {
   test.each([
     ["/branch", "Branch from a message"],
     ["/tree", "Session tree"],
+    ["/goal", "New goal"],
   ])("%s opens its picker above the composer without a prompt", (text, title) => {
     // Submit the command in a connected composer.
     const store = createStore({ sessionState: settledSession() });

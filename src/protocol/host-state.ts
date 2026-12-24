@@ -16,9 +16,10 @@ import type {
 /**
  * The slash-command modes this host can switch and track, each reported by a
  * `get_state` field. A loop has more states than on and off; here it counts as on
- * until it ends. `/vibe` and `/goal` also exist in omp but
- * are TUI-only and unreachable over this extension's RPC channel. `/vision`
- * has three states (on/off/auto), not a boolean, so it is excluded too.
+ * until it ends. A goal needs an objective, so it has its own dock control instead
+ * of a switch. `/vibe` also exists in omp but is TUI-only and unreachable over this
+ * extension's RPC channel. `/vision` has three states (on/off/auto), not a boolean,
+ * so it is excluded too.
  */
 export type ModeToggleId = "plan" | "advisor" | "fast" | "extendedContext" | "computer" | "loop";
 
@@ -48,6 +49,21 @@ export type LoopMarkDetails =
       // Repetitions the loop allows; absent without a count limit.
       readonly total?: number;
     };
+
+/**
+ * The goal change a transcript divider announces.
+ */
+export interface GoalMarkDetails {
+  // What happened to the goal.
+  readonly change: "started" | "paused" | "resumed" | "budgetReached" | "completed" | "dropped";
+}
+
+/**
+ * A divider the extension adds to the transcript where a loop or a goal changed.
+ */
+export type ModeMark =
+  | { readonly customType: "loop"; readonly details: LoopMarkDetails }
+  | { readonly customType: "goal"; readonly details: GoalMarkDetails };
 
 /**
  * One field of a pending form, shown as one tab of the question card.

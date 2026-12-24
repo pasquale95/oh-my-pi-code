@@ -999,6 +999,66 @@ test("the loop button shows while a loop is on, except in a subagent's dock", ()
   expect(view.queryByRole("button", { name: /^Loop/ })).toBeNull();
 });
 
+test("the goal popover follows the goal of the main session, and `/goal` alone opens it", () => {
+  // Render the dock for one goal, one request of the composer and an optional subagent.
+  const store = new HostStore();
+  const goal = (status: "active" | "complete") => ({
+    enabled: status === "active",
+    mode: "active" as const,
+    goal: {
+      id: "g",
+      objective: "Fix it",
+      status,
+      tokensUsed: 1000,
+      timeUsedSeconds: 5,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  });
+  const dock = (
+    state: RpcSessionState["goal"],
+    {
+      request = 0,
+      isStreaming = false,
+      subagent = undefined as { agent: string } | undefined,
+    } = {},
+  ) => (
+    <DockBar
+      sessionState={settledSession({ goal: state })}
+      isStreaming={isStreaming}
+      canSend={false}
+      onSend={() => {}}
+      store={store}
+      goalRequest={request}
+      subagent={subagent}
+    />
+  );
+  const button = () => view.queryByRole("button", { name: /^Goal:/ });
+  const view = render(dock(null));
+
+  // Without a goal there is no button, and the request asks for an objective.
+  expect(button()).toBeNull();
+  view.rerender(dock(null, { request: 1 }));
+  expect(view.getByRole("dialog", { name: "New goal" })).toBeTruthy();
+
+  // The new goal closes the form and shows its button; the next request opens the goal.
+  view.rerender(dock(goal("active"), { request: 1, isStreaming: true }));
+  expect(view.queryByRole("dialog")).toBeNull();
+  expect(button()?.getAttribute("aria-label")).toStartWith("Goal: Running.");
+  view.rerender(dock(goal("active"), { request: 2 }));
+  expect(button()?.getAttribute("aria-label")).toStartWith("Goal: Waiting.");
+  expect(view.getByRole("dialog", { name: "Goal" })).toBeTruthy();
+
+  // omp reports a completed goal once and never a null one, so the button goes with it.
+  view.rerender(dock(goal("complete"), { request: 2 }));
+  expect(button()).toBeNull();
+  expect(view.queryByRole("dialog")).toBeNull();
+
+  // A subagent's dock hides the goal.
+  view.rerender(dock(goal("active"), { request: 2, subagent: { agent: "scout" } }));
+  expect(button()).toBeNull();
+});
+
 test("the Loop mode switch asks the host for a loop, shows what is left and ends it", () => {
   // Render the dock with the modes popover open, for one loop state.
   const intents: unknown[] = [];

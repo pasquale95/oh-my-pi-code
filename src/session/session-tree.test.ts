@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { renderGuidedGoalInterview } from "@oh-my-pi/pi-coding-agent/goals/guided-interview";
 import { expect, test } from "bun:test";
 import { buildSessionTree, messageDraft } from "./session-tree";
 
@@ -150,6 +151,24 @@ test("a broken parent chain stops instead of looping", () => {
 
   // Both messages are listed and the projection ends.
   expect(tree.nodes.map((n) => n.id)).toEqual(["A", "B"]);
+});
+
+test("a /guided-goal interview restores as the command the user typed", () => {
+  // omp itself writes the interview, so new wording that hides the command fails here.
+  const entry = (idea?: string) => ({
+    type: "message",
+    id: "u",
+    parentId: null,
+    message: {
+      role: "user",
+      content: [{ type: "text", text: renderGuidedGoalInterview(idea) }],
+    },
+  });
+
+  expect(messageDraft(entry("improve the tests\nand the docs"))?.text).toBe(
+    "/guided-goal improve the tests\nand the docs",
+  );
+  expect(messageDraft(entry())?.text).toBe("/guided-goal");
 });
 
 test("messageDraft joins text, keeps resolvable images, and rejects non-user entries", () => {

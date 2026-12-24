@@ -312,6 +312,8 @@ export const Composer = memo(function Composer({
   // The branch and tree picker belongs to the session it opened on, so a session change closes it.
   const sessionId = sessionState?.sessionId;
   const [treePicker, setTreePicker] = useState<{ mode: "branch" | "tree"; sessionId: string }>();
+  // `/goal` alone bumps the request, which the dock answers by opening its goal popover.
+  const [goalRequest, setGoalRequest] = useState(0);
   if (treePicker && (treePicker.sessionId !== sessionId || subagentId !== undefined)) {
     setTreePicker(undefined);
   }
@@ -358,6 +360,13 @@ export const Composer = memo(function Composer({
       draft.setText("");
       palette.setTrigger(undefined);
       side.openPicker();
+      return;
+    }
+    // `/goal` alone opens the goal above the composer.
+    if (result === "goal") {
+      draft.setText("");
+      palette.setTrigger(undefined);
+      setGoalRequest((request) => request + 1);
       return;
     }
     if (result) {
@@ -599,6 +608,7 @@ export const Composer = memo(function Composer({
         }
         sideQuestionPickerRequest={side.pickerRequest}
         onPickSideQuestion={openSideQuestion}
+        goalRequest={goalRequest}
         showStatusLine={showStatusLine}
         dictationState={dictationState}
         canDictate={canDictate}

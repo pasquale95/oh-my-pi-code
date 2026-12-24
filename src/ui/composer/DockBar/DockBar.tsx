@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import { useRef, useState, type ReactNode, type RefCallback, type RefObject } from "react";
 import type { ContainerDetails } from "../../../protocol/container";
+import { liveGoal } from "../../../protocol/goal";
 import type { HostSnapshot, ModeToggleId, SubagentSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
@@ -13,6 +14,7 @@ import { todoProgress } from "../../transcript/helpers/todo";
 import { ContainerControl } from "../ContainerControl/ContainerControl";
 import { ContextControl } from "../ContextControl/ContextControl";
 import { DictationBars } from "../DictationBars/DictationBars";
+import { GoalControl } from "../GoalControl/GoalControl";
 import { selectWork } from "../helpers/select-work";
 import { LoopControl } from "../LoopControl/LoopControl";
 import { ModelControl } from "../ModelControl/ModelControl";
@@ -55,8 +57,8 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * context statistics of the conversation on screen. While the conversation on
  * screen has an open task, its Todo button follows the thinking control; once it
  * has spawned a direct worker, the subagents button follows too. Skills in its
- * context get their own button before the Todo one, and a loop in the main session
- * gets one after the subagents. Their popovers
+ * context get their own button before the Todo one, and a goal and a loop in the main
+ * session get theirs after the subagents. `/goal` alone opens the goal's popover too. Their popovers
  * close when the conversation changes or their button goes away. The main
  * session's side questions get the last button, with the topic picker it opens,
  * which `/btw` alone opens too. While the tab runs in a container, a read-only container
@@ -82,6 +84,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * @param sideQuestion the open side-question topic, whose answer the action stops while it runs
  * @param sideQuestionPickerRequest changes whenever the composer asks to open the topic picker
  * @param onPickSideQuestion opens the side-question topic picked in the picker
+ * @param goalRequest changes whenever the composer asks to open the goal popover
  * @param showStatusLine whether the free space of the row shows the statuses omp extensions set
  * @param dictationState what omp does for the capture in progress, absent when none runs
  * @param canDictate whether the action can start a dictation instead of sending
@@ -105,6 +108,7 @@ export function DockBar({
   sideQuestion,
   sideQuestionPickerRequest = 0,
   onPickSideQuestion,
+  goalRequest = 0,
   showStatusLine = false,
   dictationState,
   canDictate = false,
@@ -130,6 +134,7 @@ export function DockBar({
   };
   sideQuestionPickerRequest?: number;
   onPickSideQuestion?: (recordId: string) => void;
+  goalRequest?: number;
   showStatusLine?: boolean;
   dictationState?: "starting" | "recording" | "transcribing";
   canDictate?: boolean;
@@ -148,6 +153,7 @@ export function DockBar({
     | "skills"
     | "container"
     | "loop"
+    | "goal"
     | "sideQuestions"
     | undefined
   >(undefined);
@@ -156,6 +162,12 @@ export function DockBar({
   if (pickerRequest !== sideQuestionPickerRequest) {
     setPickerRequest(sideQuestionPickerRequest);
     setPopover("sideQuestions");
+  }
+  // `/goal` alone does the same for the goal.
+  const [shownGoalRequest, setShownGoalRequest] = useState(goalRequest);
+  if (shownGoalRequest !== goalRequest) {
+    setShownGoalRequest(goalRequest);
+    setPopover("goal");
   }
   // A disabled dock cannot keep a picker open that would still send selections; the read-only
   // context statistics, plan and workers stay available.
@@ -172,7 +184,17 @@ export function DockBar({
   const container = useHostSelector(store, selectContainerDetails);
   // A loop repeats prompts of the main session only.
   const loop = subagent ? undefined : sessionState?.loop;
+  // A goal belongs to the main session too. A popover open while it starts or ends would turn
+  // from the goal into the new-goal form or back, so it closes.
+  const goal = subagent ? undefined : liveGoal(sessionState?.goal);
+  const [goalId, setGoalId] = useState(goal?.id);
   const [conversation, setConversation] = useState(work.conversation);
+  if (goalId !== goal?.id) {
+    setGoalId(goal?.id);
+    if (popover === "goal") {
+      setPopover(undefined);
+    }
+  }
 
   // The plan and workers popovers never outlive their conversation or their button; the topic
   // picker, which `/btw` alone opens without a topic, outlives no conversation.
@@ -185,6 +207,7 @@ export function DockBar({
     (popover === "skills" && (isNewConversation || !hasSkills)) ||
     (popover === "container" && !container) ||
     (popover === "loop" && !loop) ||
+    (popover === "goal" && isNewConversation) ||
     (popover === "subagents" && (isNewConversation || !hasWorkers)) ||
     (popover === "sideQuestions" && isNewConversation)
   ) {
@@ -291,6 +314,17 @@ export function DockBar({
             onClose={closePopover}
           />
         ) : null}
+        {subagent ? null : (
+          <GoalControl
+            goal={goal}
+            isSettled={!isStreaming && sessionState?.isSettled === true}
+            hasLoop={!!loop}
+            store={store}
+            isOpen={popover === "goal"}
+            onToggle={() => setPopover((p) => (p === "goal" ? undefined : "goal"))}
+            onClose={closePopover}
+          />
+        )}
         {loop ? (
           <LoopControl
             loop={loop}

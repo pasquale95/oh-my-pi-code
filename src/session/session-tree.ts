@@ -4,6 +4,7 @@
 import { isRecord } from "../protocol/json";
 import type { ImageContent } from "../protocol/omp";
 import type { SessionTree } from "../protocol/webview-messages";
+import { guidedGoalCommand } from "./guided-goal";
 import { pathToRoot } from "./transcript-hydrator";
 
 const PREVIEW_LIMIT = 200;
@@ -52,7 +53,7 @@ export function messageDraft(
     return undefined;
   }
 
-  return { text, images };
+  return { text: guidedGoalCommand(text), images };
 }
 
 /**

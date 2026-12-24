@@ -553,6 +553,12 @@ export type ConversationIntent =
       kind: "enableLoop";
     }
   | {
+      // Acts on the session's goal; a new goal starts through a `/goal` prompt instead.
+      kind: "goal";
+      // `continue` runs another turn of a goal that waits; the others change its state.
+      op: "continue" | "pause" | "resume" | "drop";
+    }
+  | {
       // Requests selectable models.
       kind: "requestModels";
       // Identifier for matching the reply.

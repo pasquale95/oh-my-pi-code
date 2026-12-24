@@ -83,6 +83,7 @@ function buildRouter(
     () => [".", "c"],
     async () => true,
     () => commands.sessionState?.loop?.state,
+    () => false,
   );
   const subagents = new SubagentStore((delta) => deltas.push(delta));
   const logger = { child: () => ({}) as never, warn: () => {} } as never;
@@ -395,9 +396,118 @@ test("a repetition or pause adds a divider where it happened, and a rebuild keep
   expect(rows()).toEqual(["kept", { change: "repeated", run: 2 }]);
 
   // Once the conversation was left, returning to the same rows brings none of them back.
-  transcript.clearLoopMarks();
+  transcript.clearModeMarks();
   transcript.rehydrate(messages);
   expect(rows()).toEqual(messages.map((message) => message.content));
+});
+
+/**
+ * Builds the frame omp sends when the goal changes.
+ *
+ * @param status the goal's status
+ * @param id the goal's id
+ * @returns the goal_updated frame
+ */
+function goalFrame(
+  status: "active" | "paused" | "budget-limited" | "complete" | "dropped",
+  id = "g1",
+) {
+  const goal = {
+    id,
+    objective: "Fix it",
+    status,
+    tokensUsed: 0,
+    timeUsedSeconds: 0,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const enabled = status === "active" || status === "budget-limited";
+
+  return {
+    type: "goal_updated" as const,
+    goal,
+    state: { enabled, mode: "active" as const, goal },
+  };
+}
+
+test("each change of the goal adds one divider, and more usage adds none", async () => {
+  const { router, commands, transcript } = buildRouter();
+  await commands.refresh();
+  const changes = () =>
+    transcript.entries.map(
+      (entry) =>
+        entry.type === "custom_message" &&
+        (entry.details as { change: string } | undefined)?.change,
+    );
+
+  // A goal runs through every status, is replaced, then completes; a new one is dropped.
+  for (const status of ["active", "active", "paused", "active", "budget-limited"] as const) {
+    router.handle(goalFrame(status));
+  }
+  router.handle(goalFrame("active"));
+  router.handle(goalFrame("active", "g2"));
+  router.handle(goalFrame("complete", "g2"));
+  router.handle(goalFrame("active", "g3"));
+  router.handle(goalFrame("dropped", "g3"));
+  expect(changes()).toEqual([
+    "started",
+    "paused",
+    "resumed",
+    "budgetReached",
+    "started",
+    "completed",
+    "started",
+    "dropped",
+  ]);
+});
+
+test("a goal and a loop paused by Stop mark it behind the last row of the stopped turn", async () => {
+  // A goal and a loop are on while a turn runs.
+  const { router, commands, transcript } = buildRouter();
+  await commands.refresh();
+  router.handle(goalFrame("active"));
+  router.handle({ type: "loop_updated", loop: { state: "running" } });
+  router.handle({ type: "agent_start" });
+
+  // omp reports both pauses before the last row of the turn.
+  router.handle({ type: "loop_updated", loop: { state: "paused" } });
+  router.handle(goalFrame("paused"));
+  const message = { role: "user", content: "last row", timestamp: 1 };
+  router.handle({ type: "message_end", message } as never);
+  router.handle({ type: "agent_end" });
+  expect(
+    transcript.entries.map((entry) => (entry.type === "custom_message" ? entry.customType : "row")),
+  ).toEqual(["goal", "row", "loop", "goal"]);
+});
+
+test("an active goal reads the state once the session settles, so the dock can say it waits", async () => {
+  // omp reports the state it has at each read.
+  let state = settledSession({ isSettled: false });
+  const { router, commands } = buildRouter(undefined, undefined, undefined, () => state);
+  await commands.refresh();
+  state = settledSession({ goal: goalFrame("active").state });
+  const finishReads = async () => {
+    for (let tick = 0; tick < 10; tick++) {
+      await Promise.resolve();
+    }
+  };
+
+  // A settled session without a goal reads nothing.
+  router.handle({ type: "session_settled" });
+  await finishReads();
+  expect(commands.sessionState?.isSettled).toBe(false);
+
+  // With an active goal the read brings the settled state.
+  router.handle(goalFrame("active"));
+  router.handle({ type: "session_settled" });
+  await finishReads();
+  expect(commands.sessionState?.isSettled).toBe(true);
+
+  // A resumed goal gets a turn, so it does not show as waiting in between.
+  router.handle(goalFrame("paused"));
+  expect(commands.sessionState?.isSettled).toBe(true);
+  router.handle(goalFrame("active"));
+  expect(commands.sessionState?.isSettled).toBe(false);
 });
 
 test("a loop ends in the transcript with omp's reason", async () => {

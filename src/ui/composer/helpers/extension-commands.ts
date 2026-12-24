@@ -8,9 +8,9 @@ import { findCommand } from "./palette-items";
 
 /**
  * A picker the composer opens itself instead of running anything: the model palette, the session
- * tree or the side-question topics.
+ * tree, the side-question topics or the goal.
  */
-export type LocalPicker = "modelPicker" | "branch" | "tree" | "sideQuestions";
+export type LocalPicker = "modelPicker" | "branch" | "tree" | "sideQuestions" | "goal";
 
 /** A slash command the composer runs itself instead of sending it to omp as a prompt. */
 interface ExtensionCommand {
@@ -109,6 +109,12 @@ function extensionCommands(): readonly ExtensionCommand[] {
     {
       name: "switch",
       run: () => "modelPicker",
+    },
+    // omp's /goal without arguments only prints the goal over RPC; its menu exists only in the
+    // terminal, so the dock opens its own. With arguments the command goes to omp.
+    {
+      name: "goal",
+      run: () => "goal",
     },
     // omp offers /btw only in its terminal; the composer asks the side question, or lists the
     // topics when nothing follows the command.

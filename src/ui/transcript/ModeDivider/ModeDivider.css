@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-.omp-loop-divider {
+.omp-mode-divider {
   display: flex;
   align-items: center;
   gap: var(--omp-s3);
@@ -14,14 +14,14 @@
 }
 
 /* The wave separates operations, so the timeline does not run into it. */
-.omp-turn-flow > .omp-operation:has(+ .omp-loop-divider)::after,
-.omp-turn-flow > .omp-message-row:has(+ .omp-loop-divider) > .omp-operation:last-child::after {
+.omp-turn-flow > .omp-operation:has(+ .omp-mode-divider)::after,
+.omp-turn-flow > .omp-message-row:has(+ .omp-mode-divider) > .omp-operation:last-child::after {
   display: none;
 }
 
 /* One wave period repeats as a mask, so the accent gradient shows through the line. */
-.omp-loop-divider::before,
-.omp-loop-divider::after {
+.omp-mode-divider::before,
+.omp-mode-divider::after {
   content: "";
   flex: 1;
   height: 6px;
@@ -31,6 +31,6 @@
 }
 
 /* The right side continues the gradient where the left side stops. */
-.omp-loop-divider::after {
+.omp-mode-divider::after {
   background-position: right;
 }

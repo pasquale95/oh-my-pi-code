@@ -16,7 +16,7 @@ export type Loop = NonNullable<RpcSessionState["loop"]>;
  * @param ms the duration in milliseconds; a negative one reads as zero
  * @returns the duration, such as `1h5m`, `2h`, `1m30s` or `45s`
  */
-function formatDuration(ms: number): string {
+export function formatDuration(ms: number): string {
   // A passed deadline reads as zero until omp ends the loop.
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(seconds / 60);

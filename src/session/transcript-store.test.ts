@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import type { AgentMessage } from "@oh-my-pi/pi-agent-core";
+import { renderGuidedGoalInterview } from "@oh-my-pi/pi-coding-agent/goals/guided-interview";
 import { describe, expect, test } from "bun:test";
 import type { ImageContent } from "../protocol/omp";
 import { TranscriptStore, type TranscriptEvent } from "./transcript-store";
@@ -34,6 +35,22 @@ test("advisor notes survive live delivery and history reload without exposing hi
   });
   store.rehydrate([message, { ...message, display: false }, { ...message, customType: "unknown" }]);
   expect(store.entries).toEqual([{ ...live!, id: store.entries[0]!.id }]);
+});
+
+test("a /guided-goal interview renders as the command, live and rebuilt", () => {
+  // omp saves its instructions as the user's message, as plain text or as text parts.
+  const text = renderGuidedGoalInterview("improve the tests");
+  const command = "/guided-goal improve the tests";
+  const contents = [text, [{ type: "text", text }]];
+  for (const content of contents) {
+    const message = { role: "user", content, timestamp: 1000 };
+    const store = new TranscriptStore();
+    store.apply({ type: "message_end", message: msg(message) });
+    const shown = typeof content === "string" ? command : [{ type: "text", text: command }];
+    expect(store.entries).toMatchObject([{ message: { role: "user", content: shown } }]);
+    store.rehydrate([message]);
+    expect(store.entries).toMatchObject([{ message: { role: "user", content: shown } }]);
+  }
 });
 
 test("a /btw prompt sent to the main agent renders as a user message", () => {

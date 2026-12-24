@@ -132,7 +132,7 @@ sequenceDiagram
 ```
 
 - **Isolation:** every message in both directions carries the id of its conversation, so other tabs are never touched.
-- **Queueing:** a prompt typed while a turn runs waits in a queue and is sent when the turn ends. Steering stops the running turn and sends that prompt at once, except in a loop, where it joins the turn. A loop that waits for a prompt or is paused would take a queued prompt as its own, so the queue waits until the user sends a prompt or ends the loop. A builtin omp command skips both: it goes to the CLI at once and runs next to the turn.
+- **Queueing:** a prompt typed while a turn runs waits in a queue and is sent when the turn ends. Steering stops the running turn and sends that prompt at once, except in a loop or a goal, where it joins the turn. A loop that waits for a prompt or is paused would take a queued prompt as its own, so the queue waits until the user sends a prompt or ends the loop. A builtin omp command skips both: it goes to the CLI at once and runs next to the turn.
 - **Ordering:** the order of events is not fixed. An approval request can arrive before the tool shows as started, so every handler works whatever the order.
 
 ## What the extension owns

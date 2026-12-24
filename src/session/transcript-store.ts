@@ -3,7 +3,7 @@
 
 import { titleTextFromSkillPrompt } from "@oh-my-pi/pi-coding-agent/session/transcript/skill-title-input";
 import { randomUUID } from "node:crypto";
-import type { EarlierHistory, LoopMarkDetails, NoticeDetails } from "../protocol/host-state";
+import type { EarlierHistory, ModeMark, NoticeDetails } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type {
   AssistantContent,
@@ -18,6 +18,7 @@ import type {
   WireMessage,
   WireUsage,
 } from "../protocol/omp";
+import { guidedGoalCommand } from "./guided-goal";
 
 /**
  * A tool call that has started and not yet ended. `partialResult` only ever
@@ -99,13 +100,15 @@ function isRehydratedEntry(value: unknown): value is RehydratedEntry {
 }
 
 /**
- * True for a loop divider, which exists only here because omp never saves loop changes.
+ * True for a loop or goal divider, which exists only here because omp never saves these rows.
  *
  * @param entry one transcript row
- * @returns whether the row is a loop divider
+ * @returns whether the row is such a divider
  */
-function isLoopMark(entry: SessionEntry): boolean {
-  return entry.type === "custom_message" && entry.customType === "loop";
+function isModeMark(entry: SessionEntry): boolean {
+  return (
+    entry.type === "custom_message" && (entry.customType === "loop" || entry.customType === "goal")
+  );
 }
 
 /**
@@ -236,7 +239,7 @@ function wireMessageFromAgentMessage(message: unknown): WireMessage | undefined 
       // The advisor transcript recorder marks those messages as synthetic.
       return {
         role: "user",
-        content: isValidContent(message.content) ? message.content : "",
+        content: isValidContent(message.content) ? showGuidedGoal(message.content) : "",
         synthetic: typeof message.synthetic === "boolean" ? message.synthetic : undefined,
         timestamp,
       };
@@ -372,6 +375,20 @@ function isValidContent(value: unknown): value is string | (TextContent | ImageC
 }
 
 /**
+ * Shows a `/guided-goal` interview as the command the user typed.
+ *
+ * @param content the content of a user message
+ * @returns the content, with omp's interview instructions replaced by the command
+ */
+function showGuidedGoal(content: UserMessage["content"]): UserMessage["content"] {
+  return typeof content === "string"
+    ? guidedGoalCommand(content)
+    : content.map((part) =>
+        part.type === "text" ? { ...part, text: guidedGoalCommand(part.text) } : part,
+      );
+}
+
+/**
  * Joins the text of a message's content, which is a string or a list of parts.
  *
  * @param content the raw message content
@@ -424,9 +441,9 @@ export class TranscriptStore {
   // Only raw user messages accept CLI branch targets; custom skill rows do not.
   readonly #userMessageIds = new Set<string>();
 
-  // Loop dividers keyed by the time of the saved row they follow. omp never saves them, so a rebuild puts them back.
-  // shortcut: a divider without a saved row before it goes on a rebuild, upgrade when omp saves loop changes
-  readonly #loopMarks = new Map<string, SessionEntry[]>();
+  // Mode dividers keyed by the time of the saved row they follow. omp never saves them, so a rebuild puts them back.
+  // shortcut: a divider without a saved row before it goes on a rebuild, upgrade when omp saves mode changes
+  readonly #modeMarks = new Map<string, SessionEntry[]>();
 
   /**
    * Calls started but not yet ended, keyed by toolCallId.
@@ -496,11 +513,11 @@ export class TranscriptStore {
               Date.parse(entry.timestamp) >= keepNoticesSince,
           );
 
-    // A compaction can drop the row before the newest loop dividers, which still belong at the end.
+    // A compaction can drop the row before the newest mode dividers, which still belong at the end.
     const trailingMarks =
       keepNoticesSince === undefined
         ? []
-        : this.entries.slice(this.#lastSavedIndex() + 1).filter(isLoopMark);
+        : this.entries.slice(this.#lastSavedIndex() + 1).filter(isModeMark);
 
     this.entries = [];
     this.earlierHistory = earlierHistory;
@@ -529,9 +546,9 @@ export class TranscriptStore {
         continue;
       }
 
-      // The loop dividers behind this row come back with it, once even when rows share a time.
+      // The mode dividers behind this row come back with it, once even when rows share a time.
       this.entries.push(entry);
-      const marks = this.#loopMarks.get(entry.timestamp);
+      const marks = this.#modeMarks.get(entry.timestamp);
       if (marks && !this.entries.includes(marks[0]!)) {
         this.entries.push(...marks);
       }
@@ -661,18 +678,18 @@ export class TranscriptStore {
   }
 
   /**
-   * Appends a divider that marks a change of the loop, and returns it for the caller to publish.
+   * Appends a divider that marks a change of the loop or the goal, and returns it for the caller to publish.
    *
-   * @param details the loop change the divider announces
+   * @param change the mode and what changed about it
    * @returns the appended entry
    */
-  appendLoopMark(details: LoopMarkDetails): SessionEntry {
+  appendModeMark({ customType, details }: ModeMark): SessionEntry {
     const mark: SessionEntry = {
       type: "custom_message",
-      id: `loop-${randomUUID()}`,
+      id: `${customType}-${randomUUID()}`,
       parentId: null,
       timestamp: new Date().toISOString(),
-      customType: "loop",
+      customType,
       content: "",
       details,
       display: true,
@@ -681,7 +698,7 @@ export class TranscriptStore {
     // Remember which saved row it follows, so a rebuild can put it back there.
     const anchor = this.entries[this.#lastSavedIndex()]?.timestamp;
     if (anchor !== undefined) {
-      this.#loopMarks.set(anchor, [...(this.#loopMarks.get(anchor) ?? []), mark]);
+      this.#modeMarks.set(anchor, [...(this.#modeMarks.get(anchor) ?? []), mark]);
     }
     this.entries.push(mark);
 
@@ -689,22 +706,22 @@ export class TranscriptStore {
   }
 
   /**
-   * Forgets the loop dividers when another conversation or path replaces this one,
+   * Forgets the mode dividers when another conversation or path replaces this one,
    * so a later return to the same rows does not bring them back.
    */
-  clearLoopMarks(): void {
-    this.#loopMarks.clear();
+  clearModeMarks(): void {
+    this.#modeMarks.clear();
   }
 
   /**
-   * Finds the newest row that omp saves, past the notices and loop dividers added here.
+   * Finds the newest row that omp saves, past the notices and mode dividers added here.
    *
    * @returns its index, or -1 when there is none
    */
   #lastSavedIndex(): number {
     return this.entries.findLastIndex(
       (entry) =>
-        !isLoopMark(entry) && !(entry.type === "custom_message" && entry.customType === "notice"),
+        !isModeMark(entry) && !(entry.type === "custom_message" && entry.customType === "notice"),
     );
   }
 

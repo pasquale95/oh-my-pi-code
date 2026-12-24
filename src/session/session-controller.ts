@@ -10,6 +10,7 @@ import type { NotifierPort } from "../ports/ui";
 import type { WorkspacePort } from "../ports/workspace";
 import { isCommandPrompt, splitInject } from "../protocol/btw-inject";
 import { errorMessage } from "../protocol/errors";
+import { liveGoal } from "../protocol/goal";
 import type { ComposerRestore, HostDelta, HostSnapshot } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type { Disposable } from "../protocol/omp";
@@ -224,9 +225,17 @@ export class SessionController implements Disposable {
       async () => {
         await client.send({ type: "resume" });
       },
-      () => this.#commands.sessionState?.continueShortcuts ?? [],
+      () => {
+        // While an interview asks questions, omp takes a letter or a digit as the answer.
+        const shortcuts = this.#commands.sessionState?.continueShortcuts ?? [];
+
+        return this.#router.isInterviewing()
+          ? shortcuts.filter((shortcut) => !/[\p{L}\p{N}]/u.test(shortcut))
+          : shortcuts;
+      },
       async () => (await client.send({ type: "get_state" })).isSettled,
       () => this.#commands.loopState,
+      () => liveGoal(this.#commands.sessionState?.goal)?.status === "active",
     );
     this.#router = new SessionEventRouter(
       client,
@@ -1057,6 +1066,19 @@ export class SessionController implements Disposable {
               this.#queue.releaseHeld();
             }
           }
+        }
+
+        return;
+      case "goal":
+        // A click during a session change would act on the goal of whichever session omp has then.
+        if (this.#lifecycle.connectionState !== "ready") {
+          return;
+        }
+        if (intent.op !== "continue") {
+          await this.#commands.changeGoal(intent.op);
+        } else if (!this.#router.isStreaming() && !this.#queue.isSteering()) {
+          // Continuing a running turn would stop it first, and a stopped turn pauses the goal.
+          await this.#queue.resumeAgent();
         }
 
         return;

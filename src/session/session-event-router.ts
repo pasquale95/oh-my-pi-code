@@ -8,7 +8,8 @@ import type { HostToolHandlerPort, HostUriHandlerPort } from "../ports/host-brid
 import type { LoggerPort } from "../ports/platform";
 import type { NotifierPort } from "../ports/ui";
 import { errorMessage } from "../protocol/errors";
-import type { HostDelta, LoopMarkDetails, NoticeDetails } from "../protocol/host-state";
+import { liveGoal, type Goal } from "../protocol/goal";
+import type { GoalMarkDetails, HostDelta, ModeMark, NoticeDetails } from "../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type {
@@ -108,10 +109,12 @@ export class SessionEventRouter {
   #isStreaming = false;
   // Repetitions seen since the loop turned on.
   #loopRuns = 0;
-  // Whether the loop paused during a turn whose last rows have not arrived yet.
-  #isLoopPauseHeld = false;
+  // Dividers of a loop or goal that paused during a turn whose last rows have not arrived yet.
+  #heldMarks: ModeMark[] = [];
   // Whether the latest reply of the current run ended in a provider error.
   #hasReplyFailed = false;
+  // Whether a `/guided-goal` interview asks the user questions.
+  #isInterviewing = false;
   // Each token identifies the current operation so a cancelled or replaced call cannot reply late.
   #pendingHostTools = new Map<string, symbol>();
   #pendingHostUris = new Map<string, symbol>();
@@ -173,11 +176,22 @@ export class SessionEventRouter {
   }
 
   /**
+   * Reports whether a `/guided-goal` interview asks the user questions, so that a short message
+   * is an answer. As in omp's terminal, it lasts until a goal exists or the agent uses a tool.
+   *
+   * @returns true from the interview's start until then
+   */
+  isInterviewing(): boolean {
+    return this.#isInterviewing;
+  }
+
+  /**
    * Clears turn state for a replaced session.
    */
   clearStreaming(): void {
     this.#isStreaming = false;
-    this.#isLoopPauseHeld = false;
+    this.#isInterviewing = false;
+    this.#heldMarks = [];
     this.#setAdvisorWait(undefined);
   }
 
@@ -187,7 +201,8 @@ export class SessionEventRouter {
   interrupt(): void {
     // Discard streaming state when interrupted work can no longer finish.
     this.#isStreaming = false;
-    this.#isLoopPauseHeld = false;
+    this.#isInterviewing = false;
+    this.#heldMarks = [];
     this.#setAdvisorWait(undefined);
 
     // Settle each request once and invalidate its token before an editor result can arrive.
@@ -349,6 +364,19 @@ export class SessionEventRouter {
 
         return;
       }
+      // The goal started, used tokens, changed status or ended.
+      case "goal_updated": {
+        const { sessionState } = this.commands;
+        if (sessionState) {
+          this.#markGoalChange(liveGoal(sessionState.goal), event.state?.goal);
+        }
+        this.commands.applyGoal(event.state ?? null);
+        if (event.state) {
+          this.#isInterviewing = false;
+        }
+
+        return;
+      }
       // Subagent lifecycle and progress frames update the worker registry.
       case "subagent_lifecycle":
       case "subagent_progress":
@@ -412,6 +440,14 @@ export class SessionEventRouter {
       // A resume omp admitted but never ran ends with the session settling instead of an agent_end.
       case "session_settled":
         this.queue.noteSettled();
+        // An active goal now waits for the user, which the dock reads from the state.
+        if (liveGoal(this.commands.sessionState?.goal)?.status === "active") {
+          this.commands
+            .refresh()
+            .catch((error) =>
+              this.logger.warn(`settled state refresh failed: ${errorMessage(error)}`),
+            );
+        }
 
         return;
       case "prompt_result":
@@ -588,6 +624,16 @@ export class SessionEventRouter {
     this.#emitTranscriptDelta(event, appended);
     this.#maybeStartAutoTitle(appended);
 
+    // The interview starts with the row of its command, and a tool call means the questions are over.
+    if (event.type === "tool_execution_start") {
+      this.#isInterviewing = false;
+    } else if (
+      appended &&
+      userTextFromLastEntry(this.transcript.entries)?.startsWith("/guided-goal")
+    ) {
+      this.#isInterviewing = true;
+    }
+
     // omp reports context usage through get_state, not through transcript deltas.
     if (event.type === "message_end") {
       this.commands
@@ -618,7 +664,7 @@ export class SessionEventRouter {
    * @param loop the loop now, or null once it ended
    */
   #markLoopChange(previous: LoopState | undefined, loop: LoopState): void {
-    this.#placeHeldLoopPause();
+    this.#placeHeldMarks();
 
     // A new loop counts its repetitions from the start.
     if (!previous || !loop) {
@@ -627,12 +673,8 @@ export class SessionEventRouter {
       return;
     }
 
-    // omp pauses before the stopped turn reports its last rows, so the divider waits for its end.
     if (loop.state === "paused" && previous.state !== "paused") {
-      this.#isLoopPauseHeld = true;
-      if (!this.#isStreaming) {
-        this.#placeHeldLoopPause();
-      }
+      this.#markPause({ customType: "loop", details: { change: "paused" } });
 
       return;
     }
@@ -641,35 +683,67 @@ export class SessionEventRouter {
     // A count limit already numbers the repetitions; other loops are counted here.
     if (previous.state === "running" && loop.state === "running") {
       this.#loopRuns++;
-      this.#appendLoopMark(
-        loop.limit?.kind === "iterations"
-          ? {
-              change: "repeated",
-              run: loop.limit.initial - loop.limit.remaining,
-              total: loop.limit.initial,
-            }
-          : { change: "repeated", run: this.#loopRuns },
-      );
+      this.#appendModeMark({
+        customType: "loop",
+        details:
+          loop.limit?.kind === "iterations"
+            ? {
+                change: "repeated",
+                run: loop.limit.initial - loop.limit.remaining,
+                total: loop.limit.initial,
+              }
+            : { change: "repeated", run: this.#loopRuns },
+      });
     }
   }
 
   /**
-   * Adds the divider of a pause that waited for its turn to end.
-   */
-  #placeHeldLoopPause(): void {
-    if (this.#isLoopPauseHeld) {
-      this.#isLoopPauseHeld = false;
-      this.#appendLoopMark({ change: "paused" });
-    }
-  }
-
-  /**
-   * Adds a loop divider to the transcript and publishes it.
+   * Adds a divider to the transcript when the goal started, ended or changed status.
    *
-   * @param details the loop change the divider announces
+   * @param previous the goal before this change, absent when the session had none
+   * @param goal the goal omp reports now, also when it just ended
    */
-  #appendLoopMark(details: LoopMarkDetails): void {
-    this.emit({ kind: "entriesAppended", entries: [this.transcript.appendLoopMark(details)] });
+  #markGoalChange(previous: Goal | undefined, goal: Goal | undefined): void {
+    const change = goalChange(previous, goal);
+    if (change === "paused") {
+      this.#markPause({ customType: "goal", details: { change } });
+    } else if (change) {
+      this.#placeHeldMarks();
+      this.#appendModeMark({ customType: "goal", details: { change } });
+    }
+  }
+
+  /**
+   * Adds the divider of a pause. omp pauses before a stopped turn reports its last rows, so
+   * during a turn the divider waits for its end.
+   *
+   * @param mark the divider
+   */
+  #markPause(mark: ModeMark): void {
+    this.#heldMarks.push(mark);
+    if (!this.#isStreaming) {
+      this.#placeHeldMarks();
+    }
+  }
+
+  /**
+   * Adds the dividers of pauses that waited for their turn to end.
+   */
+  #placeHeldMarks(): void {
+    const marks = this.#heldMarks;
+    this.#heldMarks = [];
+    for (const mark of marks) {
+      this.#appendModeMark(mark);
+    }
+  }
+
+  /**
+   * Adds a loop or goal divider to the transcript and publishes it.
+   *
+   * @param mark the divider
+   */
+  #appendModeMark(mark: ModeMark): void {
+    this.emit({ kind: "entriesAppended", entries: [this.transcript.appendModeMark(mark)] });
   }
 
   /**
@@ -697,7 +771,7 @@ export class SessionEventRouter {
     // Publish the streaming transition; a yielded pause still keeps the turn open.
     this.#isStreaming = false;
     this.emit({ kind: "streaming", value: false });
-    this.#placeHeldLoopPause();
+    this.#placeHeldMarks();
     // A pause for advisor review never outlives the run, even if its end event is lost.
     this.#setAdvisorWait(undefined);
     if (!yielded) {
@@ -1070,6 +1144,40 @@ export class SessionEventRouter {
         this.logger.warn(`auto-title request failed: ${errorMessage(error)}`);
       });
   }
+}
+
+/**
+ * Names what a goal event changed. Most events only report more usage.
+ *
+ * @param previous the goal before the event, absent when the session had none
+ * @param goal the goal in the event, absent without one
+ * @returns the change to mark in the transcript, or undefined when there is none
+ */
+function goalChange(
+  previous: Goal | undefined,
+  goal: Goal | undefined,
+): GoalMarkDetails["change"] | undefined {
+  if (!goal) {
+    return undefined;
+  }
+
+  // A goal that ended, and a new one or one that replaced another.
+  if (goal.status === "complete" || goal.status === "dropped") {
+    return previous && (goal.status === "complete" ? "completed" : "dropped");
+  }
+  if (previous?.id !== goal.id) {
+    return goal.status === "active" ? "started" : undefined;
+  }
+
+  // The same goal with another status; a raised budget is confirmed by omp's own reply.
+  if (previous.status === goal.status) {
+    return undefined;
+  }
+  if (goal.status === "active") {
+    return previous.status === "paused" ? "resumed" : undefined;
+  }
+
+  return goal.status === "paused" ? "paused" : "budgetReached";
 }
 
 /**
