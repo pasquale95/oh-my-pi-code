@@ -19,9 +19,14 @@
   margin-bottom: 0;
 }
 
+/* A long explanation keeps its lines and scrolls, so the choices stay in view. */
 .omp-generic-detail {
   color: var(--omp-description-fg);
   margin: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .omp-generic-options {

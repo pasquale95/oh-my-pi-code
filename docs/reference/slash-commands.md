@@ -92,6 +92,7 @@ These commands change the model, its effort and the modes of the session.
 | `/computer` | Turn computer use on or off for this session |
 | `/modelpreset` | Manage model presets: `list`, `save`, `switch`, `clear` or `delete` |
 | `/sampling [parameter] [value]` | Show or set sampling overrides for this session |
+| `/dose [preset or neurons]` | Adjust single neurons of the model for this session, on models that support it. `/dose off` stops |
 | `/prewalk` | Arm, restart or cancel prewalk |
 | `/skillful` | Turn the skill listing on or off |
 
@@ -103,6 +104,7 @@ These commands control the agent's tools and the folders it works in.
 | --- | --- |
 | `/tools` | Show the available tools |
 | `/force <tool> [prompt]` | Make the next turn use a specific tool |
+| `/text-tools [on, off, reset or status]` | Allow or refuse tool calls that the current model writes as plain text. `on` is dangerous: a file or web page the model reads can then make it run tools |
 | `/jobs` | Show background jobs, or stop one |
 | `/todo` | Manage the todo list |
 | `/commit [instructions]` | Commit only the changes this agent and its subagents made |
