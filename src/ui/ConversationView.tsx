@@ -21,6 +21,7 @@ import { ProcessExitBanner } from "./app/ProcessExitBanner/ProcessExitBanner";
 import { SubagentRequestBanner } from "./app/SubagentRequestBanner/SubagentRequestBanner";
 import { AskCard } from "./ask/AskCard/AskCard";
 import { Composer } from "./composer/Composer/Composer";
+import { ExtensionWidgets } from "./composer/ExtensionWidgets/ExtensionWidgets";
 import { loadFileIconManifest } from "./helpers/file-icon";
 import { RequestList } from "./requests/RequestList/RequestList";
 import type { HostStore } from "./state/store";
@@ -195,6 +196,7 @@ export function ConversationView({
           <RequestList store={store} />
           <ProcessExitBanner store={store} />
           <SubagentRequestBanner store={store} />
+          <ExtensionWidgets store={store} placement="aboveEditor" />
           <Composer
             key={`composer:${sessionRevision}`}
             store={store}
@@ -203,6 +205,7 @@ export function ConversationView({
             showStatusLine={settings.showStatusLine}
             showDictation={settings.showDictation}
           />
+          <ExtensionWidgets store={store} placement="belowEditor" />
         </>
       )}
     </div>

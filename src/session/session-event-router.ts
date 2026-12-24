@@ -9,7 +9,13 @@ import type { LoggerPort } from "../ports/platform";
 import type { NotifierPort } from "../ports/ui";
 import { errorMessage } from "../protocol/errors";
 import { liveGoal, type Goal } from "../protocol/goal";
-import type { GoalMarkDetails, HostDelta, ModeMark, NoticeDetails } from "../protocol/host-state";
+import type {
+  ExtensionWidget,
+  GoalMarkDetails,
+  HostDelta,
+  ModeMark,
+  NoticeDetails,
+} from "../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
 import type {
@@ -35,6 +41,16 @@ type LoopState = RpcSessionState["loop"];
 
 // Terminal control sequences: an escape, `[`, parameters with `;` or `:`, and a final letter.
 const TERMINAL_SEQUENCE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
+
+/**
+ * Removes terminal codes, including the colon form of colors that stripVTControlCharacters leaves visible.
+ *
+ * @param text text an extension wrote for a terminal
+ * @returns the plain text
+ */
+function plainText(text: string): string {
+  return stripVTControlCharacters(text.replace(TERMINAL_SEQUENCE, ""));
+}
 
 /**
  * Tells whether a finished tool call ran `propose` successfully. omp mounts
@@ -121,6 +137,8 @@ export class SessionEventRouter {
   #pendingHostUris = new Map<string, symbol>();
   // Status texts CLI extensions set, by key; omp keeps them for the process, so session changes keep them too.
   #statuses = new Map<string, string>();
+  // Widgets CLI extensions set, by key. Every update stores a new object, so a session change can tell old from new.
+  #widgets = new Map<string, ExtensionWidget>();
   // Advisors the agent is paused for at a turn boundary, or undefined when it is not paused.
   #advisorWait: readonly string[] | undefined;
 
@@ -214,11 +232,12 @@ export class SessionEventRouter {
       this.#cancelHostUri(id);
     }
 
-    // The statuses belong to the retired omp process, so a restart that fails must not keep showing them.
+    // Statuses and widgets belong to the retired omp process, so a restart that fails must not keep showing them.
     if (this.#statuses.size > 0) {
       this.#statuses.clear();
       this.emit({ kind: "statusLine", value: [] });
     }
+    this.dropWidgets(this.widgets());
   }
 
   /**
@@ -237,11 +256,7 @@ export class SessionEventRouter {
    * @param text the new text, or undefined to remove the entry as omp does
    */
   #setStatus(key: string, text: string | undefined): void {
-    // Drop terminal codes, including the colon form of colors that stripVTControlCharacters leaves visible.
-    const value =
-      text === undefined
-        ? undefined
-        : stripVTControlCharacters(text.replace(TERMINAL_SEQUENCE, ""));
+    const value = text === undefined ? undefined : plainText(text);
 
     // An extension may repeat the same text on every update, which changes nothing on screen.
     if (value === undefined ? !this.#statuses.has(key) : this.#statuses.get(key) === value) {
@@ -255,6 +270,70 @@ export class SessionEventRouter {
       this.#statuses.set(key, value);
     }
     this.emit({ kind: "statusLine", value: this.statusLine() });
+  }
+
+  /**
+   * Lists the widgets CLI extensions set.
+   *
+   * @returns the widgets in the order they were first set
+   */
+  widgets(): readonly ExtensionWidget[] {
+    return [...this.#widgets.values()];
+  }
+
+  /**
+   * Removes the given widgets, except those an extension has set again since they were listed.
+   * omp's `session_switch` hooks run before it confirms the change, so the new session's widgets
+   * are already here by then.
+   *
+   * @param widgets the widgets to remove, as `widgets()` listed them
+   */
+  dropWidgets(widgets: readonly ExtensionWidget[]): void {
+    // An update stores a new object, so only an untouched widget is still the listed one.
+    const stale = widgets.filter((widget) => this.#widgets.get(widget.key) === widget);
+    if (stale.length === 0) {
+      return;
+    }
+    for (const widget of stale) {
+      this.#widgets.delete(widget.key);
+    }
+    this.emit({ kind: "widgets", value: this.widgets() });
+  }
+
+  /**
+   * Stores or removes one extension widget and publishes the widgets when they changed.
+   *
+   * @param key the extension's widget key
+   * @param lines the new lines, or undefined to remove the widget as omp does
+   * @param placement the side of the message box; omp's default is above
+   */
+  #setWidget(key: string, lines: readonly string[] | undefined, placement?: string): void {
+    // Without lines, omp removes the widget.
+    const previous = this.#widgets.get(key);
+    if (lines === undefined) {
+      if (previous) {
+        this.dropWidgets([previous]);
+      }
+
+      return;
+    }
+
+    // A widget that changes sides goes after the ones already there, as in the terminal.
+    const widget: ExtensionWidget = {
+      key,
+      text: plainText(lines.join("\n")),
+      placement: placement === "belowEditor" ? "belowEditor" : "aboveEditor",
+    };
+    const hasMoved = previous !== undefined && previous.placement !== widget.placement;
+    if (hasMoved) {
+      this.#widgets.delete(key);
+    }
+    this.#widgets.set(key, widget);
+
+    // An extension may repeat the same widget on every update, which changes nothing on screen.
+    if (hasMoved || previous?.text !== widget.text) {
+      this.emit({ kind: "widgets", value: this.widgets() });
+    }
   }
 
   /**
@@ -563,6 +642,11 @@ export class SessionEventRouter {
       // A status entry needs no reply.
       case "setStatus":
         this.#setStatus(event.statusKey, event.statusText);
+
+        return;
+      // A widget needs no reply.
+      case "setWidget":
+        this.#setWidget(event.widgetKey, event.widgetLines, event.widgetPlacement);
 
         return;
       // Selection requests may represent tool approvals or ordinary choices.

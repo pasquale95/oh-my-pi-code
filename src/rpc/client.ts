@@ -181,8 +181,8 @@ export class OmpClient implements Disposable {
       return;
     }
 
-    // Notifications and status updates need no answer, so they cannot hold startup.
-    if (event.method === "notify" || event.method === "setStatus") {
+    // Notifications, status updates and widgets need no answer, so they cannot hold startup.
+    if (event.method === "notify" || event.method === "setStatus" || event.method === "setWidget") {
       return;
     }
     this.#startupDialogs.add(event.id);

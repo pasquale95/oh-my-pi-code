@@ -387,6 +387,7 @@ export class SessionController implements Disposable {
    */
   snapshot(): HostSnapshot {
     const statusLine = this.#router.statusLine();
+    const widgets = this.#router.widgets();
     const advisorWait = this.#router.advisorWait();
     const subagentView = this.#viewer.snapshot();
     const btwOpenTopicId = this.#btw.openTopicId();
@@ -406,6 +407,7 @@ export class SessionController implements Disposable {
       ...(btwOpenTopicId === undefined ? {} : { btwOpenTopicId }),
       ...(this.transcript.skills.size > 0 ? { skills: [...this.transcript.skills.keys()] } : {}),
       ...(statusLine.length > 0 ? { statusLine } : {}),
+      ...(widgets.length > 0 ? { widgets } : {}),
       ...(advisorWait ? { advisorWait } : {}),
       pendingApprovals: this.#pendingRequests.snapshot().approvals,
       pendingAsk: this.#pendingRequests.snapshot().ask,

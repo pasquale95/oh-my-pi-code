@@ -161,6 +161,32 @@ describe("ConversationView", () => {
     expect(view.container.querySelector(".omp-status-line")).toBeNull();
   });
 
+  test("shows extension widgets on their side of the message box and follows updates", () => {
+    const store = new HostStore();
+    store.handleMessage({
+      kind: "snapshot",
+      state: {
+        ...BASE_SNAPSHOT,
+        widgets: [
+          { key: "info", text: "below", placement: "belowEditor" },
+          { key: "todo", text: "Todo\n  [ ] fix", placement: "aboveEditor" },
+          { key: "empty", text: "", placement: "aboveEditor" },
+        ],
+      },
+    });
+    const view = render(<ConversationView store={store} />);
+
+    // An empty widget has nothing to show; the others sit on the side the extension chose.
+    const composer = view.container.querySelector(".omp-composer");
+    expect(view.container.querySelectorAll(".omp-widget")).toHaveLength(2);
+    expect(composer?.previousElementSibling?.textContent).toBe("Todo\n  [ ] fix");
+    expect(composer?.nextElementSibling?.textContent).toBe("below");
+
+    // Removing every widget leaves no empty block behind.
+    act(() => store.handleMessage({ kind: "delta", delta: { kind: "widgets", value: [] } }));
+    expect(view.container.querySelector(".omp-widgets")).toBeNull();
+  });
+
   test("preserves queued editor context when the first session becomes known", () => {
     // Queue editor context before rendering the first session.
     const store = new HostStore();

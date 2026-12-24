@@ -75,6 +75,7 @@
 @import "./requests/TextRequest/TextRequest.css";
 @import "./composer/Composer/Composer.css";
 @import "./composer/StatusLine/StatusLine.css";
+@import "./composer/ExtensionWidgets/ExtensionWidgets.css";
 @import "./composer/QueuedPrompts/QueuedPrompts.css";
 @import "./composer/QueuedPromptItem/QueuedPromptItem.css";
 @import "./composer/ComposerAttachments/ComposerAttachments.css";

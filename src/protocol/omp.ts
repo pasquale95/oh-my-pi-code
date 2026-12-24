@@ -217,7 +217,15 @@ export type OmpEvent =
       | {
           type: "extension_ui_request";
           method:
-            "select" | "confirm" | "input" | "editor" | "form" | "cancel" | "notify" | "setStatus";
+            | "select"
+            | "confirm"
+            | "input"
+            | "editor"
+            | "form"
+            | "cancel"
+            | "notify"
+            | "setStatus"
+            | "setWidget";
         }
     >
   | MessageLifecycleEvent
