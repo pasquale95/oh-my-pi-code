@@ -19,7 +19,7 @@ A side question uses the session's context without interrupting the main agent. 
 
 <!-- RECORDING: btw-inject.mp4 | a side answer drafts a prompt for the agent; clicking Send to agent closes the popup and the prompt runs or queues on the main agent -->
 
-An answer can also draft a prompt for the main agent, for example when you ask how to steer the current task. omp drafts one only when its `btw.inject` setting is on, and it is off by default.
+An answer can also draft a prompt for the main agent, for example when you ask for a change or a correction to the current task. To stop these drafts, turn off omp's `btw.inject` setting.
 
 - The prompt shows in a **Prompt for the agent** card under the latest answer.
 - **Send to agent** closes the popup and sends the prompt like a typed message: at once when the agent is idle, queued while it works.

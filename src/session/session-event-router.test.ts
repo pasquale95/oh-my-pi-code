@@ -638,6 +638,7 @@ test("only a select omp flags as an approval becomes one, whatever its text", ()
     id: "question-1",
     title: "Allow tool: bash",
     options: ["Approve", "Deny"],
+    optionDetails: [{ description: "Runs the command" }, {}],
   });
 
   expect(deltas).toContainEqual({
@@ -659,6 +660,7 @@ test("only a select omp flags as an approval becomes one, whatever its text", ()
         requestId: "question-1",
         title: "Allow tool: bash",
         options: ["Approve", "Deny"],
+        optionDetails: [{ description: "Runs the command" }, {}],
       },
     ],
   });

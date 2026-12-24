@@ -25,7 +25,9 @@ export function ConfirmRequest({
   return (
     <div className="omp-generic-card" role="alertdialog" aria-label={request.title}>
       <RequestHeader icon="question" title={request.title} />
-      <div className="omp-generic-detail">{request.message}</div>
+      <div className="omp-generic-detail" tabIndex={0}>
+        {request.message}
+      </div>
       <div className="omp-generic-actions">
         <button type="button" className="omp-secondary-button" onClick={() => onConfirm(false)}>
           {l10n.t("Cancel")}

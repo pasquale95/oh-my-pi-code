@@ -24,3 +24,17 @@
 .omp-ask-option:hover {
   background: var(--omp-list-hover-bg);
 }
+
+.omp-ask-option-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 0;
+}
+
+.omp-ask-option-description {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  line-height: 1.25;
+}

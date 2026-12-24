@@ -119,6 +119,8 @@ export type PendingGenericRequest =
       readonly title: string;
       // Strings the user may choose from.
       readonly options: readonly string[];
+      // Extra text for each option, in the order of the options.
+      readonly optionDetails?: readonly { readonly description?: string }[];
     }
   /**
    * Yes/no confirmation of a message.

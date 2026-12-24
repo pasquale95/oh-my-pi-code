@@ -3,14 +3,6 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-.omp-ask-option-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  gap: 0;
-}
-
 .omp-ask-option input {
   margin: 0;
   width: 16px;
@@ -44,12 +36,6 @@
   font-size: 0.75em;
   font-weight: 400;
   color: var(--omp-description-fg);
-}
-
-.omp-ask-option-description {
-  color: var(--omp-description-fg);
-  font-size: 0.9em;
-  line-height: 1.25;
 }
 
 .omp-ask-card .omp-ask-option {

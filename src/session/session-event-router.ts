@@ -977,6 +977,7 @@ export class SessionEventRouter {
       requestId: request.id,
       title: request.title,
       options: request.options,
+      optionDetails: request.optionDetails,
     });
   }
 
