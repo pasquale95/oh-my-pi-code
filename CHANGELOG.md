@@ -14,6 +14,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.
+- In the **Goal** popover, **Resume** now makes the agent go on with one click, and you change the token budget with minus and plus or remove it with × ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
 
 ## [1.1.1] - 2026-12-21
 
