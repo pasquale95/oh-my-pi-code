@@ -350,6 +350,8 @@
   "No answers recorded.": "Ответы не записаны.",
   "Expand questions": "Развернуть вопросы",
   "Collapse questions": "Свернуть вопросы",
+  "Expand widget": "Развернуть виджет",
+  "Collapse widget": "Свернуть виджет",
   "Cancel questions": "Отменить вопросы",
   "Auto-selecting in {0}s…": "Автовыбор через {0} с…",
   "Submitting…": "Отправка…",

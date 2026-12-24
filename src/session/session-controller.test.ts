@@ -5074,6 +5074,32 @@ describe("SessionController.handleIntent", () => {
     controller.dispose();
   });
 
+  test("the first widgets sent after a session change leave out the old session's", async () => {
+    const { controller, transport } = await connectedHarness();
+    const updates: string[][] = [];
+    controller.onDelta((delta) => {
+      if (delta.kind === "widgets") {
+        updates.push(delta.value.map((widget) => widget.key));
+      }
+    });
+    emitWidget(transport, "old", ["old session"]);
+
+    // The old widget is on screen before the new session's widget arrives.
+    const newSessionPromise = controller.newSession();
+    await waitForCommand(transport, "new_session");
+    expect(updates).toEqual([["old"]]);
+
+    // The new widget is still held when omp confirms the change.
+    emitWidget(transport, "new", ["new session"]);
+    respondToNextCommand(transport, "new_session", { cancelled: false });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
+    await newSessionPromise;
+
+    expect(updates).toEqual([["old"], ["new"]]);
+    controller.dispose();
+  });
+
   test("a cancelled session change keeps the widgets", async () => {
     const { controller, transport } = await connectedHarness();
     emitWidget(transport, "todo", ["Todo"]);

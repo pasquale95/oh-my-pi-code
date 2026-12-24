@@ -350,6 +350,8 @@
   "No answers recorded.": "No se registraron respuestas.",
   "Expand questions": "Expandir las preguntas",
   "Collapse questions": "Contraer las preguntas",
+  "Expand widget": "Expandir el widget",
+  "Collapse widget": "Contraer el widget",
   "Cancel questions": "Cancelar las preguntas",
   "Auto-selecting in {0}s…": "Selección automática en {0} s…",
   "Submitting…": "Enviando…",

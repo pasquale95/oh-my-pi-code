@@ -8,7 +8,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 - **Loop** is now one of the modes. A **Loop** button in the dock shows how much of a loop is left and ends it, and waves in the chat mark where the loop repeats and pauses. Steering during a loop now runs your message once and keeps the loop's prompt ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
 - Goals: `/goal` and `/guided-goal` work as in the terminal. A **Goal** button in the dock shows the state and the tokens used, and opens the objective with its budget and actions. omp continues a goal by itself only when its **Goal Continuation Modes** setting contains `rpc`; otherwise click **Continue** after each turn ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
-- Text widgets that omp extensions set, such as a live todo list, now show above or below the message box ([#45](https://github.com/pasquale95/oh-my-pi-code/issues/45)).
+- Text widgets that omp extensions set, such as a live todo list, now show above or below the message box, and you can minimize each one to a single row ([#45](https://github.com/pasquale95/oh-my-pi-code/issues/45)).
 
 ### Changed
 

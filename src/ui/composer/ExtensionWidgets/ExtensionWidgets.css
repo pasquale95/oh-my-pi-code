@@ -21,21 +21,38 @@
   max-height: 20%;
 }
 
-/* Extensions align their text for a terminal, so spaces and the fixed-width font matter. A block
-   shows about ten lines, like the terminal, and scrolls the rest. */
+/* The padding also leaves room for the focus outline of the text, which the scrolling list would
+   cut off at the block's edge. */
 .omp-widget {
   flex: 0 0 auto;
-  box-sizing: border-box;
-  max-height: calc(10lh + 2 * var(--omp-s1) + 2px);
-  overflow-y: auto;
-  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--omp-s1);
   padding: var(--omp-s1) var(--omp-s2);
   border: 1px solid var(--omp-border);
   border-radius: var(--omp-r-sm);
+}
+
+/* Extensions align their text for a terminal, so spaces and the fixed-width font matter. A block
+   shows about ten lines, like the terminal, and scrolls the rest. */
+.omp-widget-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 10lh;
+  overflow-y: auto;
+  margin: 0;
   color: var(--omp-fg);
   font-family: var(--omp-mono);
   font-size: var(--omp-tool-font-size);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* A minimized widget always takes one row, however long its line is. */
+.omp-widget-text-minimized {
+  align-self: center;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
 }

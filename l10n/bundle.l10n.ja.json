@@ -350,6 +350,8 @@
   "No answers recorded.": "回答は記録されていません。",
   "Expand questions": "質問を展開",
   "Collapse questions": "質問を折りたたむ",
+  "Expand widget": "ウィジェットを展開",
+  "Collapse widget": "ウィジェットを折りたたむ",
   "Cancel questions": "質問をキャンセル",
   "Auto-selecting in {0}s…": "{0} 秒後に自動選択します…",
   "Submitting…": "送信しています…",

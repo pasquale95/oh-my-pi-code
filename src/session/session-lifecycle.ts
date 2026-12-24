@@ -421,8 +421,9 @@ export class SessionLifecycle {
         return false;
       }
       sessionChanged = true;
-      this.#resetLeavingSession();
+      // The reset sends held updates, so the old widgets must be out of them by then.
       this.router.dropWidgets(leavingWidgets);
+      this.#resetLeavingSession();
       if (command.type === "new_session") {
         await this.#restoreWorkspaceDirectories();
       }
