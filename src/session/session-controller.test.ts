@@ -4167,9 +4167,26 @@ describe("SessionController.handleIntent", () => {
       await changed;
     }
 
+    // The webview is untrusted, so only a whole number above zero gets into the command.
+    for (const tokenBudget of [0, 1.5, "5 tokens"]) {
+      await controller.handleIntent({
+        kind: "goal",
+        op: "budget",
+        goalId: "g",
+        tokenBudget: tokenBudget as number,
+      });
+      expect(transport.written).toEqual([]);
+    }
+
     // A late change for "g" must not limit the goal that replaced it, or a session without one.
+    // omp would refuse it for a goal that was just paused.
     const next = { ...goal, id: "next" };
-    for (const state of [{ enabled: true, mode: "active", goal: next }, null]) {
+    const paused = { ...goal, status: "paused" };
+    for (const state of [
+      { enabled: false, mode: "active", goal: paused },
+      { enabled: true, mode: "active", goal: next },
+      null,
+    ]) {
       transport.emitFrame({ type: "goal_updated", goal: state?.goal ?? null, state });
       await controller.handleIntent({
         kind: "goal",

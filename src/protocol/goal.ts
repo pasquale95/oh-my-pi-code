@@ -9,6 +9,16 @@ import type { RpcSessionState } from "./omp";
 export type Goal = NonNullable<RpcSessionState["goal"]>["goal"];
 
 /**
+ * Tells whether omp accepts a value as a token budget.
+ *
+ * @param value the value to check
+ * @returns true for a whole number above zero
+ */
+export function isTokenBudget(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0;
+}
+
+/**
  * Reads the goal the session still has. omp reports a completed or dropped goal once more
  * without a later "no goal" event, so those two count as gone.
  *

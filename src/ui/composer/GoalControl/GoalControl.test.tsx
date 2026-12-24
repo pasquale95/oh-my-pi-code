@@ -28,18 +28,18 @@ const GOAL: Goal = {
  * @param isSettled whether omp has no turn left to run
  * @param hasLoop whether a loop is on
  * @returns the rendered control, the intents it sent, how often it asked to close, and `show` to
- *   report another goal
+ *   report another goal or a lost connection
  */
 function renderGoal(goal: Goal | undefined, isSettled = false, hasLoop = false) {
   const intents: ConversationIntent[] = [];
   const onClose = jest.fn();
   const store = new HostStore((intent) => intents.push(intent));
-  const control = (shown: Goal | undefined) => (
+  const control = (shown: Goal | undefined, disabled = false) => (
     <GoalControl
       goal={shown}
       isSettled={isSettled}
       hasLoop={hasLoop}
-      disabled={false}
+      disabled={disabled}
       store={store}
       isOpen
       onToggle={() => {}}
@@ -48,7 +48,12 @@ function renderGoal(goal: Goal | undefined, isSettled = false, hasLoop = false) 
   );
   const view = render(control(goal));
 
-  return { view, intents, onClose, show: (next: Goal) => view.rerender(control(next)) };
+  return {
+    view,
+    intents,
+    onClose,
+    show: (next: Goal, disabled?: boolean) => view.rerender(control(next, disabled)),
+  };
 }
 
 /**
@@ -142,6 +147,107 @@ test.each<[string, ConversationIntent[], string]>([
   fireEvent.pointerDown(document.body);
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(intents).toHaveLength(sent.length);
+});
+
+/**
+ * Renders a goal with a budget of 100K tokens and ways to change it.
+ *
+ * @returns the rendered control, its field, `enter` to type a budget and press Enter, and
+ *   `report` to let omp report a budget
+ */
+function renderBudget() {
+  const rendered = renderGoal({ ...GOAL, tokenBudget: 100_000 });
+  const input = rendered.view.getByRole("textbox", { name: "Token budget" }) as HTMLInputElement;
+
+  return {
+    ...rendered,
+    input,
+    enter: (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.submit(input.closest("form")!);
+    },
+    report: (tokenBudget: number, disabled?: boolean) =>
+      rendered.show({ ...GOAL, tokenBudget }, disabled),
+  };
+}
+
+test("a budget omp confirms late is sent once", () => {
+  // Enter sends it, and leaving the field before omp's answer must not repeat it.
+  const { input, intents, enter, report } = renderBudget();
+  enter("200000");
+  fireEvent.blur(input);
+  report(100_000);
+  fireEvent.blur(input);
+  expect(input.value).toBe("200000");
+  expect(intents).toEqual([budgetIntent(200_000)]);
+
+  // Neither does omp's answer, nor closing the popover after it.
+  report(200_000);
+  fireEvent.pointerDown(document.body);
+  expect(intents).toHaveLength(1);
+});
+
+test("going back to the old budget before omp confirms the new one is a change", () => {
+  const { intents, enter } = renderBudget();
+  enter("200000");
+  enter("100000");
+  expect(intents).toEqual([budgetIntent(200_000), budgetIntent(100_000)]);
+});
+
+test("a budget lost with the connection can be entered again", () => {
+  // The connection ends before omp gets the budget, so the field shows omp's own again.
+  const { view, input, intents, enter, report } = renderBudget();
+  enter("200000");
+  report(100_000, true);
+  expect(input.value).toBe("100000");
+
+  // Nothing changes the budget meanwhile.
+  expect(input.readOnly).toBe(true);
+  for (const name of ["Decrease budget", "Clear budget", "Increase budget"]) {
+    fireEvent.click(view.getByRole("button", { name }));
+  }
+  expect(input.value).toBe("100000");
+
+  // Back online, the same number is sent again.
+  report(100_000);
+  enter("200000");
+  expect(intents).toEqual([budgetIntent(200_000), budgetIntent(200_000)]);
+});
+
+test("the field follows omp, but never over a change of the user", () => {
+  // Untouched, it shows a budget set elsewhere.
+  const { input, intents, report } = renderBudget();
+  report(300_000);
+  expect(input.value).toBe("300000");
+
+  // A change that is being typed stays.
+  fireEvent.change(input, { target: { value: "45" } });
+  report(400_000);
+  expect(input.value).toBe("45");
+  expect(intents).toEqual([]);
+});
+
+test("Escape on a button of the field also drops the change", () => {
+  // Type a number, then move to the clear button inside the field.
+  const { view, input, intents, onClose } = renderBudget();
+  input.focus();
+  fireEvent.change(input, { target: { value: "200000" } });
+  const clear = view.getByRole("button", { name: "Clear budget" });
+  act(() => clear.focus());
+  expect(intents).toEqual([]);
+
+  // Escape closes the popover without sending the number.
+  fireEvent.keyDown(clear, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(intents).toEqual([]);
+});
+
+test("a step from text that is no budget starts at the lowest one", () => {
+  const { view } = renderGoal({ ...GOAL, tokensUsed: 0 });
+  const input = view.getByRole("textbox", { name: "Token budget" }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "1.5" } });
+  fireEvent.click(view.getByRole("button", { name: "Increase budget" }));
+  expect(input.value).toBe("10000");
 });
 
 test("a typed budget is sent on a click outside, but not on Escape", () => {

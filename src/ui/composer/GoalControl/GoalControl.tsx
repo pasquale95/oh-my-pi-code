@@ -3,7 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { Goal } from "../../../protocol/goal";
+import { isTokenBudget, type Goal } from "../../../protocol/goal";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
 import type { HostStore } from "../../state/store";
@@ -77,11 +77,24 @@ function tokenUse({ tokensUsed, tokenBudget }: Goal): string {
 }
 
 /**
+ * Reads a budget from the text of its field.
+ *
+ * @param text the text
+ * @returns the budget, or undefined when the text is no whole number above zero
+ */
+function parseBudget(text: string): number | undefined {
+  const budget = Number(text);
+
+  return isTokenBudget(budget) ? budget : undefined;
+}
+
+/**
  * Edits the goal's token budget without a confirm button. omp acts on every budget it gets, so
  * plus and minus wait for the last click, and a typed number waits for Enter or for the focus
- * to leave the field. Escape in the field drops what was typed.
+ * to leave the field. Escape in the field drops the change that waits.
  *
  * @param goal the goal omp reports
+ * @param disabled whether omp is not connected; a change then waits in the field
  * @param store sends the new budget
  * @param commitRef receives the function that sends a change that still waits, for the popover
  *   to call when the user closes it
@@ -89,54 +102,69 @@ function tokenUse({ tokensUsed, tokenBudget }: Goal): string {
  */
 function BudgetField({
   goal,
+  disabled,
   store,
   commitRef,
 }: {
   goal: Goal;
+  disabled: boolean;
   store: HostStore;
   commitRef: RefObject<(() => void) | undefined>;
 }): ReactNode {
-  const [draft, setDraft] = useState(goal.tokenBudget?.toString() ?? "");
+  const reported = goal.tokenBudget?.toString() ?? "";
+  const [draft, setDraft] = useState(reported);
   // The latest text, for events that arrive before the next render.
   const draftRef = useRef(draft);
-  const sentRef = useRef(draft);
+  // Whether the user changed the text since it was last sent or taken from omp.
+  const isEditedRef = useRef(false);
+  // The budget omp got but has not reported yet.
+  const sentRef = useRef<string>(undefined);
   const timerRef = useRef<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // A step never lands on a budget the goal already used, because that would end its work.
   const lowest = (Math.floor(goal.tokensUsed / BUDGET_STEP) + 1) * BUDGET_STEP;
-  const canDecrease = Number(draft) > lowest;
+  const canDecrease = !disabled && (parseBudget(draft) ?? 0) > lowest;
 
   /**
-   * Shows a new text and forgets a change that still waited.
+   * Shows a text and forgets a change that still waited.
    *
    * @param text the text of the field
+   * @param isEdited whether the text is a change of the user that omp must still get
    */
-  const edit = (text: string) => {
+  const show = (text: string, isEdited: boolean) => {
     window.clearTimeout(timerRef.current);
     draftRef.current = text;
+    isEditedRef.current = isEdited;
     setDraft(text);
   };
 
   /**
-   * Sends the budget in the field if it changed; an empty field clears it. Text that is no
-   * whole number above zero goes back to the last budget.
+   * Sends the user's change; an empty field clears the budget. Text that is no whole number
+   * above zero goes back to the last budget. omp prepares another turn on every budget it gets,
+   * even an equal one, so a change is sent once and an unchanged field sends nothing.
    */
   const apply = () => {
+    if (disabled || !isEditedRef.current) {
+      return;
+    }
     const text = draftRef.current.trim();
-    const budget = Number(text);
-    const isValid = text === "" || (Number.isSafeInteger(budget) && budget > 0);
-    const next = !isValid ? sentRef.current : text && String(budget);
-    edit(next);
+    const budget = parseBudget(text);
+    if (text && budget === undefined) {
+      show(sentRef.current ?? reported, false);
 
-    // Leaving an unchanged field sends nothing.
-    if (next !== sentRef.current) {
-      sentRef.current = next;
+      return;
+    }
+    show(budget?.toString() ?? "", false);
+
+    // Until omp reports the budget it got, going back to the reported one is a change too.
+    if (draftRef.current !== reported || sentRef.current !== undefined) {
+      sentRef.current = draftRef.current;
       store.sendIntent({
         kind: "goal",
         op: "budget",
         goalId: goal.id,
-        ...(next ? { tokenBudget: Number(next) } : {}),
+        ...(budget === undefined ? {} : { tokenBudget: budget }),
       });
     }
   };
@@ -147,10 +175,19 @@ function BudgetField({
    * @param change the tokens to add, negative to remove
    */
   const step = (change: number) => {
-    const budget = Number(draftRef.current) || 0;
-    edit(String(Math.max(budget + change, lowest)));
-    timerRef.current = window.setTimeout(apply, BUDGET_DELAY_MS);
+    show(String(Math.max((parseBudget(draftRef.current) ?? 0) + change, lowest)), true);
+    timerRef.current = window.setTimeout(() => commitRef.current?.(), BUDGET_DELAY_MS);
   };
+
+  // Follow the budget omp reports, but never over a change of the user. A connection that ends
+  // or comes back also shows it again, because a budget on its way was lost.
+  useEffect(() => {
+    sentRef.current = undefined;
+    if (!isEditedRef.current) {
+      draftRef.current = reported;
+      setDraft(reported);
+    }
+  }, [reported, disabled]);
 
   // A click outside closes the popover before the field loses the focus.
   useEffect(() => {
@@ -174,6 +211,12 @@ function BudgetField({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           apply();
+        }
+      }}
+      // The popover closes on Escape and takes the focus away, so the change must go first.
+      onKeyDownCapture={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          show(sentRef.current ?? reported, false);
         }
       }}
     >
@@ -200,25 +243,24 @@ function BudgetField({
         aria-label={l10n.t("Token budget")}
         placeholder={l10n.t("No limit")}
         value={draft}
-        onChange={(event) => edit(event.currentTarget.value)}
-        // The popover closes on Escape and takes the focus away, so the text must go first.
-        onKeyDownCapture={(event) => {
-          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-            edit(sentRef.current);
-          }
-        }}
+        // As with the buttons, a disabled field would lose the focus.
+        readOnly={disabled}
+        onChange={(event) => show(event.currentTarget.value, true)}
       />
       {draft ? (
         <button
           type="button"
-          className="omp-icon-button omp-goal-budget-clear"
+          className="omp-icon-button"
           aria-label={l10n.t("Clear budget")}
           title={l10n.t("Clear budget")}
+          aria-disabled={disabled}
           onClick={() => {
-            // The button goes away with the budget, so the focus moves to the field.
-            inputRef.current?.focus();
-            edit("");
-            apply();
+            if (!disabled) {
+              // The button goes away with the budget, so the focus moves to the field.
+              inputRef.current?.focus();
+              show("", true);
+              apply();
+            }
           }}
         >
           <Icon name="close" />
@@ -229,7 +271,12 @@ function BudgetField({
         className="omp-icon-button"
         aria-label={l10n.t("Increase budget")}
         title={l10n.t("Increase budget")}
-        onClick={() => step(BUDGET_STEP)}
+        aria-disabled={disabled}
+        onClick={() => {
+          if (!disabled) {
+            step(BUDGET_STEP);
+          }
+        }}
       >
         <Icon name="add" />
       </button>
@@ -242,6 +289,7 @@ function BudgetField({
  *
  * @param goal the goal omp reports
  * @param phase what the goal does now
+ * @param disabled whether omp is not connected, so the budget cannot change
  * @param store sends the action the user picks
  * @param onClose called on Escape, a click outside or once an action is sent
  * @returns the popover of a session with a goal
@@ -249,11 +297,13 @@ function BudgetField({
 function GoalDetails({
   goal,
   phase,
+  disabled,
   store,
   onClose,
 }: {
   goal: Goal;
   phase: GoalPhase;
+  disabled: boolean;
   store: HostStore;
   onClose: () => void;
 }): ReactNode {
@@ -328,7 +378,13 @@ function GoalDetails({
             icon="dashboard"
             label={l10n.t("Token budget")}
             value={
-              <BudgetField key={goal.id} goal={goal} store={store} commitRef={commitBudgetRef} />
+              <BudgetField
+                key={goal.id}
+                goal={goal}
+                disabled={disabled}
+                store={store}
+                commitRef={commitBudgetRef}
+              />
             }
           />
         </div>
@@ -431,7 +487,7 @@ function NewGoal({
  * @param goal the goal omp reports, absent without one
  * @param isSettled whether omp runs no turn and has none scheduled
  * @param hasLoop whether a loop is on
- * @param disabled whether omp is not connected, so no goal can start
+ * @param disabled whether omp is not connected, so no goal can start and no budget can change
  * @param store sends the actions of the popover
  * @param isOpen whether the dock's shared popover state selects the goal
  * @param onToggle toggles the goal popover while closing any other dock popover
@@ -483,7 +539,15 @@ export function GoalControl({
           {needsUser ? phaseName(phase) : tokenUse(goal)}
         </span>
       </button>
-      {isOpen ? <GoalDetails goal={goal} phase={phase} store={store} onClose={onClose} /> : null}
+      {isOpen ? (
+        <GoalDetails
+          goal={goal}
+          phase={phase}
+          disabled={disabled}
+          store={store}
+          onClose={onClose}
+        />
+      ) : null}
     </>
   );
 }

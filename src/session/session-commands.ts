@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { liveGoal } from "../protocol/goal";
+import { isTokenBudget, liveGoal } from "../protocol/goal";
 import type { HostDelta, ModeToggleId } from "../protocol/host-state";
 import type { RpcAvailableSlashCommand, RpcSessionState } from "../protocol/omp";
 import type { ThinkingLevelSetting } from "../protocol/thinking";
@@ -351,14 +351,19 @@ export class SessionCommands {
 
   /**
    * Changes the token budget of a goal. omp's command names no goal, so a late change for a goal
-   * that ended or was replaced must send nothing.
+   * that ended or was replaced must send nothing. omp also refuses it once the goal is paused.
    *
    * @param goalId the goal the user changed
-   * @param tokenBudget the new budget, absent for no limit
-   * @returns resolves once omp answered, or at once when the session no longer has that goal
+   * @param tokenBudget the new budget, absent for no limit; it comes from the untrusted webview
+   * @returns resolves once omp answered, or at once when nothing is sent
    */
   async setGoalBudget(goalId: string, tokenBudget?: number): Promise<void> {
-    if (liveGoal(this.#sessionState?.goal)?.id !== goalId) {
+    const goal = liveGoal(this.#sessionState?.goal);
+    if (
+      goal?.id !== goalId ||
+      goal.status === "paused" ||
+      (tokenBudget !== undefined && !isTokenBudget(tokenBudget))
+    ) {
       return;
     }
     await this.client.send({
