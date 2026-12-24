@@ -381,8 +381,22 @@ export interface HostSnapshot<Form extends PendingForm = PendingForm> {
   readonly skills?: readonly string[];
   // Status texts CLI extensions set, in the order their keys first arrived, without terminal colors; absent when none.
   readonly statusLine?: readonly string[];
+  // Widgets CLI extensions set, in the order they were first set; absent when none.
+  readonly widgets?: readonly ExtensionWidget[];
   // Advisors the agent is paused for at a turn boundary, empty for the unnamed default advisor; absent when not paused.
   readonly advisorWait?: readonly string[];
+}
+
+/**
+ * A block of text a CLI extension keeps next to the message box.
+ */
+export interface ExtensionWidget {
+  // The extension's name for the widget; setting it again replaces the widget.
+  readonly key: string;
+  // The widget's lines joined into one text, without terminal colors.
+  readonly text: string;
+  // The side of the message box the extension chose.
+  readonly placement: "aboveEditor" | "belowEditor";
 }
 
 /**
@@ -510,6 +524,12 @@ export type HostDelta<Form extends PendingForm = PendingForm> =
       kind: "statusLine";
       // Status texts in the order their keys first arrived.
       value: readonly string[];
+    }
+  | {
+      // Changes the widgets CLI extensions set.
+      kind: "widgets";
+      // All widgets in the order they were first set.
+      value: readonly ExtensionWidget[];
     }
   | {
       // Starts or ends the pause for advisor review.

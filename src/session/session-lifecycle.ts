@@ -406,6 +406,9 @@ export class SessionLifecycle {
     const previousState = this.#connectionState;
     this.setConnectionState("changing-session");
 
+    // A fork continues the same conversation, so only the other changes leave its widgets behind.
+    const leavingWidgets = command.type === "fork" ? [] : this.router.widgets();
+
     // Only a proven refusal leaves the original conversation usable.
     let sessionChanged = false;
     try {
@@ -418,6 +421,8 @@ export class SessionLifecycle {
         return false;
       }
       sessionChanged = true;
+      // The reset sends held updates, so the old widgets must be out of them by then.
+      this.router.dropWidgets(leavingWidgets);
       this.#resetLeavingSession();
       if (command.type === "new_session") {
         await this.#restoreWorkspaceDirectories();

@@ -409,6 +409,8 @@
   "Goal: {0}. Tokens used: {1}": "Goal: {0}. Tokens used: {1}",
   "Model unknown": "Model unknown",
   "Thinking level of this agent": "Thinking level of this agent",
+  "Expand widget": "Expand widget",
+  "Collapse widget": "Collapse widget",
   "Loading speech model…": "Loading speech model…",
   "Stop dictation": "Stop dictation",
   "Transcribing…": "Transcribing…",

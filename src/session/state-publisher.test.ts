@@ -29,6 +29,20 @@ test("held token deltas are dropped without notifying listeners after an interru
   expect(deltas).toEqual(["streaming"]);
 });
 
+test("held extension statuses and widgets still arrive after the conversation's deltas are dropped", () => {
+  const publisher = new StatePublisher();
+  const deltas: HostDelta["kind"][] = [];
+  publisher.onDelta((delta) => deltas.push(delta.kind));
+
+  publisher.emit({ kind: "statusLine", value: ["FULL"] });
+  publisher.emit({ kind: "activeTools", value: [] });
+  publisher.emit({ kind: "widgets", value: [] });
+  publisher.discardHeld();
+  publisher.flush();
+
+  expect(deltas).toEqual(["statusLine", "widgets"]);
+});
+
 test("one-off messages reach outbound listeners and unsubscribing stops delivery", () => {
   const publisher = new StatePublisher();
   const messages: string[] = [];

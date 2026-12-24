@@ -16,8 +16,9 @@ const COALESCED_DELTA_KINDS: Partial<Record<HostDelta["kind"], true>> = {
   subagentStreamingMessage: true,
   subagentActiveTools: true,
   btwTopic: true,
-  // An extension can set its status on every text update.
+  // An extension can set its status or a widget on every text update.
   statusLine: true,
+  widgets: true,
 };
 
 /**
@@ -78,11 +79,16 @@ export class StatePublisher {
     this.#heldDeltas.clear();
   }
 
-  /** Drops held token-level deltas without notifying listeners. */
+  /**
+   * Drops the held deltas of the conversation being left without notifying listeners.
+   * Extension statuses and widgets do not belong to it, so theirs still go out with the next flush.
+   */
   discardHeld(): void {
-    clearTimeout(this.#flushTimer);
-    this.#flushTimer = undefined;
-    this.#heldDeltas.clear();
+    for (const [key, delta] of this.#heldDeltas) {
+      if (delta.kind !== "statusLine" && delta.kind !== "widgets") {
+        this.#heldDeltas.delete(key);
+      }
+    }
   }
 
   /**

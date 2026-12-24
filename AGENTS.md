@@ -33,6 +33,7 @@ These rules are non-negotiable. Ask before writing anything that bends one of th
 - Keep a change focused on its issue. Leave unrelated code alone.
 - Run the narrowest tests first, then `bun run typecheck`, `bun run lint`, `bun run check-layers`, `bun run knip`, `bun run check-css` and `bun run test`. Run `bun run lint:md` and `bun run docs:build` when you touch docs.
 - If you change settings in the registry, run `bun run gen-manifest-settings` and keep `package.json` and `package.nls.json` in sync.
+- If you add, change or move a translated text, run `bun run l10n:export` instead of editing `l10n/bundle.l10n.json` by hand, and commit the result.
 - If your change is visible to users (a fix, a feature, a changed or removed behaviour), add one line under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md). The rules are in the Developer Guide under [Changelog](docs/contributing/developer-guide.md#changelog).
 - If you change extension-host behaviour, ask the user to check in VSCode and propose to do the test by yourself, don't do it automatically.
 - Do not commit, push or open a PR unless the user asks.

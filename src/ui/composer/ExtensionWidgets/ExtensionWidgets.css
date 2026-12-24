@@ -1,0 +1,58 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The blocks on one side of the message box. Many widgets scroll together, so they never push the
+   transcript out of the pane. */
+.omp-widgets {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 40%;
+  overflow-y: auto;
+  margin: 0 var(--omp-s2) var(--omp-s2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--omp-s1);
+}
+
+/* With widgets on both sides of the message box, the two sides share that room. */
+.omp-app:has(> .omp-widgets ~ .omp-widgets) > .omp-widgets {
+  max-height: 20%;
+}
+
+/* The padding also leaves room for the focus outline of the text, which the scrolling list would
+   cut off at the block's edge. */
+.omp-widget {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--omp-s1);
+  padding: var(--omp-s1) var(--omp-s2);
+  border: 1px solid var(--omp-border);
+  border-radius: var(--omp-r-sm);
+}
+
+/* Extensions align their text for a terminal, so spaces and the fixed-width font matter. A block
+   shows about ten lines, like the terminal, and scrolls the rest. */
+.omp-widget-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 10lh;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--omp-fg);
+  font-family: var(--omp-mono);
+  font-size: var(--omp-tool-font-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A minimized widget always takes one row, however long its line is. */
+.omp-widget-text-minimized {
+  align-self: center;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}

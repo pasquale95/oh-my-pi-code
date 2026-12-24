@@ -64,6 +64,8 @@ function buildLifecycle(responses: Record<string, unknown>) {
     interrupt: () => {},
     clearStreaming: () => {},
     isStreaming: () => false,
+    widgets: () => [],
+    dropWidgets: () => {},
   } as never;
   const subagents = new SubagentStore(() => {});
   const logger = fakeLogger();

@@ -273,8 +273,11 @@ const UI_METHOD_HANDLING = {
       frame.notifyType === "error"),
   // Sets or, without text, removes one status entry from a CLI extension.
   setStatus: (frame) => typeof frame.statusKey === "string" && optionalString(frame.statusText),
-  // Sets a widget in the terminal UI.
-  setWidget: null,
+  // Sets or, without lines, removes one text widget from a CLI extension.
+  setWidget: (frame) =>
+    typeof frame.widgetKey === "string" &&
+    (frame.widgetLines === undefined || isStringArray(frame.widgetLines)) &&
+    optionalString(frame.widgetPlacement),
   // Sets the terminal window title.
   setTitle: null,
   // Replaces the text of the terminal input editor.

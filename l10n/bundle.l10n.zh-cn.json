@@ -350,6 +350,8 @@
   "No answers recorded.": "未记录答案。",
   "Expand questions": "展开问题",
   "Collapse questions": "折叠问题",
+  "Expand widget": "展开小组件",
+  "Collapse widget": "折叠小组件",
   "Cancel questions": "取消问题",
   "Auto-selecting in {0}s…": "{0} 秒后自动选择…",
   "Submitting…": "正在提交…",

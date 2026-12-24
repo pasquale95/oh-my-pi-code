@@ -651,8 +651,11 @@ describe("OmpClient sendResponse (one-way extension_ui_response frames)", () => 
     },
   );
 
-  test("a status update during startup leaves the handshake deadline running", async () => {
-    // Set up a client that receives an extension status before the acknowledgement
+  test.each([
+    { method: "setStatus", statusKey: "ponytail", statusText: "ponytail: FULL" },
+    { method: "setWidget", widgetKey: "todo", widgetLines: ["Todo"] },
+  ])("$method during startup leaves the handshake deadline running", async (request) => {
+    // Set up a client that receives an extension update before the acknowledgement
     vi.useFakeTimers();
     const transport = new FakeAgentTransportAdapter();
     const client = new OmpClient(transport, fakeLogger());
@@ -660,15 +663,9 @@ describe("OmpClient sendResponse (one-way extension_ui_response frames)", () => 
       const failures: unknown[] = [];
       void client.send({ type: "get_state" }).catch((error) => failures.push(error));
       transport.emitFrame(readyFrame());
-      transport.emitFrame({
-        type: "extension_ui_request",
-        id: "status",
-        method: "setStatus",
-        statusKey: "ponytail",
-        statusText: "ponytail: FULL",
-      });
+      transport.emitFrame({ type: "extension_ui_request", id: "update", ...request });
 
-      // Nobody answers a status update, so a stalled omp still times out.
+      // Nobody answers such an update, so a stalled omp still times out.
       await vi.advanceTimersByTimeAsync(10_000);
       expect(failures).toEqual([expect.objectContaining({ code: "handshake_timeout" })]);
     } finally {
@@ -948,7 +945,6 @@ describe("OmpClient tolerant routing", () => {
         transport.emitFrame(frame);
       }
       for (const request of [
-        { method: "setWidget", widgetKey: "private-key", widgetLines: ["private payload"] },
         { method: "setTitle", title: "private payload" },
         { method: "set_editor_text", text: "private payload" },
         { method: "open_url", url: "https://example.com/private" },
@@ -961,10 +957,8 @@ describe("OmpClient tolerant routing", () => {
       expect(events).toEqual([]);
       expect(transport.written).toEqual([]);
       expect(debug.some((message) => message.includes("tool_stream_update"))).toBe(true);
-      expect(debug.some((message) => message.includes("extension_ui_request/setWidget"))).toBe(
-        true,
-      );
-      expect(debug.join(" ")).not.toMatch(/private payload|private-id|private-key|example\.com/);
+      expect(debug.some((message) => message.includes("extension_ui_request/setTitle"))).toBe(true);
+      expect(debug.join(" ")).not.toMatch(/private payload|private-id|example\.com/);
     } finally {
       client.dispose();
     }

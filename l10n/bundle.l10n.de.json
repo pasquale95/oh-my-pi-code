@@ -350,6 +350,8 @@
   "No answers recorded.": "Keine Antworten aufgezeichnet.",
   "Expand questions": "Fragen ausklappen",
   "Collapse questions": "Fragen einklappen",
+  "Expand widget": "Widget ausklappen",
+  "Collapse widget": "Widget einklappen",
   "Cancel questions": "Fragen abbrechen",
   "Auto-selecting in {0}s…": "Automatische Auswahl in {0}s…",
   "Submitting…": "Wird gesendet…",

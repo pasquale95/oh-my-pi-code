@@ -5110,6 +5110,168 @@ describe("SessionController.handleIntent", () => {
     },
   );
 
+  /**
+   * Sends one extension widget frame, with or without lines.
+   *
+   * @param transport the fake CLI connection
+   * @param widgetKey the extension's widget key
+   * @param widgetLines the lines, or undefined to send the frame without the field as omp does
+   * @param widgetPlacement the side of the message box, left out for omp's default
+   */
+  function emitWidget(
+    transport: FakeAgentTransportAdapter,
+    widgetKey: string,
+    widgetLines?: readonly string[],
+    widgetPlacement?: string,
+  ): void {
+    transport.emitFrame({
+      type: "extension_ui_request",
+      id: `widget-${widgetKey}`,
+      method: "setWidget",
+      widgetKey,
+      ...(widgetLines === undefined ? {} : { widgetLines }),
+      ...(widgetPlacement === undefined ? {} : { widgetPlacement }),
+    });
+  }
+
+  test("widgets are replaced in place, change sides and go away without lines", () => {
+    vi.useFakeTimers();
+    const { controller, transport } = buildHarness();
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+    try {
+      // An update keeps the widget's place, and terminal colors are dropped.
+      emitWidget(transport, "todo", ["Todo", "  \u001b[32m[ ] fix\u001b[39m"]);
+      emitWidget(transport, "info", ["below"], "belowEditor");
+      emitWidget(transport, "todo", ["Todo", "  [x] fix"]);
+      expect(controller.snapshot().widgets).toEqual([
+        { key: "todo", text: "Todo\n  [x] fix", placement: "aboveEditor" },
+        { key: "info", text: "below", placement: "belowEditor" },
+      ]);
+
+      // Updates within one frame reach the view as one delta, and a repeated widget sends none.
+      vi.advanceTimersByTime(16);
+      emitWidget(transport, "todo", ["Todo", "  [x] fix"]);
+      vi.advanceTimersByTime(16);
+      expect(deltas.filter((delta) => delta.kind === "widgets")).toHaveLength(1);
+
+      // The same text on the other side is still a change.
+      emitWidget(transport, "todo", ["Todo", "  [x] fix"], "belowEditor");
+      expect(controller.snapshot().widgets?.map(({ key, placement }) => [key, placement])).toEqual([
+        ["info", "belowEditor"],
+        ["todo", "belowEditor"],
+      ]);
+
+      // omp sends undefined lines as a missing field, which removes only that widget.
+      emitWidget(transport, "info");
+      vi.advanceTimersByTime(16);
+      expect(deltas.at(-1)).toEqual({
+        kind: "widgets",
+        value: [{ key: "todo", text: "Todo\n  [x] fix", placement: "belowEditor" }],
+      });
+
+      // A widget is a notification, so omp gets no answer.
+      expect(writtenFrames(transport, "extension_ui_response")).toEqual([]);
+    } finally {
+      controller.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  test("a new session drops old widgets but keeps those its hooks set before omp confirms", async () => {
+    const { controller, transport } = await connectedHarness();
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+    emitWidget(transport, "old", ["old session"]);
+    emitWidget(transport, "kept", ["same text"]);
+
+    // The extension's session_switch hook sets one widget again, with the same text, before the reply.
+    const newSessionPromise = controller.newSession();
+    emitWidget(transport, "kept", ["same text"]);
+    await answerNextCommand(transport, "new_session", { cancelled: false });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
+    await newSessionPromise;
+
+    // The view hears about it too, not only a view that reloads.
+    const kept = [{ key: "kept", text: "same text", placement: "aboveEditor" as const }];
+    expect(controller.snapshot().widgets).toEqual(kept);
+    expect(deltas.findLast((delta) => delta.kind === "widgets")).toEqual({
+      kind: "widgets",
+      value: kept,
+    });
+    controller.dispose();
+  });
+
+  test("the first widgets sent after a session change leave out the old session's", async () => {
+    const { controller, transport } = await connectedHarness();
+    const updates: string[][] = [];
+    controller.onDelta((delta) => {
+      if (delta.kind === "widgets") {
+        updates.push(delta.value.map((widget) => widget.key));
+      }
+    });
+    emitWidget(transport, "old", ["old session"]);
+
+    // The old widget is on screen before the new session's widget arrives.
+    const newSessionPromise = controller.newSession();
+    await waitForCommand(transport, "new_session");
+    expect(updates).toEqual([["old"]]);
+
+    // The new widget is still held when omp confirms the change.
+    emitWidget(transport, "new", ["new session"]);
+    respondToNextCommand(transport, "new_session", { cancelled: false });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
+    await newSessionPromise;
+
+    expect(updates).toEqual([["old"], ["new"]]);
+    controller.dispose();
+  });
+
+  test("a cancelled session change keeps the widgets", async () => {
+    const { controller, transport } = await connectedHarness();
+    emitWidget(transport, "todo", ["Todo"]);
+
+    const newSessionPromise = controller.newSession();
+    await answerNextCommand(transport, "new_session", { cancelled: true });
+    await newSessionPromise;
+
+    expect(controller.snapshot().widgets).toHaveLength(1);
+    controller.dispose();
+  });
+
+  test("a fork keeps the widgets", async () => {
+    const { controller, transport } = await connectedHarness();
+    emitWidget(transport, "todo", ["Todo"]);
+
+    const forkPromise = controller.forkSession();
+    await answerNextCommand(transport, "fork", { cancelled: false });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await answerNextCommand(transport, "get_entries", historyReply({ messages: [] }));
+    await forkPromise;
+
+    expect(controller.snapshot().widgets).toHaveLength(1);
+    controller.dispose();
+  });
+
+  test.each(["exit", "restart"] as const)(
+    "widgets go away with the omp process (%s)",
+    async (end) => {
+      const { controller, transport } = await connectedHarness();
+      emitWidget(transport, "todo", ["Todo"]);
+
+      if (end === "exit") {
+        transport.emitExit(1);
+      } else {
+        controller.prepareRestart();
+      }
+
+      expect(controller.snapshot().widgets).toBeUndefined();
+      controller.dispose();
+    },
+  );
+
   test("openToolOutput captures partial output and prefers a final result once available", async () => {
     const { controller, transport, editor } = buildHarness();
     transport.emitFrame({
