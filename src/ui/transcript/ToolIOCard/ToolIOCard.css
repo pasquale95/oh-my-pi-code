@@ -307,13 +307,6 @@
   flex-direction: column-reverse;
 }
 
-/* Edit paths and diff lines stay intact while the outer surface scrolls horizontally. */
-.omp-flow-card:is([data-tool-name="edit"], [data-tool-name="apply_patch"])
-  .omp-tool-output-viewport {
-  width: max-content;
-  min-width: 100%;
-}
-
 .omp-tool-output-viewport > .omp-tool-markdown,
 .omp-tool-output-viewport > omp-tool-view {
   flex: 0 0 auto;

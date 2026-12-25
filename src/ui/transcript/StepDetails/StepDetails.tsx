@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { useContext, useState, type ReactNode } from "react";
-import { StepWholeContext } from "../helpers/work-context";
+import { StepOpenContext, StepWholeContext } from "../helpers/work-context";
 import { useFocusWithin } from "../hooks/use-focus-within";
 
 /**
@@ -59,7 +59,7 @@ export function StepDetails({
       >
         {summary}
       </summary>
-      {children}
+      <StepOpenContext.Provider value={open}>{children}</StepOpenContext.Provider>
     </details>
   );
 }

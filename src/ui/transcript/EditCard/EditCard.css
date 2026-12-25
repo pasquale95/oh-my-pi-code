@@ -1,0 +1,107 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The diffs reach the card's edges, so its corners clip them. */
+.omp-edit-files {
+  overflow: hidden;
+}
+
+.omp-edit-files > .omp-file-diff {
+  padding: var(--omp-s2) 0;
+}
+
+.omp-edit-file + .omp-edit-file {
+  border-top: 1px solid var(--omp-border);
+}
+
+.omp-edit-file > .omp-file-diff {
+  padding-bottom: var(--omp-s2);
+}
+
+.omp-edit-file-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--omp-s2);
+  padding: var(--omp-s1) var(--omp-s3);
+  list-style: none;
+}
+
+summary.omp-edit-file-row {
+  cursor: pointer;
+}
+
+summary.omp-edit-file-row::-webkit-details-marker {
+  display: none;
+}
+
+summary.omp-edit-file-row:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+summary.omp-edit-file-row:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-edit-file[open] > summary > .omp-thinking-chev {
+  transform: rotate(45deg);
+}
+
+/* On a narrow view the file names give way, never the tool's name. */
+:is([data-tool-name="edit"], [data-tool-name="apply_patch"]) .omp-tool-name {
+  flex: 0 0 auto;
+}
+
+/* The path takes the free room, so the counts line up at the right end. */
+.omp-edit-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--omp-mono);
+  font-size: var(--omp-tool-font-size);
+  font-weight: normal;
+}
+
+.omp-edit-path > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.omp-edit-path > button:hover {
+  color: var(--omp-link-fg);
+  text-decoration: underline;
+}
+
+.omp-edit-path > button:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+.omp-operation-status[data-tone="error"] {
+  color: var(--omp-error-fg);
+}
+
+.omp-edit-count {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1ch;
+  font-family: var(--omp-mono);
+  font-size: var(--omp-tool-font-size);
+  font-weight: normal;
+}
+
+.omp-edit-count > [data-kind="add"] {
+  color: var(--omp-ok-fg);
+}
+
+.omp-edit-count > [data-kind="del"] {
+  color: var(--omp-error-fg);
+}

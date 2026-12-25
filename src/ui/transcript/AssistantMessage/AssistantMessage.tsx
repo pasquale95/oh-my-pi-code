@@ -335,6 +335,7 @@ export function AssistantMessage({
               subagents={subagents}
               isError={result?.isError}
               approval={toolApprovals?.get(part.id)}
+              onOpenFile={onOpenFile}
               onOpenToolOutput={onOpenToolOutput}
               catalog={catalog}
             />

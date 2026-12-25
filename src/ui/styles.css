@@ -45,6 +45,8 @@
 @import "./transcript/ExpandCollapseButton/ExpandCollapseButton.css";
 @import "./transcript/ThinkingBody/ThinkingBody.css";
 @import "./transcript/ToolIOCard/ToolIOCard.css";
+@import "./transcript/FileDiff/FileDiff.css";
+@import "./transcript/EditCard/EditCard.css";
 @import "./transcript/WorkStep/WorkStep.css";
 @import "./transcript/WorkHead/WorkHead.css";
 @import "./transcript/ToolCard/ToolCard.css";

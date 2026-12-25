@@ -567,5 +567,11 @@
   "Worked for {0}": "工作了 {0}",
   "Show {0} earlier steps": "显示 {0} 个较早步骤",
   "{0} tok": "{0} Token",
-  "{0} this turn": "本轮 {0}"
+  "{0} this turn": "本轮 {0}",
+  "The diff is too large to show.": "差异过大，无法显示。",
+  "{0}, {1} more files": "{0}，另外 {1} 个文件",
+  "Show less": "收起",
+  "{0} more lines": "另外 {0} 行",
+  "Created": "已创建",
+  "Deleted": "已删除"
 }

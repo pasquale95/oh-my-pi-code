@@ -567,5 +567,11 @@
   "Worked for {0}": "{0} gearbeitet",
   "Show {0} earlier steps": "{0} frühere Schritte einblenden",
   "{0} tok": "{0} Token",
-  "{0} this turn": "{0} in dieser Runde"
+  "{0} this turn": "{0} in dieser Runde",
+  "The diff is too large to show.": "Der Diff ist zu groß, um angezeigt zu werden.",
+  "{0}, {1} more files": "{0}, {1} weitere Dateien",
+  "Show less": "Weniger anzeigen",
+  "{0} more lines": "{0} weitere Zeilen",
+  "Created": "Erstellt",
+  "Deleted": "Gelöscht"
 }

@@ -151,17 +151,6 @@ test.each([
     output: ["tab preview", "800×600", "https://example.com/redirected", "Opened browser"],
   },
   {
-    name: "edit",
-    args: {
-      input:
-        "[a.ts#ABCD]\nreplace 1\n-const answer = 1;\n+const answer = 2;\n[b.ts#1234]\nreplace 1\n[b.ts#1234]",
-    },
-    details: { path: "a.ts", diff: "-const answer = 1;\n+const answer = 2;" },
-    text: "Updated a.ts",
-    input: ["replace 1", "1 op"],
-    output: ["-const answer = 1;", "+const answer = 2;"],
-  },
-  {
     name: "goal",
     args: { op: "get" },
     details: { goal: { objective: "Review", status: "active" } },
@@ -220,18 +209,6 @@ test.each([
         expect(visible.textContent).not.toContain("status");
       }
       visible.append(metadata);
-      if (name === "edit") {
-        expect(chips).toContain("2 ops");
-        expect(chips).toContain("+1");
-        expect(chips).toContain("−1");
-        expect(toolInputPreview(element as unknown as HTMLElement, name, args).textContent).toBe(
-          "a.ts\nb.ts",
-        );
-        expect(toolInputPreview(element as unknown as HTMLElement, name).textContent).not.toContain(
-          "replace 1",
-        );
-        expect(metadata.textContent).not.toContain("more");
-      }
       for (const value of input) {
         expect(visible.textContent).not.toContain(value);
       }
@@ -288,61 +265,6 @@ test("separates evaluated cells in copied input", async () => {
 
     // Assert that cells remain separate in copied plain text.
     expect(preview.textContent).toBe("print(1)\nprint(2)");
-  } finally {
-    await window.happyDOM.close();
-  }
-});
-
-test("lists every file of a sloppy edit in the input preview", async () => {
-  // Arrange a sloppy edit that touches two files, with a find line that looks like a header.
-  const window = new Window();
-  try {
-    const element = window.document.createElement("div") as unknown as HTMLElement;
-    const input = [
-      "@@:open src/a.ts",
-      "@@:find",
-      "[src/c.ts]",
-      "@@:rep",
-      "const x = 1;",
-      "@@:open src/b.ts",
-      "@@:find",
-      "return 0;",
-      "@@:rep",
-      "return x;",
-    ].join("\n");
-
-    // Act and assert that only the opened files are listed, in order.
-    expect(toolInputPreview(element, "edit", { input }).textContent).toBe("src/a.ts\nsrc/b.ts");
-  } finally {
-    await window.happyDOM.close();
-  }
-});
-
-test("lists every file of a heredoc-wrapped apply_patch in the input preview", async () => {
-  // Arrange a two-file patch inside the heredoc wrapper omp's parser accepts.
-  const window = new Window();
-  try {
-    const element = window.document.createElement("div") as unknown as HTMLElement;
-    // The parser also accepts an indented Begin marker inside the wrapper.
-    for (const begin of ["*** Begin Patch", "  *** Begin Patch"]) {
-      const input = [
-        "<<'EOF'",
-        begin,
-        "*** Update File: src/a.ts",
-        "@@",
-        "-const x = 0;",
-        "+const x = 1;",
-        "*** Add File: src/b.ts",
-        "+export {};",
-        "*** End Patch",
-        "EOF",
-      ].join("\n");
-
-      // Act and assert that both targets are listed.
-      expect(toolInputPreview(element, "apply_patch", { input }).textContent).toBe(
-        "src/a.ts\nsrc/b.ts",
-      );
-    }
   } finally {
     await window.happyDOM.close();
   }

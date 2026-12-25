@@ -197,16 +197,35 @@ let colorSheet: HTMLStyleElement | undefined;
 let revision = 0;
 const listeners = new Set<() => void>();
 
+/** A piece of code in one color. */
+export interface HighlightedToken {
+  readonly text: string;
+  // The class that carries the color, unless the theme's color is not usable.
+  readonly className: string | undefined;
+}
+
 /**
- * Highlights code with VS Code's grammar for the language and the active editor theme's colors.
- * The result is escaped text in spans whose classes carry the colors, because the
- * sanitizer strips inline styles.
+ * Highlights code like {@link highlightLines}, as escaped text in spans whose classes carry the
+ * colors, because the sanitizer strips inline styles.
  *
  * @param code the source code to highlight
  * @param language a language name or alias that {@link isHighlightable} accepts
  * @returns HTML for the inside of a code element
  */
 export function highlightCode(code: string, language: string): string {
+  return highlightLines(code, language)
+    .map((line) => line.map(tokenHtml).join(""))
+    .join("\n");
+}
+
+/**
+ * Highlights code with VS Code's grammar for the language and the active editor theme's colors.
+ *
+ * @param code the source code to highlight
+ * @param language a language name or alias that {@link isHighlightable} accepts
+ * @returns the colored pieces of each line
+ */
+export function highlightLines(code: string, language: string): HighlightedToken[][] {
   // A malformed editor theme costs only its exact colors: drop its rules and use the fallback.
   let tokens: ThemedToken[][];
   try {
@@ -220,7 +239,12 @@ export function highlightCode(code: string, language: string): string {
     tokens = loadHighlighter().codeToTokens(code, { lang: language, theme: activeTheme() }).tokens;
   }
 
-  return tokens.map((line) => line.map(tokenHtml).join("")).join("\n");
+  return tokens.map((line) =>
+    line.map((token) => ({
+      text: token.content,
+      className: colorClass(token.color, token.fontStyle ?? 0),
+    })),
+  );
 }
 
 /**
@@ -320,17 +344,13 @@ function activeTheme(): string {
 /**
  * Renders one token as escaped text, wrapped in its color class when the color is usable.
  *
- * @param token the themed token
+ * @param token the colored piece of code
  * @returns the token's HTML
  */
-function tokenHtml(token: ThemedToken): string {
-  const text = token.content
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-  const className = colorClass(token.color, token.fontStyle ?? 0);
+function tokenHtml({ text, className }: HighlightedToken): string {
+  const escaped = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-  return className ? `<span class="${className}">${text}</span>` : text;
+  return className ? `<span class="${className}">${escaped}</span>` : escaped;
 }
 
 /**

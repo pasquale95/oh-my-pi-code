@@ -131,6 +131,7 @@ export const MessageRow = memo(function MessageRow({
             isError={message.isError}
             subagents={subagents}
             approval={toolApprovals?.get(message.toolCallId)}
+            onOpenFile={onOpenFile}
             onOpenToolOutput={onOpenToolOutput}
             catalog={catalog}
           />

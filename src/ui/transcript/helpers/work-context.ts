@@ -39,3 +39,6 @@ export const TypingContext = createContext<TypingState | undefined>(undefined);
 
 /** Whether the step around a disclosure shows whole; a disclosure outside a run does. */
 export const StepWholeContext = createContext(true);
+
+/** Whether the disclosure around a body is open, so costly work can wait until the body shows. */
+export const StepOpenContext = createContext(true);

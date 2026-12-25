@@ -9,6 +9,7 @@ import { parseTodoPhases } from "../../../protocol/todo";
 import { AskRecap } from "../../ask/AskRecap/AskRecap";
 import { Icon } from "../../components/Icon/Icon";
 import type { ModelCatalog } from "../../composer/hooks/use-model-name";
+import { EditCard } from "../EditCard/EditCard";
 import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskCard } from "../TaskCard/TaskCard";
 import { TodoCard } from "../TodoCard/TodoCard";
@@ -43,6 +44,7 @@ import { toText } from "../helpers/tool-text";
  * @param approval the pending approval controls rendered inside the card
  * @param subagents workers attached to this tool call
  * @param executionState authoritative activity for a call without a result
+ * @param onOpenFile opens an edited file in the editor
  * @param onOpenToolOutput opens the tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the timeline operation with its tool presentation and approval controls
@@ -58,6 +60,7 @@ export const ToolCard = memo(function ToolCard({
   approval,
   subagents = [],
   executionState = "running",
+  onOpenFile,
   onOpenToolOutput,
   catalog,
 }: {
@@ -71,6 +74,7 @@ export const ToolCard = memo(function ToolCard({
   approval?: ReactNode;
   subagents?: readonly SubagentSnapshot[];
   executionState?: "running" | "pending" | "interrupted";
+  onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
 }): ReactNode {
@@ -163,6 +167,20 @@ export const ToolCard = memo(function ToolCard({
           </>
         );
       }
+      break;
+    case "edit":
+    case "apply_patch":
+      body = (
+        <EditCard
+          args={args}
+          result={normalizedResult ?? partialResult}
+          message={toText(normalizedResult?.content) ?? ""}
+          isSettled={result !== undefined}
+          isError={isError === true}
+          hidden={awaitingApproval}
+          onOpenFile={onOpenFile}
+        />
+      );
       break;
     default: {
       let toolIoIntent: ReactNode = intent;

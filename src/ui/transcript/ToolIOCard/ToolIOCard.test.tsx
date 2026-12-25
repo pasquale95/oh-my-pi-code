@@ -241,18 +241,6 @@ describe("ToolIOCard", () => {
     expect(view.queryByRole("dialog")).toBeNull();
   });
 
-  test("shows Edit input when the file path is supplied by the patch", () => {
-    const view = renderToolIOCard({
-      name: "edit",
-      args: { _input: "[answer.ts#ABCD]\nPUT 1.=1:\n+const answer = 42;" },
-      result: { content: [{ type: "text", text: "Updated answer.ts" }] },
-      running: false,
-    });
-
-    expect(view.container.querySelector<HTMLElement>(".omp-tool-input")?.hidden).toBe(false);
-    expect(view.container.querySelector<HTMLElement>(".omp-tool-output")?.hidden).toBe(false);
-  });
-
   test("rewrites a remote image in rendered tool markdown into a link", async () => {
     // omp's tool-card markdown is built outside the transcript renderer, so the
     // shared rewrite must run on the rendered element, not on its source text.

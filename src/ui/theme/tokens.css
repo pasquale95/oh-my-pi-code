@@ -30,8 +30,8 @@
   /* Marks the selected tab and the focused pane: a thin line with a soft glow fading up from it. */
   --omp-focus-light: linear-gradient(
     to top,
-    var(--omp-focus-border) 1px,
-    color-mix(in srgb, var(--omp-focus-border) 30%, transparent) 1px,
+    var(--omp-focus-border) 1.5px,
+    color-mix(in srgb, var(--omp-focus-border) 30%, transparent) 1.5px,
     color-mix(in srgb, var(--omp-focus-border) 12%, transparent) 6px,
     color-mix(in srgb, var(--omp-focus-border) 4%, transparent) 12px,
     transparent 19px

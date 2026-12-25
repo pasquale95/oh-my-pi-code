@@ -567,5 +567,11 @@
   "Worked for {0}": "{0} 作業しました",
   "Show {0} earlier steps": "以前のステップを {0} 件表示",
   "{0} tok": "{0} トークン",
-  "{0} this turn": "このターン: {0}"
+  "{0} this turn": "このターン: {0}",
+  "The diff is too large to show.": "差分が大きすぎるため表示できません。",
+  "{0}, {1} more files": "{0}、他 {1} 個のファイル",
+  "Show less": "表示を減らす",
+  "{0} more lines": "他 {0} 行",
+  "Created": "作成済み",
+  "Deleted": "削除済み"
 }

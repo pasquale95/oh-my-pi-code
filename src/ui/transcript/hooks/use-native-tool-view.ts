@@ -191,7 +191,7 @@ export function useNativeToolView({
           // Show the compact highlighted input in IN, replacing it only when it changed.
           const input = inputMainRef.current;
           if (input) {
-            const preview = toolInputPreview(element, name, dataRef.current.args);
+            const preview = toolInputPreview(element, name);
             highlightToolInput(preview, name, dataRef.current.args);
             if (!input.firstChild?.isEqualNode(preview)) {
               input.replaceChildren(preview);

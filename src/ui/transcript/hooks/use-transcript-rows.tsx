@@ -219,6 +219,7 @@ function renderLiveTail({
         attention={attentionToolCallIds.has(tool.toolCallId)}
         approval={toolApprovals.get(tool.toolCallId)}
         subagents={snapshot.subagents}
+        onOpenFile={onOpenFile}
         onOpenToolOutput={onOpenToolOutput}
         catalog={catalog}
       />,
