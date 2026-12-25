@@ -8,7 +8,15 @@ import type { SessionEntry } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 import { ThinkingBody } from "../ThinkingBody/ThinkingBody";
+
+// The icon of each notice source.
+const NOTICE_ICONS: Record<NoticeDetails["kind"], string> = {
+  command: "terminal",
+  error: "error",
+  notification: "bell",
+};
 
 /**
  * Names a notice's source for its heading and accessible label.
@@ -48,7 +56,7 @@ export function NoticeEvent({
   const label = noticeLabel(details.kind);
   const tone = details.kind === "error" ? "error" : details.level;
 
-  // Notices open. Command output shows in full; other long notices show the thinking card's five-line window with its expand control.
+  // Notices open. Command output shows in full; other long notices show a five-line window with its expand control.
   return (
     <div
       className="omp-message-row"
@@ -56,10 +64,9 @@ export function NoticeEvent({
       onClick={(event) => handleMarkdownLink(event, onOpenFile)}
     >
       <div className="omp-operation" data-omp-card-state="neutral" data-notice-tone={tone}>
-        <span
-          className="omp-operation-dot"
-          role="img"
-          aria-label={
+        <OperationIcon
+          icon={NOTICE_ICONS[details.kind]}
+          label={
             details.level && details.level !== "info"
               ? l10n.t(
                   "{0}: {1}",

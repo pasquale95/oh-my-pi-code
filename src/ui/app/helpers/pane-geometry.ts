@@ -16,6 +16,8 @@ export interface PaneRect {
 interface LeafGeometry {
   readonly conversationId: string;
   readonly rect: PaneRect;
+  // The split this leaf was opened from, which is the side a new pane slides in from.
+  readonly openedFrom?: DividerGeometry["direction"];
 }
 
 /** The line between the two sides of one split. */
@@ -56,9 +58,9 @@ export function paneGeometry(
   const dividers: DividerGeometry[] = [];
 
   // Visit a node with its rectangle; a split divides it between its two children.
-  const visit = (node: Pane, rect: PaneRect): void => {
+  const visit = (node: Pane, rect: PaneRect, openedFrom?: DividerGeometry["direction"]): void => {
     if (node.kind === "conversation") {
-      leaves.push({ conversationId: node.conversationId, rect });
+      leaves.push({ conversationId: node.conversationId, rect, openedFrom });
 
       return;
     }
@@ -67,11 +69,11 @@ export function paneGeometry(
     if (node.direction === "right") {
       const w = rect.w * ratio;
       visit(node.first, { ...rect, w });
-      visit(node.second, { ...rect, x: rect.x + w, w: rect.w - w });
+      visit(node.second, { ...rect, x: rect.x + w, w: rect.w - w }, "right");
     } else {
       const h = rect.h * ratio;
       visit(node.first, { ...rect, h });
-      visit(node.second, { ...rect, y: rect.y + h, h: rect.h - h });
+      visit(node.second, { ...rect, y: rect.y + h, h: rect.h - h }, "down");
     }
   };
   visit(pane, { x: 0, y: 0, w: 1, h: 1 });

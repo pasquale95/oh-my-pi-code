@@ -9,15 +9,18 @@ import { parseTodoPhases } from "../../../protocol/todo";
 import { AskRecap } from "../../ask/AskRecap/AskRecap";
 import { Icon } from "../../components/Icon/Icon";
 import type { ModelCatalog } from "../../composer/hooks/use-model-name";
+import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskCard } from "../TaskCard/TaskCard";
 import { TodoCard } from "../TodoCard/TodoCard";
 import { ToolIOCard } from "../ToolIOCard/ToolIOCard";
+import { WorkStep } from "../WorkStep/WorkStep";
 import {
   isAwaitingApproval,
   isToolCallDenied,
   toolCardState,
   toolCardStatus,
 } from "../helpers/tool-card-state";
+import { toolIcon } from "../helpers/tool-icons";
 import { toolIntent, toolPresentation } from "../helpers/tool-presentation";
 import { toText } from "../helpers/tool-text";
 
@@ -119,19 +122,23 @@ export const ToolCard = memo(function ToolCard({
 
       body = (
         <div className="omp-todo-snapshot">
-          <details className="omp-tool-details" open={!isError}>
-            <summary className="omp-operation-heading">
-              <span className="omp-tool-name">Todo</span>
-              <span className="omp-tool-intent">{intent}</span>
-              <span className="omp-thinking-chev" aria-hidden />
-              <span className="omp-operation-status">{status}</span>
-            </summary>
+          <StepDetails
+            defaultOpen={!isError}
+            summary={
+              <>
+                <span className="omp-tool-name">Todo</span>
+                <span className="omp-tool-intent">{intent}</span>
+                <span className="omp-operation-status">{status}</span>
+                <span className="omp-thinking-chev" aria-hidden />
+              </>
+            }
+          >
             {result !== undefined ? (
               <pre className="omp-tool-io omp-todo-message">
                 {toText(normalizedResult?.content) || l10n.t("No Todo checklist was returned.")}
               </pre>
             ) : null}
-          </details>
+          </StepDetails>
         </div>
       );
       break;
@@ -183,17 +190,13 @@ export const ToolCard = memo(function ToolCard({
   }
 
   return (
-    <div
-      className="omp-flow-card omp-operation"
-      data-omp-card-state={state}
-      data-tool-call-id={toolCallId}
-      data-tool-name={name}
+    <WorkStep
+      stepKey={toolCallId}
+      icon={toolIcon(name, args)}
+      label={l10n.t("{0}: {1}", presentation.displayName, status)}
+      state={state}
+      toolName={name}
     >
-      <span
-        className="omp-operation-dot"
-        role="img"
-        aria-label={l10n.t("{0}: {1}", presentation.displayName, status)}
-      />
       {body}
       {awaitingApproval ? (
         <div className="omp-tool-approval-header">
@@ -210,7 +213,7 @@ export const ToolCard = memo(function ToolCard({
           {l10n.t("Denied — not executed")}
         </div>
       ) : null}
-    </div>
+    </WorkStep>
   );
 });
 

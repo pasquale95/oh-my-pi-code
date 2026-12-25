@@ -153,6 +153,32 @@ test("splitting and collapsing a tab keeps each surviving conversation mounted w
   expect(inputs().map((input) => input.value)).toEqual(["draft b"]);
 });
 
+test("only a pane added to a tab on screen slides in, once, from the side it opens on", () => {
+  // A restored split shows its panes at once.
+  const { stores } = recordingStores();
+  const restored = oneTab(split(leaf("a"), leaf("b")), "a");
+  deliver(stores, restored, ["a", "b"]);
+  const { container, rerender } = render(<ChatShell layout={restored} stores={stores} />);
+  const slides = () =>
+    [...container.querySelectorAll<HTMLElement>(".omp-pane")].map(
+      (pane) => pane.dataset.slidesFrom,
+    );
+  expect(slides()).toEqual([undefined, undefined]);
+
+  // Splitting the second pane slides only the new one.
+  const divided = oneTab(split(leaf("a"), split(leaf("b"), leaf("c"), { id: "s2" })), "c");
+  deliver(stores, divided, ["c"]);
+  rerender(<ChatShell layout={divided} stores={stores} />);
+  expect(slides()).toEqual([undefined, undefined, "right"]);
+
+  // An animation inside the pane is not the slide; the slide's own end is.
+  const pane = container.querySelectorAll<HTMLElement>(".omp-pane")[2]!;
+  fireEvent.animationEnd(pane.firstElementChild!);
+  expect(slides()[2]).toBe("right");
+  fireEvent.animationEnd(pane);
+  expect(slides()[2]).toBeUndefined();
+});
+
 test("a split tab marks only its focused pane", () => {
   const { stores } = recordingStores();
   const layout = oneTab(split(leaf("a"), leaf("b")), "b");
@@ -163,7 +189,7 @@ test("a split tab marks only its focused pane", () => {
   expect(marks(view.container)).toEqual(["false", "true"]);
   view.unmount();
 
-  // One pane has no frame, so the view looks as it does without splits.
+  // One pane has no mark, so the view looks as it does without splits.
   const alone = oneTab(leaf("a"), "a");
   deliver(stores, alone, []);
   const single = render(<ChatShell layout={alone} stores={stores} />);

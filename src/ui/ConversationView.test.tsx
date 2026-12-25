@@ -1194,7 +1194,7 @@ describe("ConversationView", () => {
     }
   });
 
-  test("text-only streaming updates leave composer and header inputs untouched", () => {
+  test("text-only streaming updates leave composer and header inputs untouched", async () => {
     // Stable session accessors reveal visits without replacing real components.
     let modelReads = 0;
     let contextReads = 0;
@@ -1249,8 +1249,8 @@ describe("ConversationView", () => {
       );
     }
 
-    // The transcript advances without visiting the controls or losing their draft.
-    expect(screen.getByText("A live response completed")).toBeTruthy();
+    // The transcript types the reply out without visiting the controls or losing their draft.
+    expect(await screen.findByText("A live response completed")).toBeTruthy();
     expect(textarea.value).toBe("Keep this draft");
     expect(modelReads).toBe(readsBefore.model);
     expect(contextReads).toBe(readsBefore.context);

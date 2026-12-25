@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PaneScopeContext } from "../../components/hooks/use-pane-events";
 import { ConversationView, type WebviewSettings } from "../../ConversationView";
 import type { HostStore } from "../../state/store";
 import type { PaneRect } from "../helpers/pane-geometry";
-
-// Ratios add up with float error, so a pane this close to the far side touches it.
-const EDGE = 0.999;
 
 /**
  * Moves keyboard focus into a pane that just became its tab's focused pane. The
@@ -43,6 +40,7 @@ function focusInsidePane(root: HTMLElement | null): void {
  * @param rect the pane's place as fractions of the tab's pane area
  * @param focusedId the conversation the host holds as the tab's focused pane
  * @param canClose whether the tab holds more than one pane
+ * @param slidesFrom the side a newly opened pane slides in from, read once when it mounts
  * @returns the positioned pane with its conversation view
  */
 export const PaneLeaf = memo(function PaneLeaf({
@@ -52,6 +50,7 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect,
   focusedId,
   canClose,
+  slidesFrom,
 }: {
   store: HostStore;
   settings: WebviewSettings;
@@ -59,7 +58,10 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect: PaneRect;
   focusedId: string;
   canClose: boolean;
+  slidesFrom?: "right" | "down";
 }): ReactNode {
+  // Forget the side once the pane arrived, or showing a hidden tab again would replay the slide.
+  const [sliding, setSliding] = useState(slidesFrom);
   const root = useRef<HTMLDivElement>(null);
   const focused = focusedId === conversationId;
   const wasFocused = useRef(false);
@@ -97,18 +99,15 @@ export const PaneLeaf = memo(function PaneLeaf({
       className="omp-pane"
       tabIndex={-1}
       data-focused={focused && canClose}
+      data-slides-from={sliding}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) {
+          setSliding(undefined);
+        }
+      }}
       style={{
         left: `${rect.x * 100}%`,
         top: `${rect.y * 100}%`,
-        // Round the frame only where the pane meets a rounded corner of VS Code's view.
-        ["--omp-pane-corners" as string]: [
-          rect.x === 0 && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y + rect.h > EDGE,
-          rect.x === 0 && rect.y + rect.h > EDGE,
-        ]
-          .map((isOuter) => (isOuter ? "var(--omp-view-radius)" : "0"))
-          .join(" "),
         width: `${rect.w * 100}%`,
         height: `${rect.h * 100}%`,
       }}

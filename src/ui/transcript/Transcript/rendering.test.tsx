@@ -70,7 +70,7 @@ test("streaming text does not revisit completed messages", () => {
 });
 
 test("a trailing message without operations leaves the last operation as the last flow child", () => {
-  // The rail ends at the last flow child, so an empty assistant reply must not render a row after it.
+  // The turn drops its trailing gap on the last flow child, so an empty assistant reply must not render a row after it.
   const store = new HostStore();
   store.handleMessage({
     kind: "snapshot",

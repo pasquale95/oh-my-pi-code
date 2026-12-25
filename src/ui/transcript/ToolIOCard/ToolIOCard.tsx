@@ -8,6 +8,7 @@ import { ImageOverlay } from "../../components/ImageOverlay/ImageOverlay";
 import { ExpandCollapseButton } from "../ExpandCollapseButton/ExpandCollapseButton";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
 import { useNativeToolView } from "../hooks/use-native-tool-view";
+import { StepDetails } from "../StepDetails/StepDetails";
 
 /**
  * Renders the expandable card body shared by every tool that has no
@@ -94,13 +95,18 @@ export function ToolIOCard({
   }
 
   return (
-    <details className="omp-tool-details" open={defaultOpen} hidden={hidden}>
-      <summary className="omp-operation-heading">
-        <span className="omp-tool-name">{displayName}</span>
-        <span className="omp-tool-intent">{intent}</span>
-        <span className="omp-tool-metadata" ref={metadataRef} hidden />
-        <span className="omp-thinking-chev" aria-hidden />
-      </summary>
+    <StepDetails
+      defaultOpen={defaultOpen}
+      hidden={hidden}
+      summary={
+        <>
+          <span className="omp-tool-name">{displayName}</span>
+          <span className="omp-tool-intent">{intent}</span>
+          <span className="omp-tool-metadata" ref={metadataRef} hidden />
+          <span className="omp-thinking-chev" aria-hidden />
+        </>
+      }
+    >
       <div className="omp-tool-io">
         <div className="omp-tool-input" hidden={markdownOutput}>
           <span className="omp-tool-label">{l10n.t("IN")}</span>
@@ -186,6 +192,6 @@ export function ToolIOCard({
           onClose={() => setImagePreview(undefined)}
         />
       ) : null}
-    </details>
+    </StepDetails>
   );
 }

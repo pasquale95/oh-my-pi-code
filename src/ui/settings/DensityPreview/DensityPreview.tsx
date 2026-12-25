@@ -3,6 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
+import { OperationIcon } from "../../transcript/OperationIcon/OperationIcon";
 
 /**
  * A small sample conversation that shows the spacing of a transcript density.
@@ -20,22 +21,21 @@ export function DensityPreview({ density }: { density: string }): ReactNode {
           <div className="omp-message-body">{l10n.t("Rename the date helper")}</div>
         </div>
         <div className="omp-turn-flow">
-          <div className="omp-operation" data-omp-card-state="success">
-            <span className="omp-operation-dot" />
+          <div className="omp-operation omp-work-step" data-omp-card-state="success">
+            <OperationIcon icon="file-text" />
             <div className="omp-operation-heading">
               Read
               <span className="omp-operation-status">src/format.ts</span>
             </div>
           </div>
-          <div className="omp-operation" data-omp-card-state="success">
-            <span className="omp-operation-dot" />
+          <div className="omp-operation omp-work-step" data-omp-card-state="success" data-run-end>
+            <OperationIcon icon="edit" />
             <div className="omp-operation-heading">
               Edit
               <span className="omp-operation-status">src/format.ts</span>
             </div>
           </div>
-          <div className="omp-operation" data-omp-card-state="neutral">
-            <span className="omp-operation-dot" />
+          <div className="omp-message-body omp-operation" data-omp-card-state="neutral">
             {l10n.t("Renamed it in two files.")}
           </div>
         </div>
@@ -45,15 +45,14 @@ export function DensityPreview({ density }: { density: string }): ReactNode {
           <div className="omp-message-body">{l10n.t("Run the tests")}</div>
         </div>
         <div className="omp-turn-flow">
-          <div className="omp-operation" data-omp-card-state="success">
-            <span className="omp-operation-dot" />
+          <div className="omp-operation omp-work-step" data-omp-card-state="success" data-run-end>
+            <OperationIcon icon="terminal" />
             <div className="omp-operation-heading">
               Bash
               <span className="omp-operation-status">bun test</span>
             </div>
           </div>
-          <div className="omp-operation" data-omp-card-state="neutral">
-            <span className="omp-operation-dot" />
+          <div className="omp-message-body omp-operation" data-omp-card-state="neutral">
             {l10n.t("All tests pass.")}
           </div>
         </div>

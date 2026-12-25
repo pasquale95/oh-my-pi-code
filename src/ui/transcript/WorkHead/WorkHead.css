@@ -1,0 +1,68 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The head shares the icon column with its steps, so pi stands above their icons. */
+.omp-work-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--omp-operation-line-height);
+  padding-left: var(--omp-icon-column);
+  color: var(--omp-description-fg);
+}
+
+/* A finished run's pi stands still in the text color; a waiting one keeps its accent. */
+.omp-work-pi:not([data-state="walking"]) .omp-walking-pi * {
+  animation: none;
+}
+
+.omp-work-pi[data-state="done"] :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
+  stop-color: var(--omp-description-fg);
+}
+
+.omp-work-label {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.omp-work-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-height: var(--omp-operation-line-height);
+  margin-left: calc(-1 * var(--omp-s1));
+  padding: 0 var(--omp-s1);
+  border: 0;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-description-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.omp-work-toggle:hover {
+  color: var(--omp-fg);
+}
+
+.omp-work-toggle:active {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-work-toggle[aria-expanded="true"] > .omp-thinking-chev {
+  transform: rotate(45deg);
+}
+
+/* The counter starts at the icon column, where the held steps' icons were. */
+.omp-work-more {
+  display: flex;
+  margin-bottom: var(--omp-step-gap);
+  margin-left: 0;
+  padding-left: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.omp-work-more > .codicon {
+  font-size: 14px;
+}

@@ -21,10 +21,25 @@
   display: none;
 }
 
+/* An open thought starts with its text, so its icon alone closes it again. */
 .omp-thinking[open] > summary {
-  margin-bottom: var(--omp-s2);
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: var(--omp-operation-line-height);
+  border-radius: var(--omp-r-sm);
 }
 
-.omp-thinking[open] > summary .omp-thinking-chev {
-  transform: rotate(45deg);
+.omp-thinking[open] > summary > * {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.omp-work-step:has(> .omp-thinking[open] > summary:hover) > .omp-operation-icon {
+  color: var(--omp-fg);
 }

@@ -3,18 +3,17 @@
 
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 
 /**
  * Tells the reader that a compaction or handoff replaced earlier messages, and
- * offers to show or hide them above the messages omp still keeps. It sits on the
- * timeline as a hollow node joined to the first kept message by a dashed line while
- * the history is hidden, and as a regular node and line once it is shown.
+ * offers to show or hide them above the messages omp still keeps.
  *
  * @param count how many earlier messages exist
  * @param expanded whether those messages are currently shown
  * @param disabled whether the transcript cannot be rebuilt right now
  * @param onToggle asks the host to show or hide the earlier messages
- * @returns the timeline node at the top of the transcript
+ * @returns the row above the first kept message
  */
 export function EarlierHistory({
   count,
@@ -38,7 +37,7 @@ export function EarlierHistory({
 
   return (
     <div className="omp-operation omp-earlier-history" data-expanded={expanded}>
-      <span className="omp-operation-dot" aria-hidden />
+      <OperationIcon icon="history" />
       <span>{summary}</span>
       <button
         type="button"

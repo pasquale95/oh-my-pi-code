@@ -10,8 +10,9 @@
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: var(--omp-s2);
   min-width: 0;
+  min-height: var(--omp-operation-line-height);
+  padding-left: var(--omp-icon-column);
   margin-top: calc(-1 * var(--omp-turn-gap));
   color: var(--omp-description-fg);
   font-weight: 600;
@@ -29,38 +30,9 @@
   margin-top: calc(var(--omp-s4) - var(--omp-turn-gap));
 }
 
-.omp-activity-playful {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--omp-s4);
-  min-width: 0;
-  white-space: nowrap;
-}
-
-/* Pi centres on the rail-dot column and spills over the narrow slot, while the
-   word starts at the operation text column, so the first operation replaces the
-   row in place. */
-.omp-activity-glyph {
-  display: inline-flex;
-  justify-content: center;
-  flex: 0 0 8px;
-  width: 8px;
-}
-
-/* Play state is not inherited, so the pause flag reaches every walking part. */
-.omp-activity-glyph[data-paused] * {
-  animation-play-state: paused;
-}
-
-.omp-activity-word {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.omp-activity-cursor {
-  color: var(--omp-bg);
-  background: var(--omp-accent-end);
+/* A blocking request has no walking pi, so its text starts at the edge. */
+.omp-activity[data-running="false"] {
+  padding-left: 0;
 }
 
 .omp-activity-label {
@@ -70,11 +42,12 @@
   white-space: nowrap;
 }
 
-/* Animated text is decorative; a stable working or compaction label remains accessible. */
-.omp-activity-label-hidden {
+/* A run's head already shows the work, so only assistive technology reads this row. */
+.omp-activity[data-in-run] {
   position: absolute;
   width: 1px;
   height: 1px;
-  margin: -1px;
+  min-height: 0;
+  overflow: hidden;
   clip-path: inset(50%);
 }

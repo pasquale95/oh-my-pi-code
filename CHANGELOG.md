@@ -12,6 +12,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Changed
 
+- The agent's steps now read as short lines, each with its tool's icon, under one **Working** head that turns into **Worked for 8.2s**. The newest step shows its whole card until the next one arrives, and longer runs hold their older steps behind a counter you can open.
+- Thinking reads as plain text along a line, with a dot for each new thought, and replies are typed out at a steady pace.
+- A new pane slides in from the side it opens on ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
+- The focused pane has a line under its title bar instead of a frame ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.

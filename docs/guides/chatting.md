@@ -8,6 +8,7 @@ Learn how to open the chat, send a message, and change direction while the agent
 
 - [Send a message](#send-a-message)
 - [While the agent is working](#while-the-agent-is-working)
+- [Follow the agent's work](#follow-the-agents-work)
 
 ## Send a message
 
@@ -92,3 +93,15 @@ Queue a follow-up, send it to the agent right away, or stop the current turn.
 - During a [loop](loops.md#send-a-message-while-it-runs) or a [goal](goals.md#send-a-message-while-it-runs), a message you send to the running agent does not stop the current turn.
 - Queued messages appear above the message box. If one times out, it is not retried automatically.
 - If a search list is open, ++esc++ closes the list first.
+
+## Follow the agent's work
+
+The chat groups what the agent does between two answers, so the conversation stays readable and the details stay one click away.
+
+<!-- RECORDING: agent-work.mp4 | a running turn: steps folding into lines, opening the counter, opening one step -->
+
+- **Working** heads the steps while the agent is on them. Once it answers, the head shows how long the work took.
+- Each step is one line with its tool's icon. Click a line to see the tool's input and output. A red icon means the step failed, and a yellow one means it waits for you.
+- The newest step shows its whole card until the next one arrives. Steps that wait for your approval or answer, and running subagents, always stay open.
+- A long run shows its last steps and a counter such as **+14** for the older ones. Click the counter or the head to show them all, and the head again to fold them.
+- Thinking shows next to its own icon, with a dot for each new thought. Click the icon to close it.

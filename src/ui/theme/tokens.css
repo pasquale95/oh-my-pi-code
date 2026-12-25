@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* VS Code owns surfaces, type, and semantic colors. The conversation rail
-   carries progression; the pi mark and dock accents carry the brand. */
+/* VS Code owns surfaces, type, and semantic colors. Step icons
+   carry progression; the pi mark and dock accents carry the brand. */
 :root {
   --omp-gradient: linear-gradient(90deg, #ed4abf 0%, #9b4dff 50%, #5ad8e6 100%);
   --omp-accent-start: #9b4dff;

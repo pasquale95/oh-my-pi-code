@@ -9,6 +9,8 @@
   flex: 1;
   min-height: 0;
   --omp-turn-gap: var(--omp-s3);
+  --omp-icon-column: 24px;
+  --omp-step-gap: 2px;
   --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
   overflow-y: auto;
   overflow-wrap: anywhere;
@@ -22,6 +24,7 @@
 .omp-transcript.omp-density-compact {
   --omp-operation-gap: var(--omp-s3);
   --omp-turn-gap: var(--omp-s2);
+  --omp-step-gap: 0px;
   padding-top: var(--omp-s2);
 }
 
@@ -33,7 +36,7 @@
   min-width: 0;
 }
 
-/* Turn boundaries leave breathing room without breaking an assistant rail. */
+/* Turn boundaries leave breathing room. */
 .omp-turn {
   flex: 0 0 auto;
   min-width: 0;

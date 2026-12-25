@@ -10,8 +10,9 @@ import { Icon } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
 import { ActivityIndicator } from "../../transcript/ActivityIndicator/ActivityIndicator";
-import { MessageRow } from "../../transcript/MessageRow/MessageRow";
 import { useFollowScroll } from "../../transcript/hooks/use-transcript-scroll";
+import { MessageRow } from "../../transcript/MessageRow/MessageRow";
+import { OperationIcon } from "../../transcript/OperationIcon/OperationIcon";
 import { isTopicRunning, statusLabel, topicTurns, turnMessages } from "../helpers/side-questions";
 
 const NO_TURNS: readonly BtwTurn[] = [];
@@ -101,7 +102,7 @@ function ThreadTurn({
         {ending ? (
           <div className="omp-message-row" data-role="assistant">
             <div className="omp-operation" data-omp-card-state="neutral">
-              <span className="omp-operation-dot" role="img" aria-label={ending} />
+              <OperationIcon icon="circle-slash" />
               <span className="omp-operation-status">{ending}</span>
             </div>
           </div>

@@ -30,7 +30,7 @@ test("divides the area by each split's direction and ratio", () => {
   expect(leaves).toEqual([
     { conversationId: "a", rect: { x: 0, y: 0, w: 0.5, h: 1 } },
     { conversationId: "b", rect: { x: 0.5, y: 0, w: 0.5, h: 0.25 } },
-    { conversationId: "c", rect: { x: 0.5, y: 0.25, w: 0.5, h: 0.75 } },
+    { conversationId: "c", rect: { x: 0.5, y: 0.25, w: 0.5, h: 0.75 }, openedFrom: "down" },
   ]);
   expect(dividers.map(({ splitId, direction }) => [splitId, direction])).toEqual([
     ["outer", "right"],

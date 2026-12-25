@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Tab } from "../../../protocol/webview-messages";
 import type { WebviewSettings } from "../../ConversationView";
 import type { ConversationStores } from "../../state/conversation-stores";
@@ -49,6 +49,12 @@ export function PaneLayout({
   const { leaves, dividers } = paneGeometry(tab.root, override);
   const canClose = leaves.length > 1;
 
+  // Only a pane added to a tab already on screen slides in; a restored tab shows its panes at once.
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+  }, []);
+
   const commit = (splitId: string, ratio: number) => {
     setOverride({ splitId, ratio, committedTab: tab });
     stores.resizePane(tab.id, splitId, ratio);
@@ -56,7 +62,7 @@ export function PaneLayout({
 
   return (
     <div ref={area} className="omp-panes">
-      {leaves.map(({ conversationId, rect }) => {
+      {leaves.map(({ conversationId, rect, openedFrom }) => {
         const store = stores.get(conversationId);
 
         return store ? (
@@ -68,6 +74,7 @@ export function PaneLayout({
             rect={rect}
             focusedId={tab.focusedConversationId}
             canClose={canClose}
+            slidesFrom={isMounted.current ? openedFrom : undefined}
           />
         ) : null;
       })}

@@ -17,6 +17,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * agent's reply, a developer notice, or a tool result left standing
  * alone. The row is the transcript's unit of "one thing said or done".
  *
+ * @param rowKey the row's mounted key, which names its thoughts in the turn's layout
  * @param message the message to render
  * @param toolResults tool results correlated by toolCallId
  * @param toolApprovals pending approval controls keyed by call id
@@ -38,6 +39,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * @returns the rendered message row
  */
 export const MessageRow = memo(function MessageRow({
+  rowKey = "",
   message,
   toolResults,
   toolApprovals,
@@ -55,6 +57,7 @@ export const MessageRow = memo(function MessageRow({
   sender,
   store,
 }: {
+  rowKey?: string;
   message: WireMessage;
   toolResults: ReadonlyMap<string, ToolResultMessage>;
   toolApprovals?: ReadonlyMap<string, ReactNode>;
@@ -91,6 +94,7 @@ export const MessageRow = memo(function MessageRow({
     case "assistant":
       return (
         <AssistantMessage
+          rowKey={rowKey}
           message={message}
           toolResults={toolResults}
           toolApprovals={toolApprovals}

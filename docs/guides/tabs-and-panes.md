@@ -49,7 +49,7 @@ Click **New tab** in the header or run **New Tab** from the Command Palette to s
 
 ![Splitting a tab into panes, each with its own conversation](../assets/videos/panes.mp4)
 
-Click **Split right** or **Split down** in the pane header to start a fresh conversation next to the current one. Click a pane or use the keyboard to focus it. Shortcuts and Command Palette actions apply to the focused pane.
+Click **Split right** or **Split down** in the pane header to start a fresh conversation next to the current one. Click a pane or use the keyboard to focus it; a line under its title bar marks the focused pane. Shortcuts and Command Palette actions apply to the focused pane.
 
 === "![](../assets/apple.svg){ .omp-tab-icon } macOS"
 

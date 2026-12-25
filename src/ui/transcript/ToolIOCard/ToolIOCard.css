@@ -67,11 +67,9 @@
 /* A theme-colored wave marks running headings without animating their input or output. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
-  .omp-operation[data-operation="thinking"][data-omp-card-state="running"]
-    > .omp-thinking
-    > summary
-    > .omp-thinking-label,
-  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] > .omp-thinking-label {
+  .omp-work-label[data-running="true"],
+  .omp-activity-label[data-running="true"],
+  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-label {
     background-image: linear-gradient(
       110deg,
       currentColor 35%,
@@ -350,9 +348,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .omp-operation-dot {
-    animation: none !important;
-  }
   .omp-flow-card .tv-chev,
   .omp-thinking-chev {
     transition: none;

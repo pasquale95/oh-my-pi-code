@@ -12,7 +12,7 @@
   min-width: 0;
 }
 
-/* Notices and reminders share the tool rail and bordered surface without looking like replies. */
+/* Notices and reminders share the icon column and bordered surface without looking like replies. */
 .omp-notice-body {
   padding: var(--omp-s2) var(--omp-s3);
   line-height: 1.5;
@@ -20,18 +20,11 @@
 }
 
 /* Compaction, notices and reminders leave the same breathing room as a
-   completed answer's action row: none has a meta row of its own. The rail
-   stretches through that extra padding so the next dot stays linked. */
+   completed answer's action row: none has a meta row of its own. */
 .omp-message-row[data-role="compaction"],
 .omp-message-row[data-role="notice"],
 .omp-message-row[data-role="developer"] {
   padding-bottom: 22px;
-}
-
-.omp-message-row[data-role="compaction"] .omp-operation::after,
-.omp-message-row[data-role="notice"] .omp-operation::after,
-.omp-message-row[data-role="developer"] .omp-operation::after {
-  bottom: calc(8px - var(--omp-operation-line-height) / 2 - 22px);
 }
 
 .omp-message-meta {

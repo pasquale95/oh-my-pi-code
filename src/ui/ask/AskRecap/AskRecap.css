@@ -21,13 +21,13 @@
 }
 .omp-ask-recap summary {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--omp-s1);
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--omp-s2);
   max-width: 100%;
+  min-height: var(--omp-operation-line-height);
   cursor: pointer;
   list-style: none;
-  line-height: 1.5;
 }
 .omp-ask-recap summary::-webkit-details-marker {
   display: none;

@@ -12,13 +12,18 @@ import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { copyText, formatTime } from "../helpers/message-meta";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
+import { thoughtKey } from "../helpers/work-runs";
+import { useTypedText } from "../hooks/use-typed-text";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 import { ThinkingBody } from "../ThinkingBody/ThinkingBody";
 import { ThinkingDisclosure } from "../ThinkingDisclosure/ThinkingDisclosure";
 import { ToolCard } from "../ToolCard/ToolCard";
+import { WorkStep } from "../WorkStep/WorkStep";
 
 /**
- * Renders a prose part of a reply, with copy and time actions beside the last one.
+ * Renders a prose part of a reply, typed out while it streams, with copy and time actions beside
+ * the last one.
  *
  * @param text the markdown prose of this part
  * @param running whether this part is still receiving content
@@ -46,13 +51,14 @@ function AnswerPart({
   answerTime?: string;
   timestamp: number;
 }): ReactNode {
+  const shown = useTypedText(text, running);
+
   return (
     <div
       className="omp-message-body omp-operation"
       data-omp-card-state={running ? "running" : "neutral"}
     >
-      <span className="omp-operation-dot" role="img" aria-label={l10n.t("Assistant response")} />
-      <MarkdownBlock text={text} />
+      <MarkdownBlock text={shown} />
       {showActions ? (
         <div
           className="omp-message-meta omp-answer-actions"
@@ -85,16 +91,19 @@ function AnswerPart({
 /**
  * Renders a reasoning part of a reply as a disclosure, or a bare label while it is empty.
  *
+ * @param stepKey the thought's key in its turn's layout
  * @param thinking the reasoning text
  * @param running whether this part is still receiving content
  * @param collapseThinking whether collapsed reasoning is hidden
  * @returns the rendered reasoning part
  */
 function ThinkingPart({
+  stepKey,
   thinking,
   running,
   collapseThinking,
 }: {
+  stepKey: string;
   thinking: string;
   running: boolean;
   collapseThinking: boolean;
@@ -102,12 +111,12 @@ function ThinkingPart({
   const { thinkingPreviewLines } = useContext(TranscriptPreferencesContext);
 
   return (
-    <div
-      className="omp-operation"
-      data-omp-card-state={running ? "running" : "neutral"}
-      data-operation="thinking"
+    <WorkStep
+      stepKey={stepKey}
+      icon="thinking"
+      label={l10n.t("Thinking")}
+      state={running ? "running" : "neutral"}
     >
-      <span className="omp-operation-dot" role="img" aria-label={l10n.t("Thinking")} />
       {thinking.trim() ? (
         <ThinkingDisclosure collapseThinking={collapseThinking}>
           <ThinkingBody
@@ -120,7 +129,7 @@ function ThinkingPart({
       ) : (
         <span className="omp-thinking omp-thinking-label">{l10n.t("Thinking")}</span>
       )}
-    </div>
+    </WorkStep>
   );
 }
 
@@ -129,6 +138,7 @@ function ThinkingPart({
  * it did along the way, the tool calls it made and what those tools
  * returned. A streaming reply grows in place as the agent works.
  *
+ * @param rowKey the row's mounted key, which names its thoughts in the turn's layout
  * @param message the assistant message to render
  * @param toolResults tool results correlated by toolCallId
  * @param toolApprovals pending approval controls keyed by call id
@@ -143,6 +153,7 @@ function ThinkingPart({
  * @returns the rendered assistant message
  */
 export function AssistantMessage({
+  rowKey,
   message,
   toolResults,
   toolApprovals,
@@ -155,6 +166,7 @@ export function AssistantMessage({
   onOpenToolOutput,
   catalog,
 }: {
+  rowKey: string;
   message: Extract<WireMessage, { role: "assistant" }>;
   toolResults: ReadonlyMap<string, ToolResultMessage>;
   toolApprovals?: ReadonlyMap<string, ReactNode>;
@@ -178,12 +190,12 @@ export function AssistantMessage({
     [answerText, message.timestamp],
   );
 
-  // A message without operations renders no row, so the rail can find the last operation by position.
+  // A message without operations renders no row, so the flow can find the last operation by position.
   const hasOperation =
     !!message.errorMessage ||
     message.content.some((part) =>
       part.type === "text"
-        ? !!part.text
+        ? !!part.text.trim()
         : part.type === "thinking" || part.type === "redactedThinking" || part.type === "toolCall",
     );
   if (!hasOperation) {
@@ -209,7 +221,7 @@ export function AssistantMessage({
         // Only the final part of a streaming reply is still growing.
         const running = isStreaming && index === message.content.length - 1;
         if (part.type === "text") {
-          return part.text ? (
+          return part.text.trim() ? (
             <AnswerPart
               key={key}
               text={part.text}
@@ -226,6 +238,7 @@ export function AssistantMessage({
           return (
             <ThinkingPart
               key={key}
+              stepKey={thoughtKey(rowKey, index)}
               thinking={part.thinking}
               running={running}
               collapseThinking={collapseThinking}
@@ -234,14 +247,15 @@ export function AssistantMessage({
         }
         if (part.type === "redactedThinking") {
           return (
-            <div key={key} className="omp-operation" data-omp-card-state="neutral">
-              <span
-                className="omp-operation-dot"
-                role="img"
-                aria-label={l10n.t("Thinking redacted")}
-              />
+            <WorkStep
+              key={key}
+              stepKey={thoughtKey(rowKey, index)}
+              icon="thinking"
+              label={l10n.t("Thinking redacted")}
+              state="neutral"
+            >
               <span className="omp-operation-status">{l10n.t("Thinking redacted")}</span>
-            </div>
+            </WorkStep>
           );
         }
         if (part.type === "toolCall") {
@@ -277,16 +291,12 @@ export function AssistantMessage({
       {message.errorMessage ? (
         message.errorMessage === STEER_TAKEOVER_LABEL ? (
           <div className="omp-steering-note omp-operation" data-omp-card-state="neutral">
-            <span className="omp-operation-dot" role="img" aria-label={l10n.t("Steering")} />
-            <Icon name="debug-step-over" /> {l10n.t("Steering...")}
+            <OperationIcon icon="debug-step-over" label={l10n.t("Steering")} />
+            {l10n.t("Steering...")}
           </div>
         ) : (
           <div className="omp-error-fg omp-operation" data-omp-card-state="error">
-            <span
-              className="omp-operation-dot"
-              role="img"
-              aria-label={l10n.t("Assistant: Failed")}
-            />
+            <OperationIcon icon="error" label={l10n.t("Assistant: Failed")} />
             {message.errorMessage}
           </div>
         )

@@ -4,10 +4,8 @@
  */
 
 /* One conversation's place in the pane area. It is a flex column like the page root, so the
-   conversation inside fills it, and it clips what a narrow pane cannot show. VS Code rounds the
-   floating view that holds the webview, and the focus frame follows that curve. */
+   conversation inside fills it, and it clips what a narrow pane cannot show. */
 .omp-pane {
-  --omp-view-radius: var(--vscode-cornerRadius-large, 8px);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -16,20 +14,36 @@
   overflow: hidden;
 }
 
-/* With two or more panes the focused one wears a thin focus-colored frame. The frame is an
-   overlay that ignores the pointer, because the pane's own backgrounds would hide a border. */
-.omp-pane[data-focused="true"]::after {
+/* With two or more panes the focused one marks its title bar like the selected tab. The line lies
+   over the header's own border, so focusing a pane moves nothing. */
+.omp-pane[data-focused="true"] .omp-header::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  border: 1px solid var(--omp-focus-border);
-  border-radius: var(--omp-pane-corners);
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--omp-focus-border);
   pointer-events: none;
 }
 
-/* With a tab strip above, the pane area's top edge is inside the view, not at its corners. */
-.omp-tabstrip ~ .omp-panes .omp-pane[data-focused="true"]::after {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+/* A new pane slides in from the side it opened on. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-pane[data-slides-from] {
+    animation: omp-pane-slide 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .omp-pane[data-slides-from="right"] {
+    --omp-pane-slide-from: 100% 0;
+  }
+
+  .omp-pane[data-slides-from="down"] {
+    --omp-pane-slide-from: 0 100%;
+  }
+}
+
+@keyframes omp-pane-slide {
+  from {
+    translate: var(--omp-pane-slide-from);
+  }
 }

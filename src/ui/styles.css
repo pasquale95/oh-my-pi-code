@@ -39,11 +39,13 @@
 @import "./transcript/TipCarousel/TipCarousel.css";
 @import "./transcript/MessageRow/MessageRow.css";
 @import "./transcript/UserMessage/UserMessage.css";
-@import "./transcript/operation-rail.css";
+@import "./transcript/operations.css";
 @import "./transcript/ThinkingDisclosure/ThinkingDisclosure.css";
 @import "./transcript/ExpandCollapseButton/ExpandCollapseButton.css";
 @import "./transcript/ThinkingBody/ThinkingBody.css";
 @import "./transcript/ToolIOCard/ToolIOCard.css";
+@import "./transcript/WorkStep/WorkStep.css";
+@import "./transcript/WorkHead/WorkHead.css";
 @import "./transcript/ToolCard/ToolCard.css";
 @import "./transcript/TodoCard/TodoCard.css";
 @import "./transcript/TodoPhases/TodoPhases.css";
