@@ -86,8 +86,7 @@ export function NoticeEvent({
             <span className="omp-thinking-chev" aria-hidden />
           </summary>
           <ThinkingBody
-            text={text}
-            running={false}
+            texts={[text]}
             section="notice"
             previewLines={details.kind === "command" ? null : undefined}
           />

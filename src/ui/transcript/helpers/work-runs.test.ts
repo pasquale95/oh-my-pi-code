@@ -3,7 +3,13 @@
 
 import { describe, expect, test } from "bun:test";
 import type { AssistantMessage, ToolResultMessage } from "../../../protocol/omp";
-import { formatWorkTime, layoutWork, messageWorkItems, type WorkItem } from "./work-runs";
+import {
+  formatWorkTime,
+  joinThoughts,
+  layoutWork,
+  messageWorkItems,
+  type WorkItem,
+} from "./work-runs";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -14,7 +20,7 @@ const NONE: ReadonlySet<string> = new Set();
  * @returns one step per key
  */
 function steps(...keys: string[]): WorkItem[] {
-  return keys.map((key) => ({ kind: "step", key, isThought: false, icon: "terminal" }));
+  return keys.map((key) => ({ kind: "step", key, icon: "terminal" }));
 }
 
 /**
@@ -47,6 +53,14 @@ describe("layoutWork", () => {
     });
   });
 
+  test("holds a queued step but never a running one, which stays a line", () => {
+    // Both "a" and "b" lack a result; omp only runs "a".
+    const items = steps("a", "b", "c", "d", "e", "f", "g", "h");
+    const placements = layoutWork(items, true, NONE, new Set(["a"]));
+    expect(placements.get("a")).toMatchObject({ isHeld: false, isWhole: false });
+    expect(placements.get("b")!.isHeld).toBe(true);
+  });
+
   test("shows only the newest step of a live run whole, and none once an answer follows", () => {
     const live = layoutWork(steps("a", "b"), true, NONE);
     expect([live.get("a")!.isWhole, live.get("b")!.isWhole]).toEqual([false, true]);
@@ -60,6 +74,40 @@ describe("layoutWork", () => {
     expect(placements.get("a")!.run.id).toBe("a");
     expect(placements.get("b")).toMatchObject({ isFirst: true, run: { id: "b", isLive: true } });
   });
+});
+
+test("thoughts in a row are one step, and new text changes only their block", () => {
+  const thought = (key: string, text: string): WorkItem => ({
+    kind: "step",
+    key,
+    thought: text,
+    icon: "thinking",
+  });
+  const items = [
+    thought("a", "One"),
+    ...steps("tool"),
+    thought("b", "Two"),
+    thought("c", " "),
+    thought("d", "Thr"),
+  ];
+  expect([...layoutWork(items, true, NONE).keys()]).toEqual(["a", "tool", "b"]);
+
+  const blocks = joinThoughts(items, true, new Set(["d"]));
+  expect([...blocks]).toEqual([
+    ["a", { texts: ["One"], isRunning: false, isNewest: false, isFresh: false }],
+    ["b", { texts: ["Two", "Thr"], isRunning: true, isNewest: true, isFresh: false }],
+  ]);
+
+  // The same items keep the map; more text keeps the block it does not touch.
+  expect(joinThoughts([...items], true, new Set(["d"]), blocks)).toBe(blocks);
+  const grown = joinThoughts(
+    [...items.slice(0, -1), thought("d", "Three")],
+    true,
+    new Set(["d"]),
+    blocks,
+  );
+  expect(grown.get("a")).toBe(blocks.get("a")!);
+  expect(grown.get("b")!.texts).toEqual(["Two", "Three"]);
 });
 
 test("a run spans messages and lasts from its first call to its last result", () => {

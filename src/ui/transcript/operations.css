@@ -45,8 +45,49 @@
   color: var(--omp-description-fg);
 }
 
+/* A running step keeps its size and place; only its color moves between the two accents. */
 .omp-operation[data-omp-card-state="running"] > .omp-operation-icon {
-  color: var(--omp-fg);
+  color: var(--omp-running-from);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .omp-operation[data-omp-card-state="running"] > .omp-operation-icon {
+    animation: omp-icon-colors 1.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes omp-icon-colors {
+  to {
+    color: var(--omp-running-to);
+  }
+}
+
+/* Dots appear one by one after a running label. They keep their room, so nothing beside them moves. */
+.omp-running-dots {
+  display: inline-block;
+}
+
+.omp-running-dots::after {
+  content: "...";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .omp-running-dots {
+    animation: omp-running-dots 1.2s steps(4, jump-none) infinite;
+  }
+}
+
+@keyframes omp-running-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.omp-operation[data-omp-card-state="success"] > .omp-operation-icon {
+  color: var(--omp-ok-fg);
 }
 
 .omp-operation[data-omp-card-state="error"] > .omp-operation-icon {

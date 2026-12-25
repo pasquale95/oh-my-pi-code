@@ -565,5 +565,7 @@
   "Goal: {0}. Tokens used: {1}": "ゴール: {0}。使用トークン: {1}",
   "Worked": "作業完了",
   "Worked for {0}": "{0} 作業しました",
-  "Show {0} earlier steps": "以前のステップを {0} 件表示"
+  "Show {0} earlier steps": "以前のステップを {0} 件表示",
+  "{0} tok": "{0} トークン",
+  "{0} this turn": "このターン: {0}"
 }

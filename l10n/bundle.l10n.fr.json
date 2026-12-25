@@ -565,5 +565,7 @@
   "Goal: {0}. Tokens used: {1}": "Objectif : {0}. Jetons utilisés : {1}",
   "Worked": "Travail terminé",
   "Worked for {0}": "A travaillé pendant {0}",
-  "Show {0} earlier steps": "Afficher {0} étapes précédentes"
+  "Show {0} earlier steps": "Afficher {0} étapes précédentes",
+  "{0} tok": "{0} tokens",
+  "{0} this turn": "{0} pour ce tour"
 }

@@ -28,27 +28,10 @@
   color: var(--omp-description-fg);
 }
 
-/* Thoughts right after each other share one line: the later one shows a dot instead of its icon. */
-.omp-work-step[data-joins-next]::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--omp-operation-line-height) / 2 + 12px);
-  bottom: calc(-1 * var(--omp-operation-line-height) / 2 + 8px);
-  left: 7.5px;
-  width: 1px;
-  background: var(--omp-border);
-}
-
-.omp-work-step[data-joins-previous] > .omp-operation-icon > .codicon {
-  display: none;
-}
-
-.omp-work-step[data-joins-previous] > .omp-operation-icon::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+/* Scrolled thoughts pass behind their icon. */
+.omp-work-step[data-operation="thinking"] > .omp-operation-icon {
+  z-index: 1;
+  background: var(--omp-bg);
 }
 
 /* A card shrinks into its line instead of vanishing. Browsers without these features fold at once. */

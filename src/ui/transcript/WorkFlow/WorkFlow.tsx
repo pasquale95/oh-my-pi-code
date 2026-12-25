@@ -2,8 +2,14 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { WorkContext } from "../helpers/work-context";
-import { isSameWork, layoutWork, type WorkItem } from "../helpers/work-runs";
+import { ThoughtsContext, WorkContext } from "../helpers/work-context";
+import {
+  isSameWork,
+  joinThoughts,
+  layoutWork,
+  type ThoughtBlock,
+  type WorkItem,
+} from "../helpers/work-runs";
 
 /**
  * The operations of one turn. It groups the agent's steps into runs across message boundaries and
@@ -12,6 +18,7 @@ import { isSameWork, layoutWork, type WorkItem } from "../helpers/work-runs";
  *
  * @param items the turn's steps and breaks in display order
  * @param pinned keys of the steps that must stay whole
+ * @param running keys of the steps under way right now, absent for a finished turn
  * @param isActive whether the turn is still running
  * @param isWalking whether the live run's pi walks
  * @param children the turn's rows
@@ -20,12 +27,14 @@ import { isSameWork, layoutWork, type WorkItem } from "../helpers/work-runs";
 export function WorkFlow({
   items,
   pinned,
+  running,
   isActive,
   isWalking,
   children,
 }: {
   items: readonly WorkItem[];
   pinned: ReadonlySet<string>;
+  running?: ReadonlySet<string>;
   isActive: boolean;
   isWalking: boolean;
   children: ReactNode;
@@ -36,7 +45,14 @@ export function WorkFlow({
     stable.current = items;
   }
   const work = stable.current;
-  const placements = useMemo(() => layoutWork(work, isActive, pinned), [work, isActive, pinned]);
+  const placements = useMemo(
+    () => layoutWork(work, isActive, pinned, running),
+    [work, isActive, pinned, running],
+  );
+
+  // Streamed reasoning has its own context, so new text leaves the other steps alone.
+  const thoughts = useRef<ReadonlyMap<string, ThoughtBlock>>(undefined);
+  thoughts.current = joinThoughts(items, isActive, running, thoughts.current);
 
   // Remember which runs the reader opened for as long as the turn is on screen.
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(() => new Set());
@@ -57,7 +73,9 @@ export function WorkFlow({
 
   return (
     <WorkContext value={context}>
-      <div className="omp-turn-flow">{children}</div>
+      <ThoughtsContext value={thoughts.current}>
+        <div className="omp-turn-flow">{children}</div>
+      </ThoughtsContext>
     </WorkContext>
   );
 }

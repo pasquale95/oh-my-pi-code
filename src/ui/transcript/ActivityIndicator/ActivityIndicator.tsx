@@ -121,6 +121,7 @@ export function ActivityIndicator({
       <span className="omp-activity-label" data-running={!isWaiting}>
         {label}
       </span>
+      {!isWaiting ? <span className="omp-running-dots" aria-hidden /> : null}
     </div>
   );
 }

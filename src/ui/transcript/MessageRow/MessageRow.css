@@ -41,13 +41,24 @@
    action group is one level deeper than the meta row, so both levels match. */
 .omp-message-meta > .omp-icon-button,
 .omp-message-actions > .omp-icon-button,
-.omp-answer-actions > time {
+.omp-answer-actions > :is(time, .omp-turn-usage) {
   opacity: 0;
 }
 
-.omp-message-row:hover .omp-message-meta > :is(.omp-icon-button, time),
+/* The turn's totals sit beside the copy control and give way first on a narrow view. */
+.omp-turn-usage {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omp-message-row:hover .omp-message-meta > :is(.omp-icon-button, time, .omp-turn-usage),
 .omp-message-row:hover .omp-message-actions > .omp-icon-button,
-.omp-message-row:has(:focus-visible) .omp-message-meta > :is(.omp-icon-button, time),
+.omp-message-row:has(:focus-visible)
+  .omp-message-meta
+  > :is(.omp-icon-button, time, .omp-turn-usage),
 .omp-message-row:has(:focus-visible) .omp-message-actions > .omp-icon-button {
   opacity: 1;
 }

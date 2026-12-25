@@ -40,9 +40,6 @@ export function WorkStep({
   const [hasFocus, focusProps] = useFocusWithin();
   const isOpen = placement !== undefined && work!.openRuns.has(placement.run.id);
 
-  // A thought continues the line above it only while the thought before it shows.
-  const joinsPrevious = placement?.joinsPrevious && (isOpen || !placement.isPreviousHeld);
-
   return (
     <>
       {placement?.isFirst ? (
@@ -59,8 +56,6 @@ export function WorkStep({
         data-operation={toolName === undefined ? "thinking" : undefined}
         data-tool-call-id={toolName === undefined ? undefined : stepKey}
         data-tool-name={toolName}
-        data-joins-previous={joinsPrevious || undefined}
-        data-joins-next={placement?.joinsNext || undefined}
         data-run-end={placement?.isLast || undefined}
         hidden={placement?.isHeld && !isOpen && !hasFocus}
         {...focusProps}

@@ -27,23 +27,22 @@
   pointer-events: none;
 }
 
-/* A new pane slides in from the side it opened on. */
-@media (prefers-reduced-motion: no-preference) {
-  .omp-pane[data-slides-from] {
-    animation: omp-pane-slide 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  }
+/* While panes move, the sliding one passes under its neighbours, so each covers what is below it. */
+.omp-panes[data-motion] .omp-pane {
+  background: var(--omp-bg);
+}
 
+.omp-panes[data-motion] .omp-pane:not([data-slides-from], [data-slides-to]) {
+  z-index: 1;
+}
+
+/* A new pane starts just past the edge it opens on. */
+@starting-style {
   .omp-pane[data-slides-from="right"] {
-    --omp-pane-slide-from: 100% 0;
+    translate: 100% 0;
   }
 
   .omp-pane[data-slides-from="down"] {
-    --omp-pane-slide-from: 0 100%;
-  }
-}
-
-@keyframes omp-pane-slide {
-  from {
-    translate: var(--omp-pane-slide-from);
+    translate: 0 100%;
   }
 }

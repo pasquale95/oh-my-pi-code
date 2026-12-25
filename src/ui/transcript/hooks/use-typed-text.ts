@@ -35,12 +35,13 @@ export function typedLength(text: string, shown: number, steps: number): number 
  *
  * @param text the text received so far
  * @param running whether the text is still streaming; a started line is typed to its end
+ * @param fromStart whether the text the view mounts with is new too, so it is typed as well
  * @returns the part of the text to show now
  */
-export function useTypedText(text: string, running: boolean): string {
-  const [typed, setTyped] = useState(text);
+export function useTypedText(text: string, running: boolean, fromStart = false): string {
+  const [typed, setTyped] = useState(fromStart ? "" : text);
   const latest = useRef(text);
-  const wasBehind = useRef(false);
+  const wasBehind = useRef(fromStart);
 
   // Only text that continues what is on screen can be typed on.
   const isTyping =

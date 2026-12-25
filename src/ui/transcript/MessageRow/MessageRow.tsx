@@ -28,6 +28,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * @param isStreaming whether this message is currently receiving content
  * @param timestamp the entry's ISO timestamp, when the caller has one —
  * streaming messages do not, and the meta row simply omits the time
+ * @param turnUsage what the run this reply ends took, absent on other messages
  * @param onOpenFile opens a file reference in the editor
  * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
@@ -49,6 +50,7 @@ export const MessageRow = memo(function MessageRow({
   isTurnActive = false,
   isStreaming = false,
   timestamp,
+  turnUsage,
   onOpenFile,
   onOpenToolOutput,
   catalog,
@@ -67,6 +69,7 @@ export const MessageRow = memo(function MessageRow({
   isTurnActive?: boolean;
   isStreaming?: boolean;
   timestamp?: string;
+  turnUsage?: string;
   onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
@@ -103,6 +106,7 @@ export const MessageRow = memo(function MessageRow({
           activeTools={activeTools}
           isTurnActive={isTurnActive}
           isStreaming={isStreaming}
+          turnUsage={turnUsage}
           onOpenFile={onOpenFile}
           onOpenToolOutput={onOpenToolOutput}
           catalog={catalog}

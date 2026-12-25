@@ -69,6 +69,20 @@ test("a /btw prompt sent to the main agent renders as a user message", () => {
   ]);
 });
 
+test("a reply keeps the moment omp finished it, live and rebuilt", () => {
+  const reply = { role: "assistant", content: [], timestamp: 1000, completedAt: 4000 };
+  const store = new TranscriptStore();
+  store.apply({ type: "message_end", message: msg(reply) });
+  expect(store.entries).toMatchObject([{ message: { completedAt: 4000 } }]);
+
+  // A value of another type is dropped instead of reaching the view.
+  store.rehydrate([reply, { ...reply, completedAt: "later" }]);
+  expect(store.entries.map((entry) => entry.type === "message" && entry.message)).toEqual([
+    expect.objectContaining({ completedAt: 4000 }),
+    expect.not.objectContaining({ completedAt: expect.anything() }),
+  ]);
+});
+
 describe("TranscriptStore skills", () => {
   const skillRead = (path: string, text: string, isError = false) => ({
     role: "toolResult",

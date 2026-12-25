@@ -10,6 +10,9 @@
   --omp-accent-start: #9b4dff;
   --omp-accent-end: #5ad8e6;
   --omp-accent-gradient: linear-gradient(90deg, var(--omp-accent-start), var(--omp-accent-end));
+  /* A running step's icon moves between these two colors. */
+  --omp-running-from: var(--omp-accent-start);
+  --omp-running-to: var(--omp-accent-end);
 
   --omp-bg: var(--vscode-sideBar-background);
   --omp-fg: var(--vscode-sideBar-foreground, var(--vscode-foreground));
@@ -78,4 +81,14 @@
   --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);
 
   --omp-mono: var(--vscode-editor-font-family, ui-monospace), Menlo, Monaco, monospace;
+}
+
+/* Cyan fades into light backgrounds, and high contrast themes bring their own accent. */
+.vscode-light {
+  --omp-running-to: var(--omp-focus-border);
+}
+
+:is(.vscode-high-contrast, .vscode-high-contrast-light) {
+  --omp-running-from: var(--omp-focus-border);
+  --omp-running-to: var(--omp-focus-border);
 }

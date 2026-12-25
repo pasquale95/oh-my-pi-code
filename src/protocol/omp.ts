@@ -124,6 +124,16 @@ export type {
   WireUsage,
 } from "@oh-my-pi/pi-wire";
 
+import type { AssistantMessage } from "@oh-my-pi/pi-wire";
+
+/**
+ * A reply with the moment omp finished it, which the shared wire type leaves out.
+ */
+export interface CompletedAssistantMessage extends AssistantMessage {
+  // Epoch milliseconds; absent while the reply streams and in sessions saved before omp stamped it.
+  completedAt?: number;
+}
+
 /**
  * Our own structural Disposable. `vscode.Disposable` is structurally
  * compatible with it, so `context.subscriptions.push(x)` still accepts our

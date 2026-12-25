@@ -15,7 +15,8 @@ import { WorkFlow } from "../WorkFlow/WorkFlow";
 import { groupTranscriptTurns } from "../helpers/group-transcript-turns";
 import { selectRowTools, type RowTools } from "../helpers/select-row-tools";
 import { toolIcon } from "../helpers/tool-icons";
-import { isWorkLive, messageWorkItems, type WorkItem } from "../helpers/work-runs";
+import { turnUsages } from "../helpers/turn-usage";
+import { isWorkLive, messageWorkItems, thoughtKey, type WorkItem } from "../helpers/work-runs";
 import type { TranscriptSnapshot } from "./use-transcript-state";
 import type { TranscriptTools } from "./use-transcript-tools";
 
@@ -325,6 +326,9 @@ export function useTranscriptRows({
     [snapshot.entries, renderedToolCallIds, earlierSplit?.beforeEntryId],
   );
 
+  // What each finished run took, shown under the reply that ends it.
+  const usages = useMemo(() => turnUsages(groupedTurns), [groupedTurns]);
+
   // Reuse historical row elements on text-only updates instead of selecting every row's resources again.
   const turns = useMemo(() => {
     // Echo removal can shift indexes, so locate the saved assistant by its stable reference.
@@ -375,6 +379,7 @@ export function useTranscriptRows({
           collapseThinking={collapseThinking}
           isTurnActive={entry.message.role === "assistant" && isActive}
           timestamp={entry.timestamp}
+          turnUsage={usages.get(entry)}
           onOpenFile={onOpenFile}
           onOpenToolOutput={onOpenToolOutput}
           catalog={catalog}
@@ -421,6 +426,7 @@ export function useTranscriptRows({
     }));
   }, [
     groupedTurns,
+    usages,
     store,
     senders,
     snapshot.entries,
@@ -455,6 +461,23 @@ export function useTranscriptRows({
   ]);
   const pinned = useMemo(() => new Set<string>(JSON.parse(pinnedKey)), [pinnedKey]);
 
+  // Only the last part of the streaming reply is still being written.
+  const previewMessage = message && !streamingRow.current?.entry ? message : undefined;
+  const lastPart = previewMessage?.role === "assistant" ? previewMessage.content.length - 1 : -1;
+  const isThinking =
+    previewMessage?.role === "assistant" && previewMessage.content[lastPart]?.type === "thinking";
+
+  // Output and text arrive all the time, so the set changes only when a step starts or stops.
+  const runningKey = JSON.stringify(
+    isTurnActive
+      ? [
+          ...[...activeTools.keys()].filter((id) => !toolResults.has(id)),
+          ...(isThinking ? [thoughtKey(streamingRow.current!.key, lastPart)] : []),
+        ]
+      : [],
+  );
+  const running = useMemo(() => new Set<string>(JSON.parse(runningKey)), [runningKey]);
+
   // Reuse earlier turn wrappers while only the live tail changes, avoiding repeated history mapping.
   const history = useMemo(
     () =>
@@ -476,7 +499,6 @@ export function useTranscriptRows({
   );
 
   // Keep live and finalized rows in the same keyed child list within the last turn.
-  const previewMessage = message && !streamingRow.current?.entry ? message : undefined;
   const tail = renderLiveTail({
     previewMessage,
     previewKey: streamingRow.current?.key,
@@ -506,7 +528,6 @@ export function useTranscriptRows({
             {
               kind: "step",
               key: tool.toolCallId,
-              isThought: false,
               icon: toolIcon(tool.name, tool.args),
             },
           ],
@@ -524,6 +545,7 @@ export function useTranscriptRows({
     tail,
     items,
     pinned,
+    running,
     isTurnActive,
     isInRun: isWorkLive(items, isTurnActive),
     earlierPlaced,

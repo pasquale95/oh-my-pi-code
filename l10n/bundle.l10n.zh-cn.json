@@ -565,5 +565,7 @@
   "Goal: {0}. Tokens used: {1}": "目标：{0}。已用 token：{1}",
   "Worked": "工作完成",
   "Worked for {0}": "工作了 {0}",
-  "Show {0} earlier steps": "显示 {0} 个较早步骤"
+  "Show {0} earlier steps": "显示 {0} 个较早步骤",
+  "{0} tok": "{0} Token",
+  "{0} this turn": "本轮 {0}"
 }

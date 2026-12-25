@@ -8,12 +8,15 @@ import { toolIcon } from "./tool-icons";
 // Steps a run shows before it holds the older ones back.
 const SHOWN_STEPS = 5;
 
+const NO_STEPS: ReadonlySet<string> = new Set();
+
 /** One tool call or thought of the agent. */
 interface WorkStepItem {
   readonly kind: "step";
   // The tool call id, or the thought's place in its message.
   readonly key: string;
-  readonly isThought: boolean;
+  // The reasoning text, present only for a thought omp lets us read.
+  readonly thought?: string;
   // The codicon that marks the step.
   readonly icon: string;
   // When the step began and ended, in epoch milliseconds, as far as omp says.
@@ -52,11 +55,18 @@ export interface StepPlacement {
   readonly isHeld: boolean;
   // Whether the step shows its whole card instead of one line.
   readonly isWhole: boolean;
-  // Whether this thought continues the thought right before it, and whether that one is held.
-  readonly joinsPrevious: boolean;
-  readonly isPreviousHeld: boolean;
-  // Whether the next step is a thought that continues this one.
-  readonly joinsNext: boolean;
+}
+
+/** Thoughts that follow each other, shown as one step under the key of the first. */
+export interface ThoughtBlock {
+  // The text of each thought, without blank ones.
+  readonly texts: readonly string[];
+  // Whether the last thought is still being written.
+  readonly isRunning: boolean;
+  // Whether it is the newest thing in a running turn, so another thought may still join it.
+  readonly isNewest: boolean;
+  // Whether it appeared while its turn was on screen, rather than being there from the start.
+  readonly isFresh: boolean;
 }
 
 /**
@@ -89,7 +99,6 @@ export function messageWorkItems(
       {
         kind: "step",
         key: message.toolCallId,
-        isThought: false,
         icon: toolIcon(message.toolName, undefined),
         end: message.timestamp,
       },
@@ -105,13 +114,14 @@ export function messageWorkItems(
     switch (part.type) {
       case "text":
         return part.text.trim() ? [{ kind: "break", start }] : [];
-      case "thinking":
       case "redactedThinking":
+        return [{ kind: "step", key: thoughtKey(rowKey, index), icon: "thinking", start }];
+      case "thinking":
         return [
           {
             kind: "step",
             key: thoughtKey(rowKey, index),
-            isThought: true,
+            thought: part.thinking,
             icon: "thinking",
             start,
           },
@@ -121,7 +131,6 @@ export function messageWorkItems(
           {
             kind: "step",
             key: part.id,
-            isThought: false,
             icon: toolIcon(part.name, part.arguments),
             start,
             end: toolResults.get(part.id)?.timestamp,
@@ -139,7 +148,8 @@ export function messageWorkItems(
 }
 
 /**
- * Reports whether two item lists lead to the same runs, so an unchanged turn keeps its layout.
+ * Reports whether two item lists lead to the same runs, so an unchanged turn keeps its layout. A
+ * thought's text may differ, because it never moves a step.
  *
  * @param a one list
  * @param b the other list
@@ -156,12 +166,85 @@ export function isSameWork(a: readonly WorkItem[], b: readonly WorkItem[]): bool
 
       return (
         item.key === other.key &&
+        (item.thought === undefined) === (other.thought === undefined) &&
         item.icon === other.icon &&
         item.start === other.start &&
         item.end === other.end
       );
     })
   );
+}
+
+/**
+ * Reports whether an item is a thought right after another thought.
+ *
+ * @param items the turn's items
+ * @param index the item's position
+ * @returns true when the item belongs to the block of the thought before it
+ */
+function continuesThought(items: readonly WorkItem[], index: number): boolean {
+  const item = items[index];
+  const previous = items[index - 1];
+
+  return (
+    item?.kind === "step" &&
+    item.thought !== undefined &&
+    previous?.kind === "step" &&
+    previous.thought !== undefined
+  );
+}
+
+/**
+ * Joins thoughts that follow each other, also across messages, into blocks. Unchanged blocks keep
+ * their identity, so new text renders only the block it belongs to.
+ *
+ * @param items the turn's items
+ * @param isActive whether the turn is still running
+ * @param running keys of the steps under way right now
+ * @param previous the blocks of the last render
+ * @returns each block by the key of its first thought, or the previous map when nothing changed
+ */
+export function joinThoughts(
+  items: readonly WorkItem[],
+  isActive: boolean,
+  running = NO_STEPS,
+  previous?: ReadonlyMap<string, ThoughtBlock>,
+): ReadonlyMap<string, ThoughtBlock> {
+  const blocks = new Map<string, ThoughtBlock>();
+  let isChanged = false;
+  for (let first = 0; first < items.length; first++) {
+    const item = items[first]!;
+    if (item.kind !== "step" || item.thought === undefined) {
+      continue;
+    }
+
+    // Collect the thoughts up to the next tool call or break.
+    const texts = [item.thought];
+    let last = item;
+    while (continuesThought(items, first + 1)) {
+      last = items[++first] as WorkStepItem;
+      texts.push(last.thought!);
+    }
+    const known = previous?.get(item.key);
+    const block: ThoughtBlock = {
+      texts: texts.filter((text) => text.trim()),
+      isRunning: running.has(last.key),
+      isNewest: isActive && first === items.length - 1,
+      isFresh: known?.isFresh ?? previous !== undefined,
+    };
+
+    // Keep the known block when it says the same.
+    const isSame =
+      known !== undefined &&
+      known.isRunning === block.isRunning &&
+      known.isNewest === block.isNewest &&
+      known.texts.length === block.texts.length &&
+      known.texts.every((text, index) => text === block.texts[index]);
+    isChanged ||= !isSame;
+    blocks.set(item.key, isSame ? known : block);
+  }
+
+  return previous && !isChanged && previous.size === blocks.size ? previous : blocks;
 }
 
 /**
@@ -199,24 +282,30 @@ function runDuration(steps: readonly WorkStepItem[], end: number | undefined): n
 /**
  * Groups a turn's steps into runs and decides how each step shows: the newest step of the live run
  * whole, the last few as lines, and the older ones held behind a counter. A pinned step waits for
- * the user or for its subagents, so it always shows whole.
+ * the user or for its subagents, so it always shows whole. A running step may fold to a line, but is
+ * never held, even when an answer or a notice already ended its run. Thoughts that follow each other
+ * are one step.
  *
  * @param items the turn's items
  * @param isActive whether the turn is still running
  * @param pinned keys of the steps that must stay whole
+ * @param running keys of the steps under way right now
  * @returns each step's placement by key
  */
 export function layoutWork(
   items: readonly WorkItem[],
   isActive: boolean,
   pinned: ReadonlySet<string>,
+  running = NO_STEPS,
 ): ReadonlyMap<string, StepPlacement> {
   const placements = new Map<string, StepPlacement>();
 
   // Close the collected steps into one run and place each of them.
   const place = (steps: readonly WorkStepItem[], end: number | undefined, isLive: boolean) => {
     // One hidden step would take as much room as its counter, so only two or more are held.
-    const older = steps.slice(0, -SHOWN_STEPS).filter((step) => !pinned.has(step.key));
+    const older = steps
+      .slice(0, -SHOWN_STEPS)
+      .filter((step) => !pinned.has(step.key) && !running.has(step.key));
     const run: WorkRun = {
       id: steps[0]!.key,
       held: older.length > 1 ? older : [],
@@ -225,7 +314,6 @@ export function layoutWork(
     };
     const held = new Set(run.held);
     steps.forEach((step, index) => {
-      const previous = steps[index - 1];
       const isLast = index === steps.length - 1;
       placements.set(step.key, {
         run,
@@ -233,17 +321,16 @@ export function layoutWork(
         isLast,
         isHeld: held.has(step),
         isWhole: pinned.has(step.key) || (isLive && isLast),
-        joinsPrevious: step.isThought && previous?.isThought === true,
-        isPreviousHeld: previous !== undefined && held.has(previous),
-        joinsNext: step.isThought && steps[index + 1]?.isThought === true,
       });
     });
   };
 
   // Every break closes the run before it; only a run nothing follows can be live.
   let steps: WorkStepItem[] = [];
-  for (const item of items) {
-    if (item.kind === "step") {
+  for (const [index, item] of items.entries()) {
+    if (continuesThought(items, index)) {
+      steps.push({ ...steps.pop()!, end: item.start });
+    } else if (item.kind === "step") {
       steps.push(item);
     } else if (steps.length > 0) {
       place(steps, item.start, false);

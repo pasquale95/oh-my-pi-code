@@ -12,6 +12,7 @@ import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { copyText, formatTime } from "../helpers/message-meta";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
+import { ThoughtsContext } from "../helpers/work-context";
 import { thoughtKey } from "../helpers/work-runs";
 import { useTypedText } from "../hooks/use-typed-text";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
@@ -32,6 +33,7 @@ import { WorkStep } from "../WorkStep/WorkStep";
  * @param answerText the reply's full prose, copied by the copy action
  * @param answerTime the formatted start time, absent for a reply without prose
  * @param timestamp the message start time in epoch milliseconds
+ * @param turnUsage what the run this reply ends took, absent on other replies
  * @returns the rendered prose part
  */
 function AnswerPart({
@@ -42,6 +44,7 @@ function AnswerPart({
   answerText,
   answerTime,
   timestamp,
+  turnUsage,
 }: {
   text: string;
   running: boolean;
@@ -50,6 +53,7 @@ function AnswerPart({
   answerText: string;
   answerTime?: string;
   timestamp: number;
+  turnUsage?: string;
 }): ReactNode {
   const shown = useTypedText(text, running);
 
@@ -74,6 +78,7 @@ function AnswerPart({
           >
             <Icon name="copy" />
           </button>
+          {turnUsage ? <span className="omp-turn-usage">{turnUsage}</span> : null}
           {answerTime ? (
             <time
               dateTime={new Date(timestamp).toISOString()}
@@ -88,14 +93,19 @@ function AnswerPart({
   );
 }
 
+// Joins the texts of a block for typing; reasoning never holds this character.
+const THOUGHT_SEPARATOR = "\0";
+
 /**
- * Renders a reasoning part of a reply as a disclosure, or a bare label while it is empty.
+ * Renders a reasoning part of a reply as a disclosure, typed out as it arrives, or a bare label
+ * while it is empty. Thoughts that follow each other show together where the first one stands, so
+ * the later ones draw nothing.
  *
  * @param stepKey the thought's key in its turn's layout
  * @param thinking the reasoning text
  * @param running whether this part is still receiving content
  * @param collapseThinking whether collapsed reasoning is hidden
- * @returns the rendered reasoning part
+ * @returns the rendered reasoning part, or null when an earlier thought shows it
  */
 function ThinkingPart({
   stepKey,
@@ -109,19 +119,42 @@ function ThinkingPart({
   collapseThinking: boolean;
 }): ReactNode {
   const { thinkingPreviewLines } = useContext(TranscriptPreferencesContext);
+  const thoughts = useContext(ThoughtsContext);
+  const block = thoughts
+    ? thoughts.get(stepKey)
+    : {
+        texts: thinking.trim() ? [thinking] : [],
+        isRunning: running,
+        isNewest: running,
+        isFresh: false,
+      };
+
+  // Type the block as one text, so a thought starts only after the one before it is written.
+  const typed = useTypedText(
+    block?.texts.join(THOUGHT_SEPARATOR) ?? "",
+    true,
+    block?.isFresh ?? false,
+  );
+  const texts = useMemo(
+    () => typed.split(THOUGHT_SEPARATOR).filter((text) => text.trim()),
+    [typed],
+  );
+  if (!block) {
+    return null;
+  }
 
   return (
     <WorkStep
       stepKey={stepKey}
       icon="thinking"
       label={l10n.t("Thinking")}
-      state={running ? "running" : "neutral"}
+      state={block.isRunning ? "running" : "neutral"}
     >
-      {thinking.trim() ? (
+      {texts.length > 0 ? (
         <ThinkingDisclosure collapseThinking={collapseThinking}>
           <ThinkingBody
-            text={thinking}
-            running={running}
+            texts={texts}
+            isFollowing={block.isNewest}
             section="thinking"
             previewLines={thinkingPreviewLines}
           />
@@ -147,6 +180,7 @@ function ThinkingPart({
  * @param activeTools tool executions in the current turn, keyed by call id
  * @param isTurnActive whether this message belongs to the active user turn
  * @param isStreaming whether this message is currently receiving content
+ * @param turnUsage what the run this reply ends took, absent on other replies
  * @param onOpenFile opens a file reference in the editor
  * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
@@ -162,6 +196,7 @@ export function AssistantMessage({
   activeTools,
   isTurnActive = false,
   isStreaming = false,
+  turnUsage,
   onOpenFile,
   onOpenToolOutput,
   catalog,
@@ -175,6 +210,7 @@ export function AssistantMessage({
   activeTools?: ReadonlyMap<string, ActiveToolSnapshot>;
   isTurnActive?: boolean;
   isStreaming?: boolean;
+  turnUsage?: string;
   onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
@@ -231,6 +267,7 @@ export function AssistantMessage({
               answerText={answerText}
               answerTime={answerTime}
               timestamp={message.timestamp}
+              turnUsage={turnUsage}
             />
           ) : null;
         }

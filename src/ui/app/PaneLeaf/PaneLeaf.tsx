@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { PaneScopeContext } from "../../components/hooks/use-pane-events";
 import { ConversationView, type WebviewSettings } from "../../ConversationView";
 import type { HostStore } from "../../state/store";
-import type { PaneRect } from "../helpers/pane-geometry";
+import type { PaneRect, PaneSide } from "../helpers/pane-geometry";
 
 /**
  * Moves keyboard focus into a pane that just became its tab's focused pane. The
@@ -32,7 +32,8 @@ function focusInsidePane(root: HTMLElement | null): void {
  * split structure around it does, so the conversation inside is never remounted by
  * a split, a close or a resize: its draft and disclosures survive. It positions
  * itself by percentage, scopes page-wide listeners to itself, and reports a
- * deliberate click or focus to the host, once until the host answers.
+ * deliberate click or focus to the host, once until the host answers. A closed pane
+ * takes no input while it slides out.
  *
  * @param store the conversation's host store
  * @param settings display settings applied to the view
@@ -40,7 +41,8 @@ function focusInsidePane(root: HTMLElement | null): void {
  * @param rect the pane's place as fractions of the tab's pane area
  * @param focusedId the conversation the host holds as the tab's focused pane
  * @param canClose whether the tab holds more than one pane
- * @param slidesFrom the side a newly opened pane slides in from, read once when it mounts
+ * @param slidesFrom the side a new pane slides in from, while it does
+ * @param slidesTo the side a closed pane slides out to, absent for an open pane
  * @returns the positioned pane with its conversation view
  */
 export const PaneLeaf = memo(function PaneLeaf({
@@ -51,6 +53,7 @@ export const PaneLeaf = memo(function PaneLeaf({
   focusedId,
   canClose,
   slidesFrom,
+  slidesTo,
 }: {
   store: HostStore;
   settings: WebviewSettings;
@@ -58,10 +61,9 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect: PaneRect;
   focusedId: string;
   canClose: boolean;
-  slidesFrom?: "right" | "down";
+  slidesFrom?: PaneSide;
+  slidesTo?: PaneSide;
 }): ReactNode {
-  // Forget the side once the pane arrived, or showing a hidden tab again would replay the slide.
-  const [sliding, setSliding] = useState(slidesFrom);
   const root = useRef<HTMLDivElement>(null);
   const focused = focusedId === conversationId;
   const wasFocused = useRef(false);
@@ -99,12 +101,9 @@ export const PaneLeaf = memo(function PaneLeaf({
       className="omp-pane"
       tabIndex={-1}
       data-focused={focused && canClose}
-      data-slides-from={sliding}
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget) {
-          setSliding(undefined);
-        }
-      }}
+      data-slides-from={slidesFrom}
+      data-slides-to={slidesTo}
+      inert={slidesTo !== undefined}
       style={{
         left: `${rect.x * 100}%`,
         top: `${rect.y * 100}%`,

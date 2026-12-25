@@ -138,7 +138,7 @@ export const Transcript = memo(function Transcript({
   );
 
   // Shown history ends at the split, so the control sits there; a hidden one stays at the top.
-  const { history, lastTurn, tail, items, pinned, isTurnActive, isInRun, earlierPlaced } =
+  const { history, lastTurn, tail, items, pinned, running, isTurnActive, isInRun, earlierPlaced } =
     useTranscriptRows({
       store,
       snapshot,
@@ -169,7 +169,13 @@ export const Transcript = memo(function Transcript({
     lastTurn.prompt || lastTurn.rows.length || tail.length ? (
       <div className="omp-turn" key={lastTurn.id}>
         {lastTurn.prompt}
-        <WorkFlow items={items} pinned={pinned} isActive={isTurnActive} isWalking={isWalking}>
+        <WorkFlow
+          items={items}
+          pinned={pinned}
+          running={running}
+          isActive={isTurnActive}
+          isWalking={isWalking}
+        >
           {[...lastTurn.rows, ...tail]}
         </WorkFlow>
       </div>

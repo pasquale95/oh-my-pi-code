@@ -37,9 +37,13 @@ export function WorkHead({
     : run.durationMs === undefined
       ? l10n.t("Worked")
       : l10n.t("Worked for {0}", formatWorkTime(run.durationMs));
+  const isRunning = run.isLive && isWalking;
   const text = (
-    <span className="omp-work-label" data-running={run.isLive && isWalking}>
-      {label}
+    <span>
+      <span className="omp-work-label" data-running={isRunning}>
+        {label}
+      </span>
+      {isRunning ? <span className="omp-running-dots" aria-hidden /> : null}
     </span>
   );
   const icons = [...new Set(run.held.map((step) => step.icon))].slice(0, PREVIEW_ICONS);

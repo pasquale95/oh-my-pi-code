@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { createContext } from "react";
-import type { StepPlacement } from "./work-runs";
+import type { StepPlacement, ThoughtBlock } from "./work-runs";
 
 /** What a turn tells the steps mounted inside its messages. */
 interface WorkContextValue {
@@ -18,6 +18,11 @@ interface WorkContextValue {
 
 /** The turn around a step; absent outside a transcript turn, where steps stand on their own. */
 export const WorkContext = createContext<WorkContextValue | undefined>(undefined);
+
+/** The turn's joined thoughts by the key of their first; absent outside a transcript turn. */
+export const ThoughtsContext = createContext<ReadonlyMap<string, ThoughtBlock> | undefined>(
+  undefined,
+);
 
 /** Whether the step around a disclosure shows whole; a disclosure outside a run does. */
 export const StepWholeContext = createContext(true);
