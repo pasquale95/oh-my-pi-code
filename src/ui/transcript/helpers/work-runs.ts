@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import type { ActiveToolSnapshot } from "../../../protocol/host-state";
 import type { ToolResultMessage, WireMessage } from "../../../protocol/omp";
 import { formatDuration } from "../../composer/hooks/use-loop-limit";
+import { startedJobs, waitReport, type WaitReport } from "./background-jobs";
 import { toolIcon } from "./tool-icons";
 
 // Steps a run shows before it holds the older ones back.
@@ -19,6 +21,10 @@ interface WorkStepItem {
   readonly thought?: string;
   // The codicon that marks the step.
   readonly icon: string;
+  // Ids of the background jobs the call started, absent when it started none.
+  readonly jobs?: readonly string[];
+  // What a wait tells about its jobs, absent for every other step and for a failed wait.
+  readonly wait?: WaitReport;
   // When the step began and ended, in epoch milliseconds, as far as omp says.
   readonly start?: number;
   readonly end?: number;
@@ -57,6 +63,15 @@ export interface StepPlacement {
   readonly isWhole: boolean;
 }
 
+/** A turn's items once its waits stand under the steps they belong to. */
+interface FoldedWork {
+  readonly items: readonly WorkItem[];
+  // Keys of the waits another step stands for, which draw nothing themselves.
+  readonly folded: ReadonlySet<string>;
+  // Keys of the steps whose jobs the agent waits for right now.
+  readonly awaited: ReadonlySet<string>;
+}
+
 /** Thoughts that follow each other, shown as one step under the key of the first. */
 export interface ThoughtBlock {
   // The text of each thought, without blank ones.
@@ -65,8 +80,6 @@ export interface ThoughtBlock {
   readonly isRunning: boolean;
   // Whether it is the newest thing in a running turn, so another thought may still join it.
   readonly isNewest: boolean;
-  // Whether it appeared while its turn was on screen, rather than being there from the start.
-  readonly isFresh: boolean;
 }
 
 /**
@@ -86,12 +99,14 @@ export function thoughtKey(rowKey: string, index: number): string {
  * @param rowKey the mounted key of the message row
  * @param message the message to reduce
  * @param toolResults results by tool call id, which say when a call ended
+ * @param activeTools running calls by id, which say what a running wait is for
  * @returns the message's steps and breaks in display order
  */
 export function messageWorkItems(
   rowKey: string,
   message: WireMessage,
   toolResults: ReadonlyMap<string, ToolResultMessage>,
+  activeTools?: ReadonlyMap<string, ActiveToolSnapshot>,
 ): WorkItem[] {
   // A result without its call stands as a step of its own.
   if (message.role === "toolResult") {
@@ -126,16 +141,24 @@ export function messageWorkItems(
             start,
           },
         ];
-      case "toolCall":
+      case "toolCall": {
+        const result = toolResults.get(part.id);
+
         return [
           {
             kind: "step",
             key: part.id,
             icon: toolIcon(part.name, part.arguments),
+            jobs: startedJobs(result),
+            wait:
+              part.name === "wait"
+                ? waitReport(result, activeTools?.get(part.id)?.partialResult)
+                : undefined,
             start,
-            end: toolResults.get(part.id)?.timestamp,
+            end: result?.timestamp,
           },
         ];
+      }
       default:
         return [];
     }
@@ -168,11 +191,71 @@ export function isSameWork(a: readonly WorkItem[], b: readonly WorkItem[]): bool
         item.key === other.key &&
         (item.thought === undefined) === (other.thought === undefined) &&
         item.icon === other.icon &&
+        String(item.jobs) === String(other.jobs) &&
+        String(item.wait?.jobs) === String(other.wait?.jobs) &&
+        item.wait?.isOpen === other.wait?.isOpen &&
         item.start === other.start &&
         item.end === other.end
       );
     })
   );
+}
+
+/**
+ * Puts waits under the steps they belong to. A wait for jobs the tool call before it started is part
+ * of that call, and so is one sent together with the call, unless it is for other jobs. A wait that
+ * brought nothing new gives way to the next one. Thoughts in between do not matter, but an answer does.
+ *
+ * @param items the turn's items
+ * @param pinned keys of the steps that must stay whole, which never fold
+ * @returns the remaining items, with the time of the folded waits added to the steps that stand for them
+ */
+export function foldWaits(items: readonly WorkItem[], pinned: ReadonlySet<string>): FoldedWork {
+  const shown: WorkItem[] = [];
+  const folded = new Set<string>();
+  const awaited = new Set<string>();
+  for (const item of items) {
+    if (item.kind === "break" || !item.wait || pinned.has(item.key)) {
+      shown.push(item);
+      continue;
+    }
+
+    // Look for the call before the wait, past any thoughts.
+    const { jobs, isOpen } = item.wait;
+    const index = shown.findLastIndex(
+      (other) => other.kind === "break" || other.icon !== "thinking",
+    );
+    const previous = shown[index];
+    const call = previous?.kind === "step" ? previous : undefined;
+
+    // The call that started the jobs already shows them; until omp names the jobs, assume they are its own.
+    // A call sent with the wait may not be in the background yet, or may end without going there.
+    const { jobs: started } = call ?? {};
+    const isTogether = !call?.wait && call?.start !== undefined && call.start === item.start;
+    const isOwn =
+      jobs.length > 0
+        ? started !== undefined && jobs.every((id) => started.includes(id))
+        : isOpen && (started !== undefined || isTogether);
+    if (call && isOwn) {
+      shown[index] = { ...call, end: item.end };
+      folded.add(item.key);
+      if (item.end === undefined) {
+        awaited.add(call.key);
+      }
+      continue;
+    }
+
+    // An earlier wait that brought nothing new becomes part of this one.
+    if (call?.wait?.isOpen && call.end !== undefined && !pinned.has(call.key)) {
+      shown.splice(index, 1);
+      folded.add(call.key);
+      shown.push({ ...item, start: call.start });
+    } else {
+      shown.push(item);
+    }
+  }
+
+  return { items: shown, folded, awaited };
 }
 
 /**
@@ -230,7 +313,6 @@ export function joinThoughts(
       texts: texts.filter((text) => text.trim()),
       isRunning: running.has(last.key),
       isNewest: isActive && first === items.length - 1,
-      isFresh: known?.isFresh ?? previous !== undefined,
     };
 
     // Keep the known block when it says the same.

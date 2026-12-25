@@ -37,6 +37,7 @@
 @import "./transcript/WalkingPi/WalkingPi.css";
 @import "./transcript/Transcript/Transcript.css";
 @import "./transcript/TipCarousel/TipCarousel.css";
+@import "./transcript/MarkdownBlock/MarkdownBlock.css";
 @import "./transcript/MessageRow/MessageRow.css";
 @import "./transcript/UserMessage/UserMessage.css";
 @import "./transcript/operations.css";

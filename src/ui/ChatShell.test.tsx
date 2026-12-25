@@ -219,7 +219,7 @@ test("only a pane added to a tab on screen slides in, once, from the side it ope
   await waitFor(() => expect(slides()[2]).toBeUndefined());
 });
 
-test("a split tab marks only its focused pane", () => {
+test("a tab marks only its focused pane, also when it is alone", () => {
   const { stores } = recordingStores();
   const layout = oneTab(split(leaf("a"), leaf("b")), "b");
   deliver(stores, layout, ["a", "b"]);
@@ -229,11 +229,11 @@ test("a split tab marks only its focused pane", () => {
   expect(marks(view.container)).toEqual(["false", "true"]);
   view.unmount();
 
-  // One pane has no mark, so the view looks as it does without splits.
+  // One pane keeps its mark, so the line does not appear and vanish with a split.
   const alone = oneTab(leaf("a"), "a");
   deliver(stores, alone, []);
   const single = render(<ChatShell layout={alone} stores={stores} />);
-  expect(marks(single.container)).toEqual(["false"]);
+  expect(marks(single.container)).toEqual(["true"]);
 });
 
 test("a press in another pane moves focus out of the old composer and reports only once", () => {

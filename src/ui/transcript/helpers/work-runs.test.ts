@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AssistantMessage, ToolResultMessage } from "../../../protocol/omp";
 import {
+  foldWaits,
   formatWorkTime,
   joinThoughts,
   layoutWork,
@@ -76,6 +77,70 @@ describe("layoutWork", () => {
   });
 });
 
+describe("foldWaits", () => {
+  const command: WorkItem = { kind: "step", key: "run", icon: "terminal", jobs: ["j1"], end: 1 };
+  const thought: WorkItem = { kind: "step", key: "t", icon: "thinking", thought: "Hm" };
+  const wait = (key: string, jobs: string[], isOpen = false, end?: number): WorkItem => ({
+    kind: "step",
+    key,
+    icon: "watch",
+    wait: { jobs, isOpen },
+    start: 2,
+    end,
+  });
+  const keys = (items: readonly WorkItem[]) =>
+    items.map((item) => (item.kind === "step" ? item.key : "break"));
+
+  test("a wait belongs to the command just before it, also before omp names its job", () => {
+    for (const running of [wait("w", ["j1"]), wait("w", [], true)]) {
+      const flow = foldWaits([command, thought, running], NONE);
+      expect(keys(flow.items)).toEqual(["run", "t"]);
+      expect([...flow.awaited]).toEqual(["run"]);
+    }
+
+    // The finished wait counts into the command's time.
+    const done = foldWaits([command, wait("w", ["j1"], false, 9)], NONE);
+    expect(done.items).toMatchObject([{ key: "run", end: 9 }]);
+    expect([...done.awaited]).toEqual([]);
+  });
+
+  test("a wait sent together with a command belongs to it before and without a background job", () => {
+    const sent: WorkItem = { kind: "step", key: "run", icon: "terminal", start: 2 };
+    const flow = foldWaits([sent, wait("w", [], true)], NONE);
+    expect(keys(flow.items)).toEqual(["run"]);
+    expect([...flow.awaited]).toEqual(["run"]);
+
+    // The command ended in the foreground, so there was nothing to wait for.
+    const ended = foldWaits([{ ...sent, end: 5 }, wait("w", [], true, 6)], NONE);
+    expect(keys(ended.items)).toEqual(["run"]);
+
+    // A wait for another job, or one sent later, is not the command's.
+    expect(keys(foldWaits([sent, wait("w", ["x"])], NONE).items)).toEqual(["run", "w"]);
+    const earlier = { ...sent, start: 1, end: 1 };
+    expect(keys(foldWaits([earlier, wait("w", [], true)], NONE).items)).toEqual(["run", "w"]);
+  });
+
+  test("a wait for other jobs, after an answer, or that failed keeps its own step", () => {
+    const failed: WorkItem = { kind: "step", key: "w", icon: "watch", end: 9 };
+    expect(keys(foldWaits([command, wait("w", ["j1", "j2"])], NONE).items)).toEqual(["run", "w"]);
+    expect(keys(foldWaits([command, { kind: "break" }, wait("w", ["j1"])], NONE).items)).toEqual([
+      "run",
+      "break",
+      "w",
+    ]);
+    expect(keys(foldWaits([command, failed], NONE).items)).toEqual(["run", "w"]);
+  });
+
+  test("a wait that brought nothing new gives way to the next, one with news stays", () => {
+    const flow = foldWaits(
+      [wait("a", ["x"], true, 3), thought, wait("b", ["x"], false, 4), wait("c", ["y"])],
+      NONE,
+    );
+    expect(keys(flow.items)).toEqual(["t", "b", "c"]);
+    expect([...flow.folded]).toEqual(["a"]);
+  });
+});
+
 test("thoughts in a row are one step, and new text changes only their block", () => {
   const thought = (key: string, text: string): WorkItem => ({
     kind: "step",
@@ -94,8 +159,8 @@ test("thoughts in a row are one step, and new text changes only their block", ()
 
   const blocks = joinThoughts(items, true, new Set(["d"]));
   expect([...blocks]).toEqual([
-    ["a", { texts: ["One"], isRunning: false, isNewest: false, isFresh: false }],
-    ["b", { texts: ["Two", "Thr"], isRunning: true, isNewest: true, isFresh: false }],
+    ["a", { texts: ["One"], isRunning: false, isNewest: false }],
+    ["b", { texts: ["Two", "Thr"], isRunning: true, isNewest: true }],
   ]);
 
   // The same items keep the map; more text keeps the block it does not touch.

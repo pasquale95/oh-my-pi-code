@@ -13,7 +13,9 @@ import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskCard } from "../TaskCard/TaskCard";
 import { TodoCard } from "../TodoCard/TodoCard";
 import { ToolIOCard } from "../ToolIOCard/ToolIOCard";
+import { WaitCard } from "../WaitCard/WaitCard";
 import { WorkStep } from "../WorkStep/WorkStep";
+import { isJobRunning, waitedJobs } from "../helpers/background-jobs";
 import {
   isAwaitingApproval,
   isToolCallDenied,
@@ -80,7 +82,7 @@ export const ToolCard = memo(function ToolCard({
   );
   const taskSubagents =
     name === "task" ? subagents.filter((subagent) => subagent.parentToolCallId === toolCallId) : [];
-  const state = toolCardState(
+  const callState = toolCardState(
     name,
     result,
     isError,
@@ -89,8 +91,14 @@ export const ToolCard = memo(function ToolCard({
     taskSubagents,
     executionState,
   );
+
+  // A wait goes by its only job, whose failure it also shows.
+  const jobs = name === "wait" ? waitedJobs(result ?? partialResult) : [];
+  const onlyJob = jobs.length === 1 ? jobs[0] : undefined;
+  const state = callState === "success" && onlyJob?.status === "failed" ? "error" : callState;
   const status = toolCardStatus(state, name);
   const presentation = toolPresentation(name, args, isError);
+  const displayName = onlyJob?.name ?? presentation.displayName;
   const intent = toolIntent(args, name);
   const todoPhases =
     name === "todo" && !isError && isRecord(result) ? parseTodoPhases(result.details) : undefined;
@@ -162,7 +170,14 @@ export const ToolCard = memo(function ToolCard({
         toolIoIntent = <span className="omp-tool-skill-name">{presentation.skillName}</span>;
       } else if (name === "wait") {
         toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
+        if (jobs.length > 1) {
+          body = <WaitCard title={displayName} status={status} jobs={jobs} />;
+          break;
+        }
       }
+
+      // Output of a command in the background keeps arriving, like that of a running one.
+      const isLiveJob = state === "running" && isJobRunning(result);
       // A result without its call has no arguments, so it offers no input to open.
       const onOpenInput =
         onOpenToolOutput === undefined || args === undefined
@@ -174,11 +189,13 @@ export const ToolCard = memo(function ToolCard({
         <ToolIOCard
           name={name}
           args={args}
-          result={normalizedResult}
-          partialResult={partialResult}
-          running={result === undefined && executionState === "running" && !awaitingApproval}
+          result={isLiveJob ? undefined : normalizedResult}
+          partialResult={isLiveJob ? normalizedResult : partialResult}
+          running={
+            isLiveJob || (result === undefined && executionState === "running" && !awaitingApproval)
+          }
           hidden={awaitingApproval}
-          displayName={presentation.displayName}
+          displayName={displayName}
           defaultOpen={presentation.defaultOpen}
           markdownOutput={presentation.markdownOutput}
           intent={toolIoIntent}
@@ -193,7 +210,7 @@ export const ToolCard = memo(function ToolCard({
     <WorkStep
       stepKey={toolCallId}
       icon={toolIcon(name, args)}
-      label={l10n.t("{0}: {1}", presentation.displayName, status)}
+      label={l10n.t("{0}: {1}", displayName, status)}
       state={state}
       toolName={name}
     >

@@ -100,7 +100,7 @@ export const PaneLeaf = memo(function PaneLeaf({
       ref={root}
       className="omp-pane"
       tabIndex={-1}
-      data-focused={focused && canClose}
+      data-focused={focused}
       data-slides-from={slidesFrom}
       data-slides-to={slidesTo}
       inert={slidesTo !== undefined}

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useContext, useMemo, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { ActiveToolSnapshot, SubagentSnapshot } from "../../../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../../../protocol/host-state";
 import type { ToolResultMessage, WireMessage } from "../../../protocol/omp";
@@ -12,7 +12,7 @@ import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { copyText, formatTime } from "../helpers/message-meta";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
-import { ThoughtsContext } from "../helpers/work-context";
+import { ThoughtsContext, TypingContext } from "../helpers/work-context";
 import { thoughtKey } from "../helpers/work-runs";
 import { useTypedText } from "../hooks/use-typed-text";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
@@ -23,7 +23,21 @@ import { ToolCard } from "../ToolCard/ToolCard";
 import { WorkStep } from "../WorkStep/WorkStep";
 
 /**
- * Renders a prose part of a reply, typed out while it streams, with copy and time actions beside
+ * Tells whether a part of a reply is new to the reader, so it is typed from its first letter. A
+ * part is new when it joins a conversation that is already on screen. Whether the turn still runs
+ * does not matter, because a whole answer often arrives together with the end of its turn.
+ *
+ * @returns the answer at the time the part mounted
+ */
+function useIsNew(): boolean {
+  const typing = useContext(TypingContext);
+  const [isNew] = useState(() => typing?.isShown.current === true);
+
+  return isNew;
+}
+
+/**
+ * Renders a prose part of a reply, typed out as it arrives, with copy and time actions beside
  * the last one.
  *
  * @param text the markdown prose of this part
@@ -55,14 +69,15 @@ function AnswerPart({
   timestamp: number;
   turnUsage?: string;
 }): ReactNode {
-  const shown = useTypedText(text, running);
+  const isNew = useIsNew();
+  const shown = useTypedText(text, isNew || isStreaming, isNew);
 
   return (
     <div
       className="omp-message-body omp-operation"
       data-omp-card-state={running ? "running" : "neutral"}
     >
-      <MarkdownBlock text={shown} />
+      <MarkdownBlock text={shown} isTyping={running || shown.length < text.length} />
       {showActions ? (
         <div
           className="omp-message-meta omp-answer-actions"
@@ -126,15 +141,17 @@ function ThinkingPart({
         texts: thinking.trim() ? [thinking] : [],
         isRunning: running,
         isNewest: running,
-        isFresh: false,
       };
 
-  // Type the block as one text, so a thought starts only after the one before it is written.
-  const typed = useTypedText(
-    block?.texts.join(THOUGHT_SEPARATOR) ?? "",
-    true,
-    block?.isFresh ?? false,
-  );
+  // Follow the preference until the reader opens or closes the reasoning.
+  const [manualOpen, setManualOpen] = useState<boolean>();
+  const isOpen = manualOpen ?? !collapseThinking;
+
+  // Type the block as one text, so a thought starts only after the one before it is written. The
+  // answer waits for it, so closed reasoning, which nobody sees, is written at once.
+  const written = block?.texts.join(THOUGHT_SEPARATOR) ?? "";
+  const typed = useTypedText(written, true, useIsNew(), !isOpen);
+  const isTyping = typed.length < written.length;
   const texts = useMemo(
     () => typed.split(THOUGHT_SEPARATOR).filter((text) => text.trim()),
     [typed],
@@ -151,10 +168,11 @@ function ThinkingPart({
       state={block.isRunning ? "running" : "neutral"}
     >
       {texts.length > 0 ? (
-        <ThinkingDisclosure collapseThinking={collapseThinking}>
+        <ThinkingDisclosure open={isOpen} onToggle={setManualOpen}>
           <ThinkingBody
             texts={texts}
-            isFollowing={block.isNewest}
+            isFollowing={block.isNewest || isTyping}
+            isTyping={block.isRunning || isTyping}
             section="thinking"
             previewLines={thinkingPreviewLines}
           />

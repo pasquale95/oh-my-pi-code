@@ -4,6 +4,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { ThoughtsContext, WorkContext } from "../helpers/work-context";
 import {
+  foldWaits,
   isSameWork,
   joinThoughts,
   layoutWork,
@@ -45,14 +46,26 @@ export function WorkFlow({
     stable.current = items;
   }
   const work = stable.current;
-  const placements = useMemo(
-    () => layoutWork(work, isActive, pinned, running),
-    [work, isActive, pinned, running],
-  );
+  const { placements, folded } = useMemo(() => {
+    const flow = foldWaits(work, pinned);
+
+    // A command the agent waits for stays whole, even with a thought after it.
+    const whole = isActive ? new Set([...pinned, ...flow.awaited]) : pinned;
+
+    return {
+      placements: layoutWork(flow.items, isActive, whole, running),
+      folded: flow.folded,
+    };
+  }, [work, isActive, pinned, running]);
 
   // Streamed reasoning has its own context, so new text leaves the other steps alone.
   const thoughts = useRef<ReadonlyMap<string, ThoughtBlock>>(undefined);
-  thoughts.current = joinThoughts(items, isActive, running, thoughts.current);
+  thoughts.current = joinThoughts(
+    foldWaits(items, pinned).items,
+    isActive,
+    running,
+    thoughts.current,
+  );
 
   // Remember which runs the reader opened for as long as the turn is on screen.
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(() => new Set());
@@ -67,8 +80,8 @@ export function WorkFlow({
     });
   }, []);
   const context = useMemo(
-    () => ({ placements, openRuns, toggleRun, isWalking }),
-    [placements, openRuns, toggleRun, isWalking],
+    () => ({ placements, folded, openRuns, toggleRun, isWalking }),
+    [placements, folded, openRuns, toggleRun, isWalking],
   );
 
   return (

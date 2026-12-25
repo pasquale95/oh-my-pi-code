@@ -178,7 +178,7 @@ test("a tool update does not render a prompt the user can branch from", () => {
   expect(promptReads).toBe(0);
 });
 
-test("text-first streamed reasoning keeps its disclosure through finalization and another turn", () => {
+test("text-first streamed reasoning keeps its disclosure through finalization and another turn", async () => {
   // A tool added after reasoning must not change the original live row's identity.
   const store = new HostStore();
   const prompt = entry({ role: "user", content: "Inspect", timestamp: 0 }, "prompt");
@@ -220,7 +220,7 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
   expect(view.container.querySelectorAll('[data-tool-call-id="inspect"]')).toHaveLength(1);
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
   expect(disclosure.open).toBe(false);
-  expect(view.getByText("A separate completed reply")).toBeTruthy();
+  expect(await view.findByText("A separate completed reply")).toBeTruthy();
 
   // Coalescing can omit the empty preview between consecutive assistant messages.
   act(() => {
@@ -232,7 +232,7 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
       },
     });
   });
-  expect(view.getByText("A new live reply")).toBeTruthy();
+  expect(await view.findByText("A new live reply")).toBeTruthy();
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
 
   // Moving the completed turn into history must retain the same DOM and local state.

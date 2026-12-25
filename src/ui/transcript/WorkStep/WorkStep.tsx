@@ -18,7 +18,7 @@ import { WorkHead } from "../WorkHead/WorkHead";
  * @param state the lifecycle state that colors the icon
  * @param toolName the invoked tool, absent for a thought
  * @param children the step's content
- * @returns the step, after its run's head when it opens the run
+ * @returns the step, after its run's head when it opens the run, or nothing when another step stands for it
  */
 export function WorkStep({
   stepKey,
@@ -39,6 +39,11 @@ export function WorkStep({
   const placement = work?.placements.get(stepKey);
   const [hasFocus, focusProps] = useFocusWithin();
   const isOpen = placement !== undefined && work!.openRuns.has(placement.run.id);
+
+  // The command a wait belongs to, or the wait after it, already shows what it is for.
+  if (work?.folded.has(stepKey)) {
+    return null;
+  }
 
   return (
     <>

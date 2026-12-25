@@ -53,6 +53,11 @@
   text-transform: capitalize;
 }
 
+/* A wait is named after its job, which reads as a sentence. */
+[data-tool-name="wait"] .omp-tool-name {
+  text-transform: none;
+}
+
 /* The intent keeps its space; the chip row beside it gives way first on a narrow view. */
 .omp-tool-intent {
   flex: 1 1 auto;

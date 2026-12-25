@@ -13,10 +13,11 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Changed
 
 - The agent's steps now read as short lines, each with its tool's icon that changes color while the tool runs and turns green when it succeeds, under one **Working** head that turns into **Worked for 8.2s**. The newest step shows its whole card until the next one arrives, and longer runs hold their older steps behind a counter you can open.
-- Thinking reads as plain text along a line, with a dot for each new thought. Thoughts in a row form one block that scrolls and fades where it hides text. Thoughts and replies are typed out at a steady pace.
+- Thinking reads as plain text along a line, with a dot for each new thought. Thoughts in a row form one block that scrolls and fades where it hides text. New thoughts, replies and side answers are typed out one after the other, from the first letter and at an even pace, with a blinking `_` at the end.
+- A command in the background shows its output live and stays marked as running until it ends, instead of turning green at once. Waiting for it no longer adds a step: a wait shows only when it is for something else, named after the job, or as a list of jobs with their state.
 - Point at the answer that ends a turn to see how long the turn took, the tokens it used and what it cost.
 - A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
-- The focused pane has a line under its title bar instead of a frame ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
+- The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.

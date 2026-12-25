@@ -71,6 +71,25 @@ describe("toolCardState", () => {
     expect(toolCardStatus(state, "task")).toBe("Interrupted");
   });
 
+  test("a command in the background runs until its job ends, and never looks finished before", () => {
+    const state = (job: string, executionState: "pending" | "interrupted", name = "bash") =>
+      toolCardState(
+        name,
+        { content: [], details: { async: { state: job } } },
+        false,
+        false,
+        false,
+        [],
+        executionState,
+      );
+    expect(state("running", "pending")).toBe("running");
+    expect(state("completed", "pending")).toBe("success");
+
+    // Once the turn is over nothing says whether the job still runs; a Task goes by its workers.
+    expect(state("running", "interrupted")).toBe("pending");
+    expect(state("running", "pending", "task")).toBe("success");
+  });
+
   test("waits only while an approval has no final result", () => {
     // An approval becomes non-blocking as soon as the result is persisted.
     expect(isAwaitingApproval("approval", undefined)).toBe(true);

@@ -17,13 +17,60 @@ const COPY_BLOCKS = "omp-mermaid, omp-code:not(omp-mermaid omp-code)";
 // A block's own copy control; raw HTML inside a code block may carry other buttons.
 const COPY_BUTTON = ":scope > :is(.omp-code-copy, .omp-mermaid-copy)";
 
+// One full blink, as long as the cursor's animation in the stylesheet.
+const BLINK_MS = 800;
+
+/**
+ * Puts the typing cursor right after the last letter of rendered markdown.
+ *
+ * @param root the block's element
+ * @returns the cursor, or undefined while the block shows no text
+ */
+function addTypingCursor(root: HTMLElement): HTMLElement | undefined {
+  // Find the last text the reader sees; a code block's copy button comes after its text.
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let last: Text | undefined;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.data.trim() && !node.parentElement?.closest("button")) {
+      last = node;
+    }
+  }
+  if (!last) {
+    return undefined;
+  }
+
+  // Typing swaps the text many times a second, so each new cursor joins the blink where it is.
+  const cursor = document.createElement("span");
+  cursor.className = "omp-typing-cursor";
+  cursor.style.animationDelay = `${-(performance.now() % BLINK_MS)}ms`;
+
+  // A formula takes no foreign elements, and the line break that ends a code block stays behind the cursor.
+  const formula = last.parentElement?.closest("omp-math");
+  if (formula) {
+    formula.after(cursor);
+  } else {
+    last.splitText(last.data.trimEnd().length);
+    last.after(cursor);
+  }
+
+  return cursor;
+}
+
 /**
  * Renders text as sanitized markdown inside a single block.
  *
  * @param text the markdown source
+ * @param isTyping whether more text is on its way, which shows a blinking cursor at the end
  * @returns the rendered markdown block
  */
-export function MarkdownBlock({ text }: { text: string }): ReactNode {
+export function MarkdownBlock({
+  text,
+  isTyping = false,
+}: {
+  text: string;
+  isTyping?: boolean;
+}): ReactNode {
   // Render streamed text in the background so a slow parse skips stale text instead of blocking input.
   const deferredText = useDeferredValue(text);
 
@@ -69,6 +116,13 @@ export function MarkdownBlock({ text }: { text: string }): ReactNode {
       block?.querySelector<HTMLElement>(COPY_BUTTON)?.focus({ preventScroll: true });
     }
   }, [html]);
+
+  // Each new HTML drops the cursor, so put it back while text is typed.
+  useLayoutEffect(() => {
+    const cursor = isTyping && container.current ? addTypingCursor(container.current) : undefined;
+
+    return () => cursor?.remove();
+  }, [html, isTyping]);
 
   // biome-ignore lint: sanitized by renderMarkdown (marked + DOMPurify) before it ever reaches innerHTML
   return <div ref={attach} dangerouslySetInnerHTML={html} />;

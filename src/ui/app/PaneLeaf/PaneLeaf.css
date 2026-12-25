@@ -14,16 +14,14 @@
   overflow: hidden;
 }
 
-/* With two or more panes the focused one marks its title bar like the selected tab. The line lies
-   over the header's own border, so focusing a pane moves nothing. */
+/* The focused pane marks its title bar like the selected tab, also when it is the only one, so the
+   line does not come and go as panes open and close. It lies over the header's own border, so
+   focusing a pane moves nothing. */
 .omp-pane[data-focused="true"] .omp-header::after {
   content: "";
   position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  background: var(--omp-focus-border);
+  inset: 0 0 -1px;
+  background: var(--omp-focus-light);
   pointer-events: none;
 }
 

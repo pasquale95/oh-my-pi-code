@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
-import { typedLength, useTypedText } from "./use-typed-text";
+import { typedLength, typingPace, useTypedText } from "./use-typed-text";
+
+test("a burst of any size takes the same time to type, and a short text does not crawl", () => {
+  expect(typingPace(300)).toBeCloseTo(10);
+  expect(typingPace(3000)).toBeCloseTo(100);
+  expect(typingPace(5)).toBe(2);
+});
 
 describe("typedLength", () => {
-  test("types a slow stream steadily, catches up on a burst and never passes the end", () => {
-    expect(typedLength("a".repeat(10), 0, 1)).toBe(3);
-    expect(typedLength("a".repeat(800), 0, 1)).toBe(100);
-    expect(typedLength("abc", 2, 1)).toBe(3);
-  });
-
-  test("a late step shows what the missed ones would have", () => {
-    expect(typedLength("a".repeat(800), 0, 60)).toBeGreaterThan(795);
+  test("always moves on and never passes the end", () => {
+    expect(typedLength("a".repeat(800), 100, 10)).toBe(110);
+    expect(typedLength("a".repeat(800), 100, 0.2)).toBe(101);
+    expect(typedLength("abc", 2, 10)).toBe(3);
   });
 
   test("never cuts an emoji in half", () => {
-    expect(typedLength("ab😀cd", 0, 1)).toBe(4);
+    expect(typedLength("ab😀cd", 0, 3)).toBe(4);
   });
 });
 
@@ -34,8 +36,7 @@ test("types streamed text to its end after the stream stops, and shows replaced 
   expect(view.result.current).toBe("Hello");
   view.rerender({ text: full, running: false });
   expect(view.result.current.length).toBeLessThan(full.length);
-  await act(() => Bun.sleep(1000));
-  expect(view.result.current).toBe(full);
+  await waitFor(() => expect(view.result.current).toBe(full), { timeout: 3000 });
 
   // Other text is not a continuation.
   view.rerender({ text: "Bye", running: true });

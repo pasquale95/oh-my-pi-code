@@ -27,6 +27,15 @@
   --omp-input-fg: var(--vscode-input-foreground);
   --omp-input-border: var(--vscode-input-border, var(--omp-border));
   --omp-focus-border: var(--vscode-focusBorder);
+  /* Marks the selected tab and the focused pane: a thin line with a soft glow fading up from it. */
+  --omp-focus-light: linear-gradient(
+    to top,
+    var(--omp-focus-border) 1px,
+    color-mix(in srgb, var(--omp-focus-border) 30%, transparent) 1px,
+    color-mix(in srgb, var(--omp-focus-border) 12%, transparent) 6px,
+    color-mix(in srgb, var(--omp-focus-border) 4%, transparent) 12px,
+    transparent 19px
+  );
   --omp-error-fg: var(--vscode-errorForeground);
   --omp-warning-fg: var(--vscode-editorWarning-foreground, #cca700);
   --omp-ok-fg: var(--vscode-testing-iconPassed, #3fb950);

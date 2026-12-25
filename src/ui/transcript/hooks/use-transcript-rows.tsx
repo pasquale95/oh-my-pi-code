@@ -12,6 +12,7 @@ import { ModeDivider } from "../ModeDivider/ModeDivider";
 import { NoticeEvent } from "../NoticeEvent/NoticeEvent";
 import { ToolCard } from "../ToolCard/ToolCard";
 import { WorkFlow } from "../WorkFlow/WorkFlow";
+import { isJobRunning } from "../helpers/background-jobs";
 import { groupTranscriptTurns } from "../helpers/group-transcript-turns";
 import { selectRowTools, type RowTools } from "../helpers/select-row-tools";
 import { toolIcon } from "../helpers/tool-icons";
@@ -420,6 +421,7 @@ export function useTranscriptRows({
                 messageRowKey(row.entry.message, row.entry.id),
               row.entry.message,
               toolResults,
+              activeTools,
             )
           : [{ kind: "break" }],
       ),
@@ -467,11 +469,18 @@ export function useTranscriptRows({
   const isThinking =
     previewMessage?.role === "assistant" && previewMessage.content[lastPart]?.type === "thinking";
 
+  // A command that went to the background runs on after its call returned.
+  const runningJobs = useMemo(
+    () => [...toolResults].flatMap(([id, result]) => (isJobRunning(result) ? [id] : [])),
+    [toolResults],
+  );
+
   // Output and text arrive all the time, so the set changes only when a step starts or stops.
   const runningKey = JSON.stringify(
     isTurnActive
       ? [
           ...[...activeTools.keys()].filter((id) => !toolResults.has(id)),
+          ...runningJobs,
           ...(isThinking ? [thoughtKey(streamingRow.current!.key, lastPart)] : []),
         ]
       : [],
@@ -519,7 +528,7 @@ export function useTranscriptRows({
   const items = [
     ...lastTurn.items,
     ...(previewMessage
-      ? messageWorkItems(streamingRow.current!.key, previewMessage, toolResults)
+      ? messageWorkItems(streamingRow.current!.key, previewMessage, toolResults, activeTools)
       : []),
     ...snapshot.activeTools.flatMap((tool): WorkItem[] =>
       toolResults.has(tool.toolCallId) || renderedToolCallIds.has(tool.toolCallId)

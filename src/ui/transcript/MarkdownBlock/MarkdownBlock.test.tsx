@@ -25,6 +25,29 @@ function BlurWhileRendering({ text }: { text: string }): null {
 }
 
 describe("MarkdownBlock", () => {
+  test.each([
+    ["a paragraph", "One word", "One word"],
+    ["a nested list", "- one\n  - two", "two"],
+    ["a code block", "```\nconst a = 1;\n```", "const a = 1;"],
+  ])(
+    "the typing cursor follows the last letter of %s and leaves its text alone",
+    (_, text, end) => {
+      const { container, rerender } = render(<MarkdownBlock text={text} />);
+      const before = container.textContent;
+
+      // The cursor sits right after the last text, before any line break at its end.
+      rerender(<MarkdownBlock text={text} isTyping />);
+      const cursors = container.querySelectorAll(".omp-typing-cursor");
+      expect(cursors).toHaveLength(1);
+      expect(cursors[0]!.previousSibling?.textContent).toBe(end);
+      expect(container.textContent).toBe(before);
+
+      // It goes away with the last letter.
+      rerender(<MarkdownBlock text={text} />);
+      expect(container.querySelector(".omp-typing-cursor")).toBeNull();
+    },
+  );
+
   test("keeps keyboard focus on the Copy code button when streamed prose replaces the HTML", () => {
     // Arrange: a fenced block whose Copy code button has keyboard focus.
     const { container, rerender } = render(<MarkdownBlock text={FENCE} />);

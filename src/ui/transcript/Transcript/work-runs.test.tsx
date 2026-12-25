@@ -161,6 +161,104 @@ test("a running step stays in sight until it stops, even after an answer ends it
   expect(step("a").hidden).toBe(true);
 });
 
+test("a command in the background stays open and running through its wait, which shows no step", () => {
+  const store = new HostStore();
+  const wait = reply("wait");
+  (wait.message as AssistantMessage).content = [
+    { type: "toolCall", id: "wait", name: "wait", arguments: {} },
+  ];
+  const result = (id: string, toolName: string, text: string, details: object): MessageEntry =>
+    ({
+      ...reply(`${id}-result`),
+      message: {
+        role: "toolResult",
+        toolCallId: id,
+        toolName,
+        content: [{ type: "text", text }],
+        details,
+        isError: false,
+        timestamp: 2,
+      },
+    }) as MessageEntry;
+  const job = (state: string) => ({ async: { state, jobId: "j1", type: "bash" } });
+  const started = result("run", "bash", "compiling", job("running"));
+  store.handleMessage({
+    kind: "snapshot",
+    state: readySnapshot({
+      isStreaming: true,
+      entries: [reply("run"), started, wait],
+      activeTools: [{ toolCallId: "wait", name: "wait", args: {} }],
+    }),
+  });
+  const { container } = render(
+    <Transcript store={store} density="comfortable" collapseThinking={false} />,
+  );
+  const step = (id: string) => container.querySelector<HTMLElement>(`[data-tool-call-id="${id}"]`);
+  expect(step("wait")).toBeNull();
+  expect(step("run")!.dataset.ompCardState).toBe("running");
+  expect(step("run")!.querySelector("details")!.open).toBe(true);
+
+  // Another job is not this command's, so the wait takes its own line, named after the job.
+  const waiting = (id: string, intent: string) => ({
+    content: [],
+    details: { jobs: [{ id, type: "bash", status: "running", label: "make", intent }] },
+  });
+  const update = (partialResult: unknown) =>
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: {
+          kind: "activeTools",
+          value: [{ toolCallId: "wait", name: "wait", args: {}, partialResult }],
+        },
+      }),
+    );
+  update(waiting("j2", "Building the site"));
+  expect(step("wait")!.querySelector(".omp-tool-name")!.textContent).toBe("Building the site");
+  update(waiting("j1", "Running the tests"));
+  expect(step("wait")).toBeNull();
+
+  // The job fails: the command turns red although the call itself had returned fine.
+  const failed = result("run", "bash", "1 fail", job("failed"));
+  act(() =>
+    store.handleMessage({
+      kind: "delta",
+      delta: {
+        kind: "entryReplaced",
+        entry: { ...failed, message: { ...failed.message, isError: true } as never },
+      },
+    }),
+  );
+  expect(step("run")!.dataset.ompCardState).toBe("error");
+});
+
+test("a wait for several jobs lists each with its state", () => {
+  const wait = reply("wait");
+  (wait.message as AssistantMessage).content = [
+    { type: "toolCall", id: "wait", name: "wait", arguments: {} },
+  ];
+  const jobs = [
+    { id: "Scout", type: "task", status: "running", label: "Scout" },
+    { id: "j2", type: "bash", status: "cancelled", label: "make", intent: "Building" },
+  ];
+  const { container } = running([], {
+    entries: [wait],
+    activeTools: [
+      {
+        toolCallId: "wait",
+        name: "wait",
+        args: {},
+        partialResult: { content: [], details: { jobs } },
+      },
+    ],
+  });
+  const rows = [...container.querySelectorAll<HTMLElement>(".omp-subagent")];
+  expect(rows.map((row) => [row.textContent!.includes("Scout"), row.dataset.status])).toEqual([
+    [true, "running"],
+    [false, "aborted"],
+  ]);
+});
+
 test("a card that holds keyboard focus folds only after focus leaves it", () => {
   const turn = running(["a", "b"]);
   const copy = turn.step("b").querySelector<HTMLButtonElement>(".omp-tool-copy")!;
@@ -176,6 +274,24 @@ test("a card that holds keyboard focus folds only after focus leaves it", () => 
   act(() => copy.blur());
   expect(turn.card("b").open).toBe(false);
   expect(turn.step("b").hidden).toBe(true);
+});
+
+test("a new reply is typed from its first letter even beside its tool call, one already there is not", async () => {
+  // A turn opened midway shows the reply it holds at once.
+  const line = "I will check the tests before I change anything.";
+  const turn = running([], { entries: [reply("old", line)] });
+  const texts = () =>
+    [...turn.container.querySelectorAll(".omp-message-body")].map((body) => body.textContent);
+  expect(texts()[0]).toContain(line);
+
+  // The next one arrives whole, together with the call it announces.
+  const next = reply("new", line);
+  const call = reply("call").message as AssistantMessage;
+  (next.message as AssistantMessage).content.push(...call.content);
+  turn.append(next);
+  expect(turn.step("call")).not.toBeNull();
+  expect(texts()[1]).not.toContain(line);
+  await waitFor(() => expect(texts()[1]).toContain(line), { timeout: 3000 });
 });
 
 test("a thought that arrives whole with its answer is typed out, one already there is not", async () => {
@@ -213,7 +329,91 @@ test("a thought that arrives whole with its answer is typed out, one already the
     }),
   );
   expect(texts()).toEqual(["Old thought", undefined]);
-  await waitFor(() => expect(texts()).toEqual(["Old thought", "A whole new thought"]));
+
+  // Its answer starts only once the thought is written.
+  const answer = () =>
+    [...container.querySelectorAll(".omp-message-body")].at(-1)!.firstElementChild!.textContent;
+  let startedEarly = false;
+  await waitFor(() => {
+    startedEarly ||= texts()[1] !== "A whole new thought" && answer()?.trim() !== "";
+    expect(answer()?.trim()).toBe("Yes");
+  });
+  expect(startedEarly).toBe(false);
+  expect(texts()).toEqual(["Old thought", "A whole new thought"]);
+});
+
+test("an answer that arrives whole with the end of its turn is typed out", async () => {
+  const store = new HostStore();
+  const state = readySnapshot({ isStreaming: true, entries: [reply("old", "Hi")] });
+  store.handleMessage({ kind: "snapshot", state });
+  const { container } = render(
+    <Transcript store={store} density="comfortable" collapseThinking={false} />,
+  );
+  const answer = () =>
+    [...container.querySelectorAll(".omp-message-body")].at(-1)!.firstElementChild!.textContent;
+
+  // One update brings the text, the end of the reply and the end of the turn.
+  const text = "It means that something is running in that tab.";
+  act(() => {
+    store.handleMessage({
+      kind: "delta",
+      delta: { kind: "streamingMessage", value: reply("new", text).message },
+    });
+    store.handleMessage({ kind: "delta", delta: { kind: "streamingMessage", value: undefined } });
+    store.handleMessage({
+      kind: "delta",
+      delta: { kind: "entriesAppended", entries: [reply("new", text)] },
+    });
+    store.handleMessage({
+      kind: "delta",
+      delta: { kind: "streaming", value: false },
+    });
+  });
+  expect(answer()).not.toContain(text);
+  await waitFor(() => expect(answer()).toContain(text), { timeout: 3000 });
+});
+
+test("closing a thought that is being typed lets its answer start", async () => {
+  // A long thought arrives and starts to be typed.
+  const store = new HostStore();
+  store.handleMessage({
+    kind: "snapshot",
+    state: readySnapshot({ isStreaming: true, entries: [reply("old", "Hi")] }),
+  });
+  const { container } = render(
+    <Transcript store={store} density="comfortable" collapseThinking={false} />,
+  );
+  const thinking = { type: "thinking" as const, thinking: "A long thought. ".repeat(200).trim() };
+  const stream = (content: AssistantMessage["content"]) =>
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: {
+          kind: "streamingMessage",
+          value: { ...(reply("live", "").message as AssistantMessage), content },
+        },
+      }),
+    );
+  stream([thinking]);
+  const thought = () => container.querySelector(".omp-thinking-body")?.textContent?.trim();
+  await waitFor(() => expect(thought()).toBeTruthy());
+  expect(thought()!.length).toBeLessThan(thinking.thinking.length);
+
+  // Closing it writes the rest at once, so an answer that arrives next has nothing to wait for.
+  fireEvent.click(container.querySelector(".omp-thinking summary")!);
+  expect(thought()).toBe(thinking.thinking);
+  stream([thinking, { type: "text", text: "Yes" }]);
+  await waitFor(
+    () =>
+      expect(
+        [...container.querySelectorAll(".omp-message-body")].at(-1)!.firstElementChild!.textContent,
+      ).toContain("Yes"),
+    { timeout: 300 },
+  );
+
+  // Opening it again replays nothing.
+  fireEvent.click(container.querySelector(".omp-thinking summary")!);
+  expect(thought()).toBe(thinking.thinking);
 });
 
 test("consecutive thoughts share one block across messages", async () => {

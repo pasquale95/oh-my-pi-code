@@ -10,7 +10,9 @@ import { Icon } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
 import { ActivityIndicator } from "../../transcript/ActivityIndicator/ActivityIndicator";
+import { TypingContext } from "../../transcript/helpers/work-context";
 import { useFollowScroll } from "../../transcript/hooks/use-transcript-scroll";
+import { useTypingState } from "../../transcript/hooks/use-typing-state";
 import { MessageRow } from "../../transcript/MessageRow/MessageRow";
 import { OperationIcon } from "../../transcript/OperationIcon/OperationIcon";
 import { isTopicRunning, statusLabel, topicTurns, turnMessages } from "../helpers/side-questions";
@@ -161,6 +163,7 @@ export function SideQuestionPopover({
     0,
     turns.length,
   );
+  const typing = useTypingState();
   if (!topic) {
     return null;
   }
@@ -223,13 +226,15 @@ export function SideQuestionPopover({
           className="omp-transcript-content"
           data-activity={running ? "" : undefined}
         >
-          {turns.map((turn, index) => (
-            <ThreadTurn
-              key={index}
-              turn={turn}
-              onSendPrompt={index === turns.length - 1 ? sendPrompt : undefined}
-            />
-          ))}
+          <TypingContext value={typing}>
+            {turns.map((turn, index) => (
+              <ThreadTurn
+                key={index}
+                turn={turn}
+                onSendPrompt={index === turns.length - 1 ? sendPrompt : undefined}
+              />
+            ))}
+          </TypingContext>
         </div>
         {running ? <ActivityIndicator snapshot={RUNNING_ACTIVITY} /> : null}
       </div>

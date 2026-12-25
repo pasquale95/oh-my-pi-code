@@ -18,10 +18,12 @@ import {
   TranscriptPreferencesContext,
   type TranscriptPreferences,
 } from "../helpers/transcript-preferences";
+import { TypingContext } from "../helpers/work-context";
 import { useTranscriptRows } from "../hooks/use-transcript-rows";
 import { useTranscriptScroll } from "../hooks/use-transcript-scroll";
 import { useTranscriptState } from "../hooks/use-transcript-state";
 import { useTranscriptTools } from "../hooks/use-transcript-tools";
+import { useTypingState } from "../hooks/use-typing-state";
 import { TipCarousel } from "../TipCarousel/TipCarousel";
 import { WorkFlow } from "../WorkFlow/WorkFlow";
 
@@ -111,6 +113,8 @@ export const Transcript = memo(function Transcript({
     transcriptRevision,
     sendRevision,
   );
+
+  const typing = useTypingState(transcriptRevision);
 
   // Showing or hiding earlier history keeps the reader where they are.
   const earlierHistory = snapshot.earlierHistory;
@@ -224,7 +228,9 @@ export const Transcript = memo(function Transcript({
             data-activity={showsActivity ? "" : undefined}
           >
             {earlierHistory && !(earlierHistory.expanded && earlierPlaced) ? earlierNode : null}
-            {[...history, lastTurn.earlierBefore ? earlierNode : null, lastTurnElement]}
+            <TypingContext value={typing}>
+              {[...history, lastTurn.earlierBefore ? earlierNode : null, lastTurnElement]}
+            </TypingContext>
           </div>
         )}
         <ApprovalList approvals={tools.unattachedApprovals} store={store} />
