@@ -1,0 +1,146 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The meter lies on the straight part of the composer's top edge, a small gap after
+   the outline of each corner. The dock row around it is not positioned, so it is
+   placed against .omp-composer. It is taller than the line it draws, so the line is
+   easy to point at. */
+.omp-context-meter {
+  --omp-context-line: var(--omp-input-border);
+  container-type: inline-size;
+  position: absolute;
+  top: -4px;
+  left: calc(var(--omp-r-dock) + 2 * var(--omp-s1));
+  right: calc(var(--omp-r-dock) + 2 * var(--omp-s1));
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-description-fg);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* The free part of the line takes a faint shade of the outline's color. */
+.omp-composer:is(:not([data-idle]):focus-within, [data-dictating]) .omp-context-meter {
+  --omp-context-line: color-mix(in srgb, var(--omp-composer-accent) 40%, var(--omp-input-bg));
+}
+
+/* As thin as the outline at rest, and thicker around its middle while pointed at. */
+.omp-context-track {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--omp-context-line);
+  transition: scale 120ms ease-out;
+}
+
+.omp-context-meter:is(:hover, :focus-visible, [aria-expanded="true"]) .omp-context-track {
+  scale: 1 3;
+}
+
+.omp-context-fill {
+  display: block;
+  height: 100%;
+  background: var(--omp-accent-gradient);
+  transition: width 300ms ease-out;
+}
+
+/* A mark is a tick across the line with its icon standing on it. */
+.omp-context-mark {
+  position: absolute;
+  top: 1px;
+  width: 1px;
+  height: 6px;
+  background: currentColor;
+}
+
+.omp-context-mark .codicon {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  translate: -50% 0;
+  /* The space around the icon makes it easier to point at. */
+  padding: 3px 1px 1px;
+  font-size: 11px;
+}
+
+/* The mark under the pointer stands out from the other, which is close to it on a large window. */
+.omp-context-meter:has(.omp-context-mark:hover) .omp-context-mark:not(:hover) {
+  opacity: 0.5;
+}
+
+/* On a large window the two marks are close, so a narrow line keeps only the icon of the second. */
+@container (max-width: 380px) {
+  .omp-context-mark[data-kind="prepare"] .codicon {
+    display: none;
+  }
+}
+
+/* The size of the window would run into the last mark on a narrow line. The tooltip still has it. */
+@container (max-width: 560px) {
+  .omp-context-mark ~ .omp-context-figure .omp-context-window {
+    display: none;
+  }
+}
+
+/* The figure stands above the right end of the line. */
+.omp-context-figure {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 4px + var(--omp-s1));
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--omp-operation-line-height);
+  white-space: nowrap;
+}
+
+.omp-context-meter:is(:hover, [aria-expanded="true"]) {
+  color: var(--omp-fg);
+}
+
+.omp-context-meter[data-hot="true"] {
+  color: var(--omp-warning-fg);
+}
+
+.omp-context-meter[data-hot="true"] .omp-context-fill {
+  background: var(--omp-warning-fg);
+}
+
+.omp-context-meter:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+}
+
+/* The composer keeps one line free above it for the figure. The activity row uses the
+   same line, so nothing moves when the agent starts or stops. */
+.omp-composer:has(.omp-context-meter) {
+  margin-top: calc(var(--omp-operation-line-height) + var(--omp-s1));
+}
+
+.omp-activity:has(+ .omp-composer .omp-context-meter) {
+  margin-bottom: calc(-1 * var(--omp-operation-line-height));
+  padding-right: 100px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-context-track,
+  .omp-context-fill {
+    transition: none;
+  }
+}
+
+/* Forced colors replace every other background, which would hide the line. */
+@media (forced-colors: active) {
+  .omp-context-track {
+    background: GrayText;
+  }
+
+  .omp-context-meter .omp-context-fill {
+    background: Highlight;
+  }
+}

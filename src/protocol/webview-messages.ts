@@ -866,7 +866,7 @@ export type HostCommandName =
 /**
  * The subset of omp's SessionStats the context stats popup renders —
  * mirrored from the RPC type, minus sessionFile/sessionId/premiumRequests/
- * contextUsage (the ring already has contextUsage via the snapshot).
+ * contextUsage (the context meter already has it via the snapshot).
  */
 export interface SessionStatsSummary {
   // Number of user messages in the session.

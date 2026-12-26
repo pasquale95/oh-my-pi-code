@@ -5,7 +5,7 @@ import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
+import { formatTokens } from "../ContextMeter/ContextMeter";
 import { HoverCard, HoverRow } from "../HoverCard/HoverCard";
 import { ModelChipLabel } from "../ModelChipLabel/ModelChipLabel";
 import { ModelPopover } from "../ModelPopover/ModelPopover";

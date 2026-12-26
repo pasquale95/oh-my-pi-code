@@ -5,6 +5,11 @@
 
 /* Context usage and session totals remain distinct within one surface. */
 .omp-context-popover {
+  /* Opens above the figure that toggles it, which stays in view. */
+  --omp-floating-gap: min(
+    calc(var(--omp-operation-line-height) + 2 * var(--omp-s1)),
+    calc(var(--omp-floating-room-size) / 4)
+  );
   left: 0;
   right: 0;
   max-width: none;

@@ -7,7 +7,7 @@ import { isTokenBudget, type Goal } from "../../../protocol/goal";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
+import { formatTokens } from "../ContextMeter/ContextMeter";
 import { StatRow } from "../ContextStatsPopover/ContextStatsPopover";
 import { formatDuration } from "../hooks/use-loop-limit";
 

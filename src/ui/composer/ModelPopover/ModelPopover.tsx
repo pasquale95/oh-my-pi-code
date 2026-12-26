@@ -9,7 +9,7 @@ import { usePopover } from "../../components/hooks/use-popover";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
+import { formatTokens } from "../ContextMeter/ContextMeter";
 import { groupModelsByProvider } from "../helpers/group-models";
 import { providerIconOf, shortModelName, vendorOf } from "../helpers/vendor";
 

@@ -1844,7 +1844,7 @@ test("shows a failure when loading context stats rejects", async () => {
   expect(screen.getByText("Couldn’t load stats.")).toBeTruthy();
 });
 
-test("puts context usage in the dock and opens its stats", () => {
+test("shows context usage on the composer's top edge and opens its stats", () => {
   // Render a session with context usage.
   const store = new HostStore();
   const { container } = render(<ConversationView store={store} />);
@@ -1861,10 +1861,12 @@ test("puts context usage in the dock and opens its stats", () => {
     });
   });
 
-  const ring = container.querySelector(".omp-dock-bar .omp-context-ring");
-  expect(ring).toBeTruthy();
+  // The bar fills to the reported share, and the figure names it with the window size.
+  expect(container.querySelector<HTMLElement>(".omp-context-fill")?.style.width).toBe("25%");
+  const figure = screen.getByRole("button", { name: /tokens used/i });
+  expect(figure.textContent).toBe("25% / 200K");
 
-  fireEvent.click(screen.getByRole("button", { name: /tokens used/i }));
+  fireEvent.click(figure);
   expect(screen.getByRole("dialog", { name: "Context usage" })).toBeTruthy();
 });
 

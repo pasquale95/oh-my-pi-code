@@ -21,7 +21,7 @@
   min-width: 0;
 }
 
-/* The attach button is a bare icon like the context ring, so it costs little width. */
+/* The attach button is a bare icon, so it costs little width. */
 .omp-attach-button {
   display: inline-flex;
   align-items: center;
@@ -46,6 +46,36 @@
 .omp-attach-button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* The round button at the end of the row sends, stops or dictates. */
+.omp-send-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  cursor: pointer;
+}
+
+.omp-send-button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.omp-send-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.omp-send-button[data-action="stop"] {
+  background: var(--omp-error-fg);
+  color: var(--vscode-button-foreground);
 }
 
 /* Every dock button that opens a popover is one chip: a gray surface whose
