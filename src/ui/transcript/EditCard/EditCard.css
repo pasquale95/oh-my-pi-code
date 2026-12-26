@@ -89,9 +89,11 @@ summary.omp-edit-file-row:focus-visible {
   color: var(--omp-error-fg);
 }
 
+/* Centered, because the baseline of the smaller font would make the line taller. */
 .omp-edit-count {
   display: flex;
   flex: 0 0 auto;
+  align-self: center;
   gap: 1ch;
   font-family: var(--omp-mono);
   font-size: var(--omp-tool-font-size);

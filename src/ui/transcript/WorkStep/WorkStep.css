@@ -12,8 +12,9 @@
   padding-bottom: var(--omp-s3);
 }
 
-/* An open card needs room before the next line. */
-.omp-flow-card:not([data-run-end]):has(details[open]) {
+/* An open card needs room before the next line. Rows inside a folded card can stay open, so only
+   the card itself counts. */
+.omp-flow-card:not([data-run-end]):has(:is(.omp-tool-details, .omp-ask-recap)[open]) {
   padding-bottom: var(--omp-s2);
 }
 
