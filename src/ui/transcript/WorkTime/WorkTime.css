@@ -1,0 +1,21 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The line ends its run, so the space before the answer goes after it. */
+.omp-work-time {
+  padding-bottom: var(--omp-s3);
+  color: var(--omp-description-fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The work is over, so pi stands still in the text color. */
+.omp-work-time .omp-walking-pi * {
+  animation: none;
+}
+
+.omp-work-time :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
+  stop-color: var(--omp-description-fg);
+}

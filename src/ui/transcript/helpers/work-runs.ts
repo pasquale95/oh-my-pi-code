@@ -40,7 +40,7 @@ interface WorkBreak {
 /** What a turn shows, reduced to what decides its runs. */
 export type WorkItem = WorkStepItem | WorkBreak;
 
-/** Consecutive steps that share one head. */
+/** Consecutive steps that share one counter and one time. */
 export interface WorkRun {
   // The first step's key, which stays the same while the run grows.
   readonly id: string;

@@ -48,7 +48,8 @@
 @import "./transcript/FileDiff/FileDiff.css";
 @import "./transcript/EditCard/EditCard.css";
 @import "./transcript/WorkStep/WorkStep.css";
-@import "./transcript/WorkHead/WorkHead.css";
+@import "./transcript/WorkTime/WorkTime.css";
+@import "./transcript/HeldSteps/HeldSteps.css";
 @import "./transcript/ToolCard/ToolCard.css";
 @import "./transcript/TodoCard/TodoCard.css";
 @import "./transcript/TodoPhases/TodoPhases.css";

@@ -2,15 +2,17 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { useContext, type ReactNode } from "react";
+import { HeldSteps } from "../HeldSteps/HeldSteps";
 import { StepWholeContext, WorkContext } from "../helpers/work-context";
 import { useFocusWithin } from "../hooks/use-focus-within";
 import { OperationIcon } from "../OperationIcon/OperationIcon";
-import { WorkHead } from "../WorkHead/WorkHead";
+import { WorkTime } from "../WorkTime/WorkTime";
 
 /**
  * One step of the agent's work: a tool call or a thought, marked by its icon. The first step of a
- * run also draws the run's head. A held step stays mounted while hidden, so its disclosures, output
- * and scroll offsets survive, and a step that holds keyboard focus is never hidden.
+ * run also draws the counter of held steps, and the last one the time a finished run took. A held
+ * step stays mounted while hidden, so its disclosures, output and scroll offsets survive, and a step
+ * that holds keyboard focus is never hidden.
  *
  * @param stepKey the step's key in its turn's layout
  * @param icon the step's codicon
@@ -18,7 +20,7 @@ import { WorkHead } from "../WorkHead/WorkHead";
  * @param state the lifecycle state that colors the icon
  * @param toolName the invoked tool, absent for a thought
  * @param children the step's content
- * @returns the step, after its run's head when it opens the run, or nothing when another step stands for it
+ * @returns the step with what its place in the run adds, or nothing when another step stands for it
  */
 export function WorkStep({
   stepKey,
@@ -47,9 +49,9 @@ export function WorkStep({
 
   return (
     <>
-      {placement?.isFirst ? (
-        <WorkHead
-          run={placement.run}
+      {placement?.isFirst && placement.run.held.length > 0 ? (
+        <HeldSteps
+          steps={placement.run.held}
           isOpen={isOpen}
           onToggle={() => work!.toggleRun(placement.run.id)}
         />
@@ -60,13 +62,15 @@ export function WorkStep({
         data-operation={toolName === undefined ? "thinking" : undefined}
         data-tool-call-id={toolName === undefined ? undefined : stepKey}
         data-tool-name={toolName}
-        data-run-end={placement?.isLast || undefined}
         hidden={placement?.isHeld && !isOpen && !hasFocus}
         {...focusProps}
       >
         <OperationIcon icon={icon} label={label} />
         <StepWholeContext value={placement?.isWhole ?? true}>{children}</StepWholeContext>
       </div>
+      {placement?.isLast && !placement.run.isLive ? (
+        <WorkTime durationMs={placement.run.durationMs} />
+      ) : null}
     </>
   );
 }

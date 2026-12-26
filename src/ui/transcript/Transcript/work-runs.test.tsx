@@ -62,16 +62,16 @@ function running(ids: string[], extra: Partial<HostSnapshot> = {}) {
 test("the newest step shows whole, folds when the next arrives, and the answer ends the run", () => {
   const turn = running(["a", "b"]);
   expect([turn.card("a").open, turn.card("b").open]).toEqual([false, true]);
-  expect(turn.container.querySelector(".omp-work-label")?.textContent).toBe("Working");
-  expect(turn.container.querySelector(".omp-work-pi")).toBeNull();
+  const time = () => turn.container.querySelector(".omp-work-time");
+  expect(time()).toBeNull();
 
   turn.append(reply("c"));
   expect([turn.card("b").open, turn.card("c").open]).toEqual([false, true]);
 
   turn.append(reply("answer", "Done."));
   expect(turn.card("c").open).toBe(false);
-  expect(turn.container.querySelector(".omp-work-label")?.textContent).toBe("Worked");
-  expect(turn.container.querySelector(".omp-work-pi")).toBeTruthy();
+  expect(time()?.textContent).toBe("Worked");
+  expect(time()?.previousElementSibling).toBe(turn.step("c"));
 });
 
 test("a card the reader opened survives being held and shown again", () => {
@@ -83,20 +83,20 @@ test("a card the reader opened survives being held and shown again", () => {
   // Enough new steps push the card behind the counter, still mounted and open.
   turn.append(...["c", "d", "e", "f", "g"].map((id) => reply(id)));
   expect(turn.step("a").hidden).toBe(true);
-  const more = turn.container.querySelector<HTMLButtonElement>(".omp-work-more")!;
+  const more = turn.container.querySelector<HTMLButtonElement>(".omp-held-steps")!;
   expect(more.textContent).toBe("+2");
 
-  // The counter goes away, so the head keeps the keyboard focus.
+  // The same button shows them and keeps the keyboard focus.
   act(() => more.focus());
   fireEvent.click(more);
   expect(turn.step("a").hidden).toBe(false);
   expect(turn.card("a")).toBe(card);
   expect(card.open).toBe(true);
-  const head = turn.container.querySelector<HTMLButtonElement>(".omp-work-head button")!;
-  expect(document.activeElement).toBe(head);
+  expect(document.activeElement).toBe(more);
+  expect(more.textContent).toBe("Hide 2 earlier steps");
 
-  // The head folds them back.
-  fireEvent.click(head);
+  // It folds them back too.
+  fireEvent.click(more);
   expect(turn.step("a").hidden).toBe(true);
 });
 

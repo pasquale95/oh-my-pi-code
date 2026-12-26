@@ -3,18 +3,14 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* Steps read as lines close together; the space goes after the run, before its answer. */
+/* Steps read as lines close together. */
 .omp-work-step {
   padding-bottom: var(--omp-step-gap);
 }
 
-.omp-work-step[data-run-end] {
-  padding-bottom: var(--omp-s3);
-}
-
 /* An open card needs room before the next line. Rows inside a folded card can stay open, so only
    the card itself counts. */
-.omp-flow-card:not([data-run-end]):has(:is(.omp-tool-details, .omp-ask-recap)[open]) {
+.omp-flow-card:has(:is(.omp-tool-details, .omp-ask-recap)[open]) {
   padding-bottom: var(--omp-s2);
 }
 

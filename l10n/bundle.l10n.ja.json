@@ -59,6 +59,7 @@
   "Showing {0} earlier messages": "以前のメッセージ {0} 件を表示中",
   "1 earlier message hidden": "以前のメッセージ 1 件を非表示中",
   "{0} earlier messages hidden": "以前のメッセージ {0} 件を非表示中",
+  "Hide {0} earlier steps": "以前のステップを {0} 件非表示",
   "Hide earlier messages": "以前のメッセージを非表示",
   "Show earlier messages": "以前のメッセージを表示",
   "Hide": "非表示",
