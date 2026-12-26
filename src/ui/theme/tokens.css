@@ -27,14 +27,16 @@
   --omp-input-fg: var(--vscode-input-foreground);
   --omp-input-border: var(--vscode-input-border, var(--omp-border));
   --omp-focus-border: var(--vscode-focusBorder);
-  /* Marks the selected tab and the focused pane: a thin line with a soft glow fading up from it. */
+  /* Marks the selected tab and the focused pane: a thin line with a soft glow fading up from it, as
+     strong and as far as the halo of the focused composer. */
   --omp-focus-light: linear-gradient(
     to top,
     var(--omp-focus-border) 1.5px,
-    color-mix(in srgb, var(--omp-focus-border) 30%, transparent) 1.5px,
-    color-mix(in srgb, var(--omp-focus-border) 12%, transparent) 6px,
-    color-mix(in srgb, var(--omp-focus-border) 4%, transparent) 12px,
-    transparent 19px
+    color-mix(in srgb, var(--omp-focus-border) 24%, transparent) 1.5px,
+    color-mix(in srgb, var(--omp-focus-border) 16%, transparent) 3.5px,
+    color-mix(in srgb, var(--omp-focus-border) 9%, transparent) 5.5px,
+    color-mix(in srgb, var(--omp-focus-border) 4%, transparent) 7.5px,
+    transparent 10.5px
   );
   --omp-error-fg: var(--vscode-errorForeground);
   --omp-warning-fg: var(--vscode-editorWarning-foreground, #cca700);
