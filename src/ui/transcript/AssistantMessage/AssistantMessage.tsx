@@ -146,6 +146,7 @@ function ThinkingPart({
   // Follow the preference until the reader opens or closes the reasoning.
   const [manualOpen, setManualOpen] = useState<boolean>();
   const isOpen = manualOpen ?? !collapseThinking;
+  const [isExpanded, setExpanded] = useState(false);
 
   // Type the block as one text, so a thought starts only after the one before it is written. The
   // answer waits for it, so closed reasoning, which nobody sees, is written at once.
@@ -168,13 +169,22 @@ function ThinkingPart({
       state={block.isRunning ? "running" : "neutral"}
     >
       {texts.length > 0 ? (
-        <ThinkingDisclosure open={isOpen} onToggle={setManualOpen}>
+        <ThinkingDisclosure
+          open={isOpen}
+          onToggle={(open) => {
+            // Who opens reasoning wants to read it, so it opens in full.
+            setManualOpen(open);
+            setExpanded(open);
+          }}
+        >
           <ThinkingBody
             texts={texts}
             isFollowing={block.isNewest || isTyping}
             isTyping={block.isRunning || isTyping}
             section="thinking"
             previewLines={thinkingPreviewLines}
+            expanded={isExpanded}
+            onExpandedChange={setExpanded}
           />
         </ThinkingDisclosure>
       ) : (

@@ -3,6 +3,14 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
+/* A registered length reads back in pixels, so the view knows the window's height while the full
+   text shows. */
+@property --omp-thinking-cap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Reasoning stays secondary: the gray card holds a clipped window of a few
    lines and a hover expand control, mirroring the OUT section's preview. */
 .omp-thinking-body {
@@ -23,7 +31,8 @@
 /* The window clips without a scrollbar; expansion lifts the cap entirely. */
 .omp-thinking-viewport {
   min-width: 0;
-  max-height: calc(var(--omp-thinking-preview-lines, 5) * 1.5em + 2 * var(--omp-s3));
+  --omp-thinking-cap: calc(var(--omp-thinking-preview-lines, 5) * 1.5em + 2 * var(--omp-s3));
+  max-height: var(--omp-thinking-cap);
   overflow: hidden;
 }
 
@@ -59,7 +68,7 @@
 }
 
 .omp-thinking-body[data-thought] > .omp-thinking-viewport {
-  max-height: calc(
+  --omp-thinking-cap: calc(
     var(--omp-thinking-preview-lines, 5) * 1.5em + var(--omp-operation-line-height) - 1.5em
   );
   margin-left: calc(-1 * var(--omp-icon-column));

@@ -412,9 +412,13 @@ test("closing a thought that is being typed lets its answer start", async () => 
     { timeout: 300 },
   );
 
-  // Opening it again replays nothing.
+  // Opening it again replays nothing and shows it in full.
+  const isFull = () =>
+    container.querySelector<HTMLElement>(".omp-thinking-viewport")!.dataset.expanded;
+  expect(isFull()).toBe("false");
   fireEvent.click(container.querySelector(".omp-thinking summary")!);
   expect(thought()).toBe(thinking.thinking);
+  expect(isFull()).toBe("true");
 });
 
 test("consecutive thoughts share one block across messages", async () => {

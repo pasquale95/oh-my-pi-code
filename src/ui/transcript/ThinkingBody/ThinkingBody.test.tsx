@@ -6,12 +6,13 @@ import { expect, test } from "bun:test";
 import { ThinkingBody } from "./ThinkingBody";
 
 const TEXTS = ["A thought"];
+const FOLDED = { expanded: false, onExpandedChange: () => undefined };
 
 test.each([
   { name: "keeps the reader's place", scrolledBy: -40, expected: 60 },
   { name: "returns to the first line when nobody scrolled", scrolledBy: 0, expected: 0 },
 ])("a window that stops following $name", ({ scrolledBy, expected }) => {
-  const view = render(<ThinkingBody texts={TEXTS} isFollowing section="thinking" />);
+  const view = render(<ThinkingBody texts={TEXTS} isFollowing section="thinking" {...FOLDED} />);
   const viewport = view.container.querySelector<HTMLElement>(".omp-thinking-viewport")!;
 
   // 100 pixels are hidden, and a following window counts its offset back from the bottom.
@@ -22,6 +23,6 @@ test.each([
   });
   fireEvent.scroll(viewport);
 
-  view.rerender(<ThinkingBody texts={TEXTS} section="thinking" />);
+  view.rerender(<ThinkingBody texts={TEXTS} section="thinking" {...FOLDED} />);
   expect(viewport.scrollTop).toBe(expected);
 });

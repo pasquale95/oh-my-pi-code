@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { NoticeDetails } from "../../../protocol/host-state";
 import type { SessionEntry } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
@@ -50,6 +50,8 @@ export function NoticeEvent({
   entry: Extract<SessionEntry, { type: "custom_message" }>;
   onOpenFile?: (path: string, line?: number) => void;
 }): ReactNode {
+  const [isExpanded, setExpanded] = useState(false);
+
   // The host creates these entries, so their details always carry a kind.
   const details = entry.details as NoticeDetails;
   const text = contentToText(entry.content);
@@ -89,6 +91,8 @@ export function NoticeEvent({
             texts={[text]}
             section="notice"
             previewLines={details.kind === "command" ? null : undefined}
+            expanded={isExpanded}
+            onExpandedChange={setExpanded}
           />
         </details>
       </div>

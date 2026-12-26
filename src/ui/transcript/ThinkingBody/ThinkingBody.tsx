@@ -31,6 +31,8 @@ import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
  * @param isTyping whether the last text is still being written, which shows a cursor at its end
  * @param section what the window holds, named in the expand control's accessible label
  * @param previewLines lines the window shows, or null to always show the full text
+ * @param expanded whether the full text shows instead of the window
+ * @param onExpandedChange called with the state the reader chose
  * @returns the capped card with its expand control
  */
 export const ThinkingBody = memo(function ThinkingBody({
@@ -39,17 +41,20 @@ export const ThinkingBody = memo(function ThinkingBody({
   isTyping = false,
   section,
   previewLines = 5,
+  expanded,
+  onExpandedChange,
 }: {
   texts: readonly string[];
   isFollowing?: boolean;
   isTyping?: boolean;
   section: ExpandableSection;
   previewLines?: number | null;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 }): ReactNode {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   // How far down the reader was after leaving the newest line, or 0 while the window follows it.
   const readingOffset = useRef(0);
-  const [expanded, setExpanded] = useState(false);
   const [hiddenSide, setHiddenSide] = useState<"above" | "below" | "both">();
   const isThought = section === "thinking";
   const steps = useMemo(
@@ -61,7 +66,15 @@ export const ThinkingBody = memo(function ThinkingBody({
   // back from the bottom, as a negative number.
   const measure = useCallback(() => {
     const viewport = viewportRef.current;
-    if (!viewport || expanded) {
+    if (!viewport) {
+      return;
+    }
+
+    // The full text hides nothing, so compare it with the height the window would have.
+    if (expanded) {
+      const cap = parseFloat(getComputedStyle(viewport).getPropertyValue("--omp-thinking-cap"));
+      const fits = viewport.scrollHeight <= cap + 1;
+      setHiddenSide(fits ? undefined : "below");
       return;
     }
     const hidden = viewport.scrollHeight - viewport.clientHeight;
@@ -112,12 +125,12 @@ export const ThinkingBody = memo(function ThinkingBody({
           ))}
         </div>
       </div>
-      {previewLines !== null && (expanded || hiddenSide) ? (
+      {previewLines !== null && hiddenSide ? (
         <div className="omp-card-actions">
           <ExpandCollapseButton
             expanded={expanded}
             section={section}
-            onToggle={() => setExpanded(!expanded)}
+            onToggle={() => onExpandedChange(!expanded)}
           />
         </div>
       ) : null}

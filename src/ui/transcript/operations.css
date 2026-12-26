@@ -45,6 +45,17 @@
   color: var(--omp-description-fg);
 }
 
+/* A heading's click area reaches over the icon beside it, so the icon opens and closes it too. */
+.omp-operation :is(.omp-tool-details, .omp-ask-recap, .omp-thinking:not([open])) > summary::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: var(--omp-icon-column);
+  height: var(--omp-operation-line-height);
+}
+
 /* A running step keeps its size and place; only its color moves between the two accents. */
 .omp-operation[data-omp-card-state="running"] > .omp-operation-icon {
   color: var(--omp-running-from);
