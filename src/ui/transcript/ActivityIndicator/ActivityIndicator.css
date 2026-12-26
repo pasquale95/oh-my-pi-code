@@ -3,8 +3,7 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* Activity trails the last transcript row and scrolls with the chat, so it
-   is only visible at the bottom of the transcript. */
+/* What the agent does right now. */
 .omp-activity {
   position: relative;
   display: flex;
@@ -13,10 +12,19 @@
   min-width: 0;
   min-height: var(--omp-operation-line-height);
   padding-left: var(--omp-icon-column);
-  margin-top: calc(-1 * var(--omp-turn-gap));
   color: var(--omp-description-fg);
   font-weight: 600;
   line-height: var(--omp-operation-line-height);
+}
+
+/* In a conversation it stands above the message box, on the transcript's own edges. */
+.omp-app > .omp-activity {
+  margin: 0 var(--omp-chat-gutter) var(--omp-s1);
+}
+
+/* In a side question it trails the last answer and scrolls with it. */
+.omp-transcript > .omp-activity {
+  margin-top: calc(-1 * var(--omp-turn-gap));
 }
 
 /* A visible activity row reserves the same gap as the next operation. */
@@ -26,7 +34,9 @@
 
 /* Right after a prompt the turn flow is still hidden, so the row takes over the
    flow's top margin to land where the first operation will appear. */
-.omp-transcript-content:has(> .omp-turn:last-child > .omp-turn-flow:empty) ~ .omp-activity {
+.omp-transcript
+  > .omp-transcript-content:has(> .omp-turn:last-child > .omp-turn-flow:empty)
+  ~ .omp-activity {
   margin-top: calc(var(--omp-s4) - var(--omp-turn-gap));
 }
 
@@ -42,12 +52,9 @@
   white-space: nowrap;
 }
 
-/* A run's head already shows the work, so only assistive technology reads this row. */
-.omp-activity[data-in-run] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  min-height: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
+.omp-activity-time {
+  flex: 0 0 auto;
+  margin-left: var(--omp-s2);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
 }

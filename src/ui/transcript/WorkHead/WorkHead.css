@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* The head shares the icon column with its steps, so pi stands above their icons. */
+/* The head shares the icon column with its steps, so pi stands above their icons. A live run leaves
+   the column free, so its title keeps its place when pi arrives. */
 .omp-work-head {
   position: relative;
   display: flex;
@@ -13,12 +14,12 @@
   color: var(--omp-description-fg);
 }
 
-/* A finished run's pi stands still in the text color; a waiting one keeps its accent. */
-.omp-work-pi:not([data-state="walking"]) .omp-walking-pi * {
+/* A finished run's pi stands still in the text color. */
+.omp-work-pi .omp-walking-pi * {
   animation: none;
 }
 
-.omp-work-pi[data-state="done"] :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
+.omp-work-pi :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
   stop-color: var(--omp-description-fg);
 }
 

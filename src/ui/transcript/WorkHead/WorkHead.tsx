@@ -11,24 +11,21 @@ import { WalkingPi } from "../WalkingPi/WalkingPi";
 const PREVIEW_ICONS = 5;
 
 /**
- * Heads a run of steps with what the agent is doing or how long it worked, and counts the older
- * steps the run holds back. Either control shows or hides them.
+ * Heads a run of steps with a plain title while the agent works and with how long it worked after,
+ * and counts the older steps the run holds back. Either control shows or hides them.
  *
  * @param run the run under this head
  * @param isOpen whether the held steps show
- * @param isWalking whether pi walks
  * @param onToggle shows or hides the held steps
  * @returns the head, and the counter while steps are held
  */
 export function WorkHead({
   run,
   isOpen,
-  isWalking,
   onToggle,
 }: {
   run: WorkRun;
   isOpen: boolean;
-  isWalking: boolean;
   onToggle: () => void;
 }): ReactNode {
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -37,27 +34,18 @@ export function WorkHead({
     : run.durationMs === undefined
       ? l10n.t("Worked")
       : l10n.t("Worked for {0}", formatWorkTime(run.durationMs));
-  const isRunning = run.isLive && isWalking;
-  const text = (
-    <span>
-      <span className="omp-work-label" data-running={isRunning}>
-        {label}
-      </span>
-      {isRunning ? <span className="omp-running-dots" aria-hidden /> : null}
-    </span>
-  );
+  const text = <span className="omp-work-label">{label}</span>;
   const icons = [...new Set(run.held.map((step) => step.icon))].slice(0, PREVIEW_ICONS);
 
   return (
     <>
       <div className="omp-work-head">
-        <span
-          className="omp-operation-icon omp-work-pi"
-          data-state={run.isLive ? (isWalking ? "walking" : "waiting") : "done"}
-          aria-hidden
-        >
-          <WalkingPi />
-        </span>
+        {/* While the agent works, pi walks above the message box instead. */}
+        {run.isLive ? null : (
+          <span className="omp-operation-icon omp-work-pi" aria-hidden>
+            <WalkingPi />
+          </span>
+        )}
         {run.held.length > 0 ? (
           <button
             ref={toggleRef}

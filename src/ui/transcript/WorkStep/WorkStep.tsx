@@ -51,7 +51,6 @@ export function WorkStep({
         <WorkHead
           run={placement.run}
           isOpen={isOpen}
-          isWalking={work!.isWalking}
           onToggle={() => work!.toggleRun(placement.run.id)}
         />
       ) : null}

@@ -85,6 +85,8 @@
   --omp-s3: 12px;
   --omp-s4: 16px;
   --omp-chat-gutter: clamp(12px, 4vw, 28px);
+  --omp-icon-column: 24px;
+  --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
 
   --omp-tool-font-size: 11.5px;
   --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);

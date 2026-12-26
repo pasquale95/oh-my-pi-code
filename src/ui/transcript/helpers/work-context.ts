@@ -14,8 +14,6 @@ interface WorkContextValue {
   readonly openRuns: ReadonlySet<string>;
   // Shows or hides a run's held steps.
   readonly toggleRun: (id: string) => void;
-  // Whether the live run's pi walks, which it does not while the agent waits.
-  readonly isWalking: boolean;
 }
 
 /** The turn around a step; absent outside a transcript turn, where steps stand on their own. */

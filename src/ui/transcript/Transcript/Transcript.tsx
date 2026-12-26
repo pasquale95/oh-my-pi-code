@@ -6,11 +6,6 @@ import { memo, useCallback, useMemo, type MouseEvent, type ReactNode } from "rea
 import { OmpMark } from "../../components/Icon/Icon";
 import { isMacPlatform } from "../../helpers/platform";
 import type { HostStore } from "../../state/store";
-import {
-  ActivityIndicator,
-  activityLabel,
-  isPlainWork,
-} from "../ActivityIndicator/ActivityIndicator";
 import { ApprovalList } from "../ApprovalList/ApprovalList";
 import { EarlierHistory } from "../EarlierHistory/EarlierHistory";
 import {
@@ -142,7 +137,7 @@ export const Transcript = memo(function Transcript({
   );
 
   // Shown history ends at the split, so the control sits there; a hidden one stays at the top.
-  const { history, lastTurn, tail, items, pinned, running, isTurnActive, isInRun, earlierPlaced } =
+  const { history, lastTurn, tail, items, pinned, running, isTurnActive, earlierPlaced } =
     useTranscriptRows({
       store,
       snapshot,
@@ -164,22 +159,12 @@ export const Transcript = memo(function Transcript({
           : undefined,
     });
 
-  // The run's head says that the agent works; the activity row says everything else.
-  const isWalking = isPlainWork(snapshot);
-  const showsActivity = activityLabel(snapshot) !== undefined && !(isInRun && isWalking);
-
   // Live and completed operations share one keyed child list so finalization preserves state.
   const lastTurnElement =
     lastTurn.prompt || lastTurn.rows.length || tail.length ? (
       <div className="omp-turn" key={lastTurn.id}>
         {lastTurn.prompt}
-        <WorkFlow
-          items={items}
-          pinned={pinned}
-          running={running}
-          isActive={isTurnActive}
-          isWalking={isWalking}
-        >
+        <WorkFlow items={items} pinned={pinned} running={running} isActive={isTurnActive}>
           {[...lastTurn.rows, ...tail]}
         </WorkFlow>
       </div>
@@ -222,11 +207,7 @@ export const Transcript = memo(function Transcript({
         ) : isEmpty ? (
           <EmptyState store={store} showTips={showTips} />
         ) : (
-          <div
-            className="omp-transcript-content"
-            ref={contentRef}
-            data-activity={showsActivity ? "" : undefined}
-          >
+          <div className="omp-transcript-content" ref={contentRef}>
             {earlierHistory && !(earlierHistory.expanded && earlierPlaced) ? earlierNode : null}
             <TypingContext value={typing}>
               {[...history, lastTurn.earlierBefore ? earlierNode : null, lastTurnElement]}
@@ -235,7 +216,6 @@ export const Transcript = memo(function Transcript({
         )}
         <ApprovalList approvals={tools.unattachedApprovals} store={store} />
       </TranscriptPreferencesContext>
-      <ActivityIndicator snapshot={snapshot} isInRun={isInRun} />
     </div>
   );
 });

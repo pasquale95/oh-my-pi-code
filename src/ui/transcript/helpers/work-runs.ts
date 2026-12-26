@@ -330,17 +330,6 @@ export function joinThoughts(
 }
 
 /**
- * Reports whether the agent is on a run right now, rather than writing an answer.
- *
- * @param items the turn's items
- * @param isActive whether the turn is still running
- * @returns true when the last thing the turn shows is a step
- */
-export function isWorkLive(items: readonly WorkItem[], isActive: boolean): boolean {
-  return isActive && items.at(-1)?.kind === "step";
-}
-
-/**
  * Measures a run from its first step to its last result or the answer after it.
  *
  * @param steps the run's steps

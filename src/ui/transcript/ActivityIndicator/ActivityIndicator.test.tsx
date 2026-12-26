@@ -45,18 +45,6 @@ describe("ActivityIndicator", () => {
     expect(screen.getByRole("status").textContent).toContain("Working");
   });
 
-  test("leaves the visible row to a run's head only while the agent simply works", () => {
-    // The head already shows plain work, so the row stays for assistive technology alone.
-    const view = render(<ActivityIndicator snapshot={SNAPSHOT} isInRun />);
-    expect(screen.getByRole("status").textContent).toBe("Working");
-    expect(view.container.querySelector("[data-in-run]")).not.toBeNull();
-
-    // Compaction during the same run is something else, so its row shows.
-    view.rerender(<ActivityIndicator snapshot={COMPACTING} isInRun />);
-    expect(screen.getByRole("status").textContent).toBe("Compacting context");
-    expect(view.container.querySelector("[data-in-run]")).toBeNull();
-  });
-
   test("shows compaction independently of a streaming turn and clears it when finished", () => {
     // Compaction can run while no assistant turn is streaming.
     const { rerender } = render(<ActivityIndicator snapshot={COMPACTING} />);

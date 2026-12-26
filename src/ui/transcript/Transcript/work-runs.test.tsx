@@ -63,7 +63,7 @@ test("the newest step shows whole, folds when the next arrives, and the answer e
   const turn = running(["a", "b"]);
   expect([turn.card("a").open, turn.card("b").open]).toEqual([false, true]);
   expect(turn.container.querySelector(".omp-work-label")?.textContent).toBe("Working");
-  expect(turn.container.querySelector(".omp-work-pi")?.getAttribute("data-state")).toBe("walking");
+  expect(turn.container.querySelector(".omp-work-pi")).toBeNull();
 
   turn.append(reply("c"));
   expect([turn.card("b").open, turn.card("c").open]).toEqual([false, true]);
@@ -71,6 +71,7 @@ test("the newest step shows whole, folds when the next arrives, and the answer e
   turn.append(reply("answer", "Done."));
   expect(turn.card("c").open).toBe(false);
   expect(turn.container.querySelector(".omp-work-label")?.textContent).toBe("Worked");
+  expect(turn.container.querySelector(".omp-work-pi")).toBeTruthy();
 });
 
 test("a card the reader opened survives being held and shown again", () => {

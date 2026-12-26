@@ -9,9 +9,7 @@
   flex: 1;
   min-height: 0;
   --omp-turn-gap: var(--omp-s3);
-  --omp-icon-column: 24px;
   --omp-step-gap: 2px;
-  --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
   overflow-y: auto;
   overflow-wrap: anywhere;
   /* Keep bottom-following rows in place when activity ends. */

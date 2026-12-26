@@ -17,7 +17,7 @@ import { groupTranscriptTurns } from "../helpers/group-transcript-turns";
 import { selectRowTools, type RowTools } from "../helpers/select-row-tools";
 import { toolIcon } from "../helpers/tool-icons";
 import { turnUsages } from "../helpers/turn-usage";
-import { isWorkLive, messageWorkItems, thoughtKey, type WorkItem } from "../helpers/work-runs";
+import { messageWorkItems, thoughtKey, type WorkItem } from "../helpers/work-runs";
 import type { TranscriptSnapshot } from "./use-transcript-state";
 import type { TranscriptTools } from "./use-transcript-tools";
 
@@ -498,7 +498,7 @@ export function useTranscriptRows({
               ...(turn.earlierBefore ? [earlierSplit?.node] : []),
               <div className="omp-turn" key={turn.id}>
                 {turn.prompt}
-                <WorkFlow items={turn.items} pinned={pinned} isActive={false} isWalking={false}>
+                <WorkFlow items={turn.items} pinned={pinned} isActive={false}>
                   {turn.rows}
                 </WorkFlow>
               </div>,
@@ -557,7 +557,6 @@ export function useTranscriptRows({
     pinned,
     running,
     isTurnActive,
-    isInRun: isWorkLive(items, isTurnActive),
     earlierPlaced,
   };
 }

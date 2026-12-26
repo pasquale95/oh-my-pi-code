@@ -72,7 +72,6 @@
 /* A theme-colored wave marks running headings without animating their input or output. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
-  .omp-work-label[data-running="true"],
   .omp-activity-label[data-running="true"],
   .omp-operation[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-label {
     background-image: linear-gradient(

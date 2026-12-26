@@ -26,6 +26,7 @@ import { loadFileIconManifest } from "./helpers/file-icon";
 import { RequestList } from "./requests/RequestList/RequestList";
 import type { HostStore } from "./state/store";
 import { useHostSnapshot } from "./state/use-host-snapshot";
+import { ActivityRow } from "./transcript/ActivityRow/ActivityRow";
 import { ApprovalList } from "./transcript/ApprovalList/ApprovalList";
 import type { TranscriptPreferences } from "./transcript/helpers/transcript-preferences";
 import { Transcript } from "./transcript/Transcript/Transcript";
@@ -197,6 +198,7 @@ export function ConversationView({
           <ProcessExitBanner store={store} />
           <SubagentRequestBanner store={store} />
           <ExtensionWidgets store={store} placement="aboveEditor" />
+          <ActivityRow store={store} />
           <Composer
             key={`composer:${sessionRevision}`}
             store={store}

@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
+import { formatDuration } from "../../composer/hooks/use-loop-limit";
 import { WalkingPi } from "../WalkingPi/WalkingPi";
 
 /**
@@ -38,7 +39,7 @@ type ActivitySnapshot = Pick<
  * @param snapshot the authoritative host state, including connection and pending requests
  * @returns the activity label, or undefined when no activity row is shown
  */
-export function activityLabel(snapshot: ActivitySnapshot): string | undefined {
+function activityLabel(snapshot: ActivitySnapshot): string | undefined {
   // A disconnected host cannot still be processing or waiting for a response.
   if (snapshot.connectionState !== "ready" && snapshot.connectionState !== "streaming") {
     return undefined;
@@ -67,35 +68,35 @@ export function activityLabel(snapshot: ActivitySnapshot): string | undefined {
 }
 
 /**
- * Reports whether the agent simply works, rather than compacting, waiting or asking.
+ * Counts the time since the agent started, second by second.
  *
- * @param snapshot the authoritative host state, including connection and pending requests
- * @returns true when nothing but the running turn is going on
+ * @param startedAt when it started, in epoch milliseconds
+ * @returns the running time
  */
-export function isPlainWork(snapshot: ActivitySnapshot): boolean {
-  return (
-    activityLabel(snapshot) !== undefined &&
-    snapshot.pendingApprovals.length === 0 &&
-    snapshot.pendingGenericRequests.length === 0 &&
-    !snapshot.sessionState?.isCompacting &&
-    !snapshot.advisorWait
-  );
+function RunningTime({ startedAt }: { startedAt: number }): ReactNode {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  return <span className="omp-activity-time">{formatDuration(now - startedAt)}</span>;
 }
 
 /**
- * Shows current host work or a blocking request without following transcript scroll.
+ * Shows current host work or a blocking request.
  *
  * @param snapshot the authoritative host state, including connection and pending requests
- * @param isInRun whether a run's head already shows that the agent works, which leaves this row to
- * assistive technology
+ * @param startedAt when the work started, in epoch milliseconds, absent when unknown
  * @returns a static waiting row, pi walking beside its work, or nothing when inactive
  */
 export function ActivityIndicator({
   snapshot,
-  isInRun = false,
+  startedAt,
 }: {
   snapshot: ActivitySnapshot;
-  isInRun?: boolean;
+  startedAt?: number;
 }): ReactNode {
   // Nothing is shown while the host is idle, disconnected, or asking a question.
   const label = activityLabel(snapshot);
@@ -106,22 +107,23 @@ export function ActivityIndicator({
     snapshot.pendingApprovals.length > 0 || snapshot.pendingGenericRequests.length > 0;
 
   return (
-    <div
-      className="omp-activity"
-      data-running={!isWaiting}
-      data-in-run={(isInRun && isPlainWork(snapshot)) || undefined}
-      role="status"
-      aria-atomic="true"
-    >
+    <div className="omp-activity" data-running={!isWaiting}>
       {!isWaiting ? (
         <span className="omp-operation-icon" aria-hidden>
           <WalkingPi squash={!!snapshot.sessionState?.isCompacting} />
         </span>
       ) : null}
-      <span className="omp-activity-label" data-running={!isWaiting}>
+      {/* The time stays out of the status, so a screen reader does not announce every second. */}
+      <span
+        className="omp-activity-label"
+        data-running={!isWaiting}
+        role="status"
+        aria-atomic="true"
+      >
         {label}
       </span>
       {!isWaiting ? <span className="omp-running-dots" aria-hidden /> : null}
+      {!isWaiting && startedAt !== undefined ? <RunningTime startedAt={startedAt} /> : null}
     </div>
   );
 }

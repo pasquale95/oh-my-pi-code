@@ -21,7 +21,6 @@ import {
  * @param pinned keys of the steps that must stay whole
  * @param running keys of the steps under way right now, absent for a finished turn
  * @param isActive whether the turn is still running
- * @param isWalking whether the live run's pi walks
  * @param children the turn's rows
  * @returns the turn's flow
  */
@@ -30,14 +29,12 @@ export function WorkFlow({
   pinned,
   running,
   isActive,
-  isWalking,
   children,
 }: {
   items: readonly WorkItem[];
   pinned: ReadonlySet<string>;
   running?: ReadonlySet<string>;
   isActive: boolean;
-  isWalking: boolean;
   children: ReactNode;
 }): ReactNode {
   // Streamed text rebuilds the items without changing them, so keep the list the steps know.
@@ -80,8 +77,8 @@ export function WorkFlow({
     });
   }, []);
   const context = useMemo(
-    () => ({ placements, folded, openRuns, toggleRun, isWalking }),
-    [placements, folded, openRuns, toggleRun, isWalking],
+    () => ({ placements, folded, openRuns, toggleRun }),
+    [placements, folded, openRuns, toggleRun],
   );
 
   return (
