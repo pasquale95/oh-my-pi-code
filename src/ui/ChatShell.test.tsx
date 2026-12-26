@@ -264,6 +264,29 @@ test("a press in another pane moves focus out of the old composer and reports on
   expect(focusReports()).toHaveLength(1);
 });
 
+test("a pressed pane stays folded until release, so the click lands where it was aimed", async () => {
+  const { stores } = recordingStores();
+  const tree = split(leaf("a"), leaf("b"));
+  const layout = oneTab(tree, "a");
+  deliver(stores, layout, ["a", "b"]);
+  const { container, rerender } = render(<ChatShell layout={layout} stores={stores} />);
+  const second = container.querySelectorAll<HTMLElement>(".omp-pane")[1]!;
+  const firstInput = screen.getAllByLabelText<HTMLTextAreaElement>("Message")[0]!;
+  firstInput.scrollTop = 100;
+  expect(second.dataset.folded).toBe("true");
+
+  // The host focuses the pane while the pointer is still down.
+  fireEvent.pointerDown(second);
+  rerender(<ChatShell layout={oneTab(tree, "b")} stores={stores} />);
+  expect([second.dataset.focused, second.dataset.folded]).toEqual(["true", "true"]);
+
+  // The pane that lost the focus folds to the start of its draft.
+  expect(firstInput.scrollTop).toBe(0);
+
+  fireEvent.pointerUp(window);
+  await waitFor(() => expect(second.dataset.folded).toBe("false"));
+});
+
 test("focusing a control in an unfocused pane reports that pane once", () => {
   const { stores, focusReports } = recordingStores();
   const layout = oneTab(split(leaf("a"), leaf("b")), "a");

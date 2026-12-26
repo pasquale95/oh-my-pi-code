@@ -136,3 +136,49 @@
     border-color: Highlight;
   }
 }
+
+/* ── Folded composer ──────────────────────────────────────────────────── */
+
+/* In a pane that is not the focused one, the input folds to one line, so the transcript gets
+   the room. The dock row stays, because it tells which model runs in the pane, and so does what
+   waits to be sent: the start of the draft, the attachments and the queue. A recording or an
+   open popover keeps the composer whole. */
+
+/* Without attachments, the row holds only the active file it suggests. Its size is fixed,
+   because a transition needs a length at both ends. */
+.omp-active-file-row:has(> .omp-active-file--candidate:first-child) {
+  box-sizing: content-box;
+  height: 28px;
+  min-height: 0;
+}
+
+/* The composer folds and opens with the timing of the panes, so a split reads as one movement. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-pane :is(.omp-composer-input, .omp-active-file-row) {
+    transition-property: height, min-height, max-height, margin, padding, border-width, visibility;
+    transition-duration: var(--omp-pane-motion);
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* The draft sets its height on the element, so only an important rule can fold it. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-composer-input {
+  height: 1.5em !important;
+  min-height: 1.5em;
+  /* A long draft is taller than the box shows, so the cap must move too, or the motion stalls. */
+  max-height: 1.5em;
+  overflow: hidden;
+}
+
+/* Hidden, not only cut, so the Tab key skips its button. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-active-file-row:has(> .omp-active-file--candidate:first-child) {
+  height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  border-width: 0;
+  visibility: hidden;
+}

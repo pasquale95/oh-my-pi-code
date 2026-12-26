@@ -23,6 +23,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - Point at the answer that ends a turn to see how long the turn took, the tokens it used and what it cost.
 - A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane is also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
+- In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.

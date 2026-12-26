@@ -88,6 +88,7 @@ Click **Split right** or **Split down** in the pane header to start a fresh conv
     | ++ctrl+w++ | Close the focused pane |
 
 - Drag the divider between two panes to resize them.
+- In the other panes, the message box shrinks to one line to leave more room for the chat. The controls below it, such as the model, stay in view, and so do the start of what you typed, the files you attached and your queued messages. It opens again when you focus its pane.
 - When you close a pane, the pane next to it takes its space. Closing the only pane in a tab closes the tab.
 - On macOS, ++cmd+left++ and ++cmd+right++ move between panes instead of moving the cursor to the start or end of the line. You can remap those shortcuts.
 
