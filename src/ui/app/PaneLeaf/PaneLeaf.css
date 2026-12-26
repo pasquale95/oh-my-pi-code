@@ -4,10 +4,8 @@
  */
 
 /* One conversation's place in the pane area. It is a flex column like the page root, so the
-   conversation inside fills it, and it clips what a narrow pane cannot show. VS Code rounds the
-   floating view that holds the webview, and the focus frame follows that curve. */
+   conversation inside fills it, and it clips what a narrow pane cannot show. */
 .omp-pane {
-  --omp-view-radius: var(--vscode-cornerRadius-large, 8px);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -16,20 +14,33 @@
   overflow: hidden;
 }
 
-/* With two or more panes the focused one wears a thin focus-colored frame. The frame is an
-   overlay that ignores the pointer, because the pane's own backgrounds would hide a border. */
-.omp-pane[data-focused="true"]::after {
+/* The focused pane marks its title bar like the selected tab, also when it is the only one, so the
+   line does not come and go as panes open and close. It lies over the header's own border, so
+   focusing a pane moves nothing. */
+.omp-pane[data-focused="true"] .omp-header::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  border: 1px solid var(--omp-focus-border);
-  border-radius: var(--omp-pane-corners);
+  inset: 0 0 -1px;
+  background: var(--omp-focus-light);
   pointer-events: none;
 }
 
-/* With a tab strip above, the pane area's top edge is inside the view, not at its corners. */
-.omp-tabstrip ~ .omp-panes .omp-pane[data-focused="true"]::after {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+/* While panes move, the sliding one passes under its neighbours, so each covers what is below it. */
+.omp-panes[data-motion] .omp-pane {
+  background: var(--omp-bg);
+}
+
+.omp-panes[data-motion] .omp-pane:not([data-slides-from], [data-slides-to]) {
+  z-index: 1;
+}
+
+/* A new pane starts just past the edge it opens on. */
+@starting-style {
+  .omp-pane[data-slides-from="right"] {
+    translate: 100% 0;
+  }
+
+  .omp-pane[data-slides-from="down"] {
+    translate: 0 100%;
+  }
 }

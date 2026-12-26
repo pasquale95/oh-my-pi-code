@@ -5,10 +5,7 @@ import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { PaneScopeContext } from "../../components/hooks/use-pane-events";
 import { ConversationView, type WebviewSettings } from "../../ConversationView";
 import type { HostStore } from "../../state/store";
-import type { PaneRect } from "../helpers/pane-geometry";
-
-// Ratios add up with float error, so a pane this close to the far side touches it.
-const EDGE = 0.999;
+import type { PaneRect, PaneSide } from "../helpers/pane-geometry";
 
 /**
  * Moves keyboard focus into a pane that just became its tab's focused pane. The
@@ -35,7 +32,8 @@ function focusInsidePane(root: HTMLElement | null): void {
  * split structure around it does, so the conversation inside is never remounted by
  * a split, a close or a resize: its draft and disclosures survive. It positions
  * itself by percentage, scopes page-wide listeners to itself, and reports a
- * deliberate click or focus to the host, once until the host answers.
+ * deliberate click or focus to the host, once until the host answers. A closed pane
+ * takes no input while it slides out.
  *
  * @param store the conversation's host store
  * @param settings display settings applied to the view
@@ -43,6 +41,8 @@ function focusInsidePane(root: HTMLElement | null): void {
  * @param rect the pane's place as fractions of the tab's pane area
  * @param focusedId the conversation the host holds as the tab's focused pane
  * @param canClose whether the tab holds more than one pane
+ * @param slidesFrom the side a new pane slides in from, while it does
+ * @param slidesTo the side a closed pane slides out to, absent for an open pane
  * @returns the positioned pane with its conversation view
  */
 export const PaneLeaf = memo(function PaneLeaf({
@@ -52,6 +52,8 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect,
   focusedId,
   canClose,
+  slidesFrom,
+  slidesTo,
 }: {
   store: HostStore;
   settings: WebviewSettings;
@@ -59,6 +61,8 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect: PaneRect;
   focusedId: string;
   canClose: boolean;
+  slidesFrom?: PaneSide;
+  slidesTo?: PaneSide;
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const focused = focusedId === conversationId;
@@ -96,19 +100,13 @@ export const PaneLeaf = memo(function PaneLeaf({
       ref={root}
       className="omp-pane"
       tabIndex={-1}
-      data-focused={focused && canClose}
+      data-focused={focused}
+      data-slides-from={slidesFrom}
+      data-slides-to={slidesTo}
+      inert={slidesTo !== undefined}
       style={{
         left: `${rect.x * 100}%`,
         top: `${rect.y * 100}%`,
-        // Round the frame only where the pane meets a rounded corner of VS Code's view.
-        ["--omp-pane-corners" as string]: [
-          rect.x === 0 && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y + rect.h > EDGE,
-          rect.x === 0 && rect.y + rect.h > EDGE,
-        ]
-          .map((isOuter) => (isOuter ? "var(--omp-view-radius)" : "0"))
-          .join(" "),
         width: `${rect.w * 100}%`,
         height: `${rect.h * 100}%`,
       }}

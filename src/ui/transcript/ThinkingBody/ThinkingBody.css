@@ -3,6 +3,14 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
+/* A registered length reads back in pixels, so the view knows the window's height while the full
+   text shows. */
+@property --omp-thinking-cap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Reasoning stays secondary: the gray card holds a clipped window of a few
    lines and a hover expand control, mirroring the OUT section's preview. */
 .omp-thinking-body {
@@ -23,7 +31,8 @@
 /* The window clips without a scrollbar; expansion lifts the cap entirely. */
 .omp-thinking-viewport {
   min-width: 0;
-  max-height: calc(var(--omp-thinking-preview-lines, 5) * 1.5em + 2 * var(--omp-s3));
+  --omp-thinking-cap: calc(var(--omp-thinking-preview-lines, 5) * 1.5em + 2 * var(--omp-s3));
+  max-height: var(--omp-thinking-cap);
   overflow: hidden;
 }
 
@@ -41,8 +50,81 @@
   opacity: 1;
 }
 
-/* Only actively generated reasoning pins the newest lines at the bottom. */
-[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-viewport {
+/* Only reasoning that can still grow pins the newest lines at the bottom. */
+.omp-thinking-viewport[data-follows] {
   display: flex;
   flex-direction: column-reverse;
+}
+
+/* Reasoning reads as quiet prose along a line instead of a card. The window reaches left over the
+   icon column so it clips the dots together with their text. */
+.omp-thinking-body[data-thought] {
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: inherit;
+  font-style: italic;
+}
+
+.omp-thinking-body[data-thought] > .omp-thinking-viewport {
+  --omp-thinking-cap: calc(
+    var(--omp-thinking-preview-lines, 5) * 1.5em + var(--omp-operation-line-height) - 1.5em
+  );
+  margin-left: calc(-1 * var(--omp-icon-column));
+  padding-left: var(--omp-icon-column);
+  overflow: hidden auto;
+}
+
+.omp-thinking-body[data-thought] > .omp-thinking-viewport[data-expanded="true"] {
+  max-height: none;
+  overflow: visible;
+}
+
+/* The first line of each step centres on its icon or dot. */
+.omp-thinking-body[data-thought] .omp-thought-step {
+  position: relative;
+  padding-block: calc((var(--omp-operation-line-height) - 1.5em) / 2);
+}
+
+.omp-thinking-body[data-thought] .omp-thought-step + .omp-thought-step::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--omp-operation-line-height) / 2 - 3px);
+  left: calc(5px - var(--omp-icon-column));
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--omp-description-fg);
+  /* A line to the next thought passes behind the dot, with the same gap the other lines leave. */
+  z-index: 1;
+  box-shadow: 0 0 0 5px var(--omp-bg);
+}
+
+.omp-thinking-body[data-thought] .omp-thought-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--omp-operation-line-height) / 2 + 8px);
+  bottom: calc(8px - var(--omp-operation-line-height) / 2);
+  left: calc(7.5px - var(--omp-icon-column));
+  width: 1px;
+  background: var(--omp-border);
+}
+
+/* The thinking icon is taller than a dot, so its line starts lower. */
+.omp-thinking-body[data-thought] .omp-thought-step:first-child:not(:last-child)::after {
+  top: calc(var(--omp-operation-line-height) / 2 + 12px);
+}
+
+/* The block fades only at an edge that hides text. */
+.omp-thinking-body[data-thought] > .omp-thinking-viewport[data-hides="below"] {
+  mask-image: linear-gradient(to top, transparent, #000 1.5em);
+}
+
+.omp-thinking-body[data-thought] > .omp-thinking-viewport[data-hides="above"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5em);
+}
+
+.omp-thinking-body[data-thought] > .omp-thinking-viewport[data-hides="both"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5em calc(100% - 1.5em), transparent);
 }

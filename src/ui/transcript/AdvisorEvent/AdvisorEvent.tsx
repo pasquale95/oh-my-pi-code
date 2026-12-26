@@ -7,6 +7,7 @@ import { isRecord } from "../../../protocol/json";
 import type { AdvisorNote, SessionEntry } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { handleMarkdownLink } from "../helpers/markdown-link";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 import { useSyntaxThemeRevision } from "../rendering/highlight";
 import { renderMarkdown } from "../rendering/markdown";
 
@@ -98,7 +99,7 @@ export const AdvisorEvent = memo(function AdvisorEvent({
     [notes, syntaxThemeRevision],
   );
 
-  // Use the existing rail and native disclosure; every batch opens so advice is read when it arrives.
+  // Use the native disclosure; every batch opens so advice is read when it arrives.
   return (
     <div
       className="omp-message-row"
@@ -106,11 +107,7 @@ export const AdvisorEvent = memo(function AdvisorEvent({
       onClick={(event) => handleMarkdownLink(event, onOpenFile)}
     >
       <div className="omp-operation" data-omp-card-state="neutral" data-advisor-severity={severity}>
-        <span
-          className="omp-operation-dot"
-          role="img"
-          aria-label={l10n.t("Advisor: {0}", severityLabel(severity))}
-        />
+        <OperationIcon icon="eye" label={l10n.t("Advisor: {0}", severityLabel(severity))} />
         <details className="omp-tool-details omp-advisor" open>
           <summary className="omp-operation-heading">
             <span className="omp-tool-name">{l10n.t("Advisor")}</span>

@@ -11,13 +11,18 @@ import { MessageRow } from "../MessageRow/MessageRow";
 import { ModeDivider } from "../ModeDivider/ModeDivider";
 import { NoticeEvent } from "../NoticeEvent/NoticeEvent";
 import { ToolCard } from "../ToolCard/ToolCard";
+import { WorkFlow } from "../WorkFlow/WorkFlow";
+import { isJobRunning } from "../helpers/background-jobs";
 import { groupTranscriptTurns } from "../helpers/group-transcript-turns";
 import { selectRowTools, type RowTools } from "../helpers/select-row-tools";
+import { toolIcon } from "../helpers/tool-icons";
+import { turnUsages } from "../helpers/turn-usage";
+import { messageWorkItems, thoughtKey, type WorkItem } from "../helpers/work-runs";
 import type { TranscriptSnapshot } from "./use-transcript-state";
 import type { TranscriptTools } from "./use-transcript-tools";
 
 /**
- * Rendered prompt and operations that share one timeline rail.
+ * Rendered prompt and the operations that follow it.
  */
 interface RenderedTurn {
   // The prompt entry id, or the initial unprompted history id.
@@ -26,6 +31,8 @@ interface RenderedTurn {
   prompt?: ReactNode;
   // Completed visible operations, without the independently changing live tail.
   rows: ReactNode[];
+  // The same rows reduced to the steps and breaks that decide their runs.
+  items: WorkItem[];
   // Whether the earlier-history control sits before this turn's prompt.
   earlierBefore?: boolean;
 }
@@ -182,6 +189,7 @@ function renderLiveTail({
     tail.push(
       <MessageRow
         key={previewKey}
+        rowKey={previewKey}
         message={previewMessage}
         {...selected}
         collapseThinking={collapseThinking}
@@ -211,6 +219,7 @@ function renderLiveTail({
         attention={attentionToolCallIds.has(tool.toolCallId)}
         approval={toolApprovals.get(tool.toolCallId)}
         subagents={snapshot.subagents}
+        onOpenFile={onOpenFile}
         onOpenToolOutput={onOpenToolOutput}
         catalog={catalog}
       />,
@@ -240,7 +249,8 @@ function renderLiveTail({
  * @param onBranchMessage stable callback starting a new session from a persisted user message
  * @param branchDisabled whether session changes are closed right now
  * @param fileIconsRevision refresh revision for file mentions after their manifest loads
- * @returns cached completed turns, the last turn, and its live reply and unmatched active tools
+ * @returns cached completed turns, the last turn with its live reply and unmatched active tools, and
+ * what decides how the last turn's steps fold
  */
 export function useTranscriptRows({
   store,
@@ -318,6 +328,9 @@ export function useTranscriptRows({
     [snapshot.entries, renderedToolCallIds, earlierSplit?.beforeEntryId],
   );
 
+  // What each finished run took, shown under the reply that ends it.
+  const usages = useMemo(() => turnUsages(groupedTurns), [groupedTurns]);
+
   // Reuse historical row elements on text-only updates instead of selecting every row's resources again.
   const turns = useMemo(() => {
     // Echo removal can shift indexes, so locate the saved assistant by its stable reference.
@@ -357,14 +370,18 @@ export function useTranscriptRows({
         branchCallbacks.set(entry.id, onBranch);
       }
 
+      const rowKey = completedKeys.current.get(entry) ?? messageRowKey(entry.message, entry.id);
+
       return (
         <MessageRow
-          key={completedKeys.current.get(entry) ?? messageRowKey(entry.message, entry.id)}
+          key={rowKey}
+          rowKey={rowKey}
           message={entry.message}
           {...selected}
           collapseThinking={collapseThinking}
           isTurnActive={entry.message.role === "assistant" && isActive}
           timestamp={entry.timestamp}
+          turnUsage={usages.get(entry)}
           onOpenFile={onOpenFile}
           onOpenToolOutput={onOpenToolOutput}
           catalog={catalog}
@@ -397,9 +414,22 @@ export function useTranscriptRows({
           renderMessage(row.entry, row.index, isTurnActive && turnIndex === groupedTurns.length - 1)
         ),
       ),
+      // Read after the rows above, which give a finished preview its mounted key.
+      items: turn.rows.flatMap((row): WorkItem[] =>
+        row.kind === "message"
+          ? messageWorkItems(
+              completedKeys.current.get(row.entry) ??
+                messageRowKey(row.entry.message, row.entry.id),
+              row.entry.message,
+              toolResults,
+              activeTools,
+            )
+          : [{ kind: "break" }],
+      ),
     }));
   }, [
     groupedTurns,
+    usages,
     store,
     senders,
     snapshot.entries,
@@ -421,6 +451,43 @@ export function useTranscriptRows({
     earlierSplit?.node,
   ]);
 
+  // A step that waits for the user or for its subagents stays whole wherever it sits.
+  const pinnedKey = JSON.stringify([
+    ...toolApprovals.keys(),
+    ...attentionToolCallIds,
+    ...snapshot.activeTools.flatMap((tool) =>
+      tool.name === "ask" && !toolResults.has(tool.toolCallId) ? [tool.toolCallId] : [],
+    ),
+    ...snapshot.subagents.flatMap((worker) =>
+      worker.status === "running" && worker.parentToolCallId ? [worker.parentToolCallId] : [],
+    ),
+  ]);
+  const pinned = useMemo(() => new Set<string>(JSON.parse(pinnedKey)), [pinnedKey]);
+
+  // Only the last part of the streaming reply is still being written.
+  const previewMessage = message && !streamingRow.current?.entry ? message : undefined;
+  const lastPart = previewMessage?.role === "assistant" ? previewMessage.content.length - 1 : -1;
+  const isThinking =
+    previewMessage?.role === "assistant" && previewMessage.content[lastPart]?.type === "thinking";
+
+  // A command that went to the background runs on after its call returned.
+  const runningJobs = useMemo(
+    () => [...toolResults].flatMap(([id, result]) => (isJobRunning(result) ? [id] : [])),
+    [toolResults],
+  );
+
+  // Output and text arrive all the time, so the set changes only when a step starts or stops.
+  const runningKey = JSON.stringify(
+    isTurnActive
+      ? [
+          ...[...activeTools.keys()].filter((id) => !toolResults.has(id)),
+          ...runningJobs,
+          ...(isThinking ? [thoughtKey(streamingRow.current!.key, lastPart)] : []),
+        ]
+      : [],
+  );
+  const running = useMemo(() => new Set<string>(JSON.parse(runningKey)), [runningKey]);
+
   // Reuse earlier turn wrappers while only the live tail changes, avoiding repeated history mapping.
   const history = useMemo(
     () =>
@@ -431,17 +498,19 @@ export function useTranscriptRows({
               ...(turn.earlierBefore ? [earlierSplit?.node] : []),
               <div className="omp-turn" key={turn.id}>
                 {turn.prompt}
-                <div className="omp-turn-flow">{turn.rows}</div>
+                <WorkFlow items={turn.items} pinned={pinned} isActive={false}>
+                  {turn.rows}
+                </WorkFlow>
               </div>,
             ]
           : [],
       ),
-    [turns, earlierSplit?.node],
+    [turns, pinned, earlierSplit?.node],
   );
 
   // Keep live and finalized rows in the same keyed child list within the last turn.
   const tail = renderLiveTail({
-    previewMessage: message && !streamingRow.current?.entry ? message : undefined,
+    previewMessage,
     previewKey: streamingRow.current?.key,
     selections: selections.current,
     snapshot,
@@ -455,6 +524,26 @@ export function useTranscriptRows({
     fileIconsRevision,
   });
 
+  // The live rows continue the last turn's runs.
+  const lastTurn = turns[turns.length - 1]!;
+  const items = [
+    ...lastTurn.items,
+    ...(previewMessage
+      ? messageWorkItems(streamingRow.current!.key, previewMessage, toolResults, activeTools)
+      : []),
+    ...snapshot.activeTools.flatMap((tool): WorkItem[] =>
+      toolResults.has(tool.toolCallId) || renderedToolCallIds.has(tool.toolCallId)
+        ? []
+        : [
+            {
+              kind: "step",
+              key: tool.toolCallId,
+              icon: toolIcon(tool.name, tool.args),
+            },
+          ],
+    ),
+  ];
+
   // The control is only placed in the timeline when the grouping found the split.
   const earlierPlaced = groupedTurns.some(
     (turn) => turn.earlierBefore || turn.rows.some((row) => row.kind === "earlier"),
@@ -462,8 +551,12 @@ export function useTranscriptRows({
 
   return {
     history,
-    lastTurn: turns[turns.length - 1]!,
+    lastTurn,
     tail,
+    items,
+    pinned,
+    running,
+    isTurnActive,
     earlierPlaced,
   };
 }

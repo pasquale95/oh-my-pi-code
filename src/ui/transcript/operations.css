@@ -1,0 +1,151 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Every row keeps its text right of one icon column. */
+.omp-operation {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 var(--omp-operation-gap, 20px) var(--omp-icon-column);
+  line-height: var(--omp-operation-line-height);
+}
+
+/* A held step stays mounted but takes no room. */
+.omp-operation[hidden] {
+  display: none;
+}
+
+/* Answers are the conversation, so they start at the edge and keep their natural leading. */
+.omp-message-body.omp-operation {
+  padding-left: 0;
+  line-height: calc(var(--vscode-font-size, 13px) * 1.5);
+}
+
+/* The reserved row of answer actions already separates the answer from what follows. */
+.omp-operation:has(> .omp-answer-actions) {
+  padding-bottom: var(--omp-s1);
+}
+
+/* Turn boundaries omit the trailing gap unless activity is reserving the next row. */
+.omp-turn-flow > .omp-operation:last-child,
+.omp-turn-flow > .omp-message-row:last-child > .omp-operation:last-child {
+  padding-bottom: var(--omp-trailing-operation-gap, 0px);
+}
+
+.omp-operation-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: var(--omp-operation-line-height);
+  color: var(--omp-description-fg);
+}
+
+/* A heading's click area reaches over the icon beside it, so the icon opens and closes it too. */
+.omp-operation :is(.omp-tool-details, .omp-ask-recap, .omp-thinking:not([open])) > summary::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: var(--omp-icon-column);
+  height: var(--omp-operation-line-height);
+}
+
+/* A running step keeps its size and place; only its color moves between the two accents. */
+.omp-operation[data-omp-card-state="running"] > .omp-operation-icon {
+  color: var(--omp-running-from);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .omp-operation[data-omp-card-state="running"] > .omp-operation-icon {
+    animation: omp-icon-colors 1.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes omp-icon-colors {
+  to {
+    color: var(--omp-running-to);
+  }
+}
+
+/* Dots appear one by one after a running label. They keep their room, so nothing beside them moves. */
+.omp-running-dots {
+  display: inline-block;
+}
+
+.omp-running-dots::after {
+  content: "...";
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .omp-running-dots {
+    animation: omp-running-dots 1.2s steps(4, jump-none) infinite;
+  }
+}
+
+@keyframes omp-running-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.omp-operation[data-omp-card-state="success"] > .omp-operation-icon {
+  color: var(--omp-ok-fg);
+}
+
+.omp-operation[data-omp-card-state="error"] > .omp-operation-icon {
+  color: var(--omp-error-fg);
+}
+
+.omp-operation[data-omp-card-state="waiting"] > .omp-operation-icon {
+  color: var(--omp-warning-fg);
+}
+
+.omp-operation-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--omp-s2);
+  min-height: var(--omp-operation-line-height);
+  font-weight: 600;
+}
+
+.omp-operation-status {
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+/* Operation headings share secondary text, labels, and disclosure chevrons. */
+.omp-thinking {
+  margin: 0;
+  color: var(--omp-description-fg);
+}
+
+.omp-thinking-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Border-drawn chevron, same recipe as the vendored .tv-chev but
+   self-contained: the vendored one draws with var(--tv-faint), which is
+   only defined inside .tv-card — outside it the shorthand goes invalid
+   and the borders vanish. Points right closed, down open. */
+.omp-thinking-chev {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+  transition: transform 0.15s;
+}

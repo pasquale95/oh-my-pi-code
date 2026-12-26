@@ -1,0 +1,52 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Steps read as lines close together. */
+.omp-work-step {
+  padding-bottom: var(--omp-step-gap);
+}
+
+/* An open card needs room before the next line. Rows inside a folded card can stay open, so only
+   the card itself counts. */
+.omp-flow-card:has(:is(.omp-tool-details, .omp-ask-recap)[open]) {
+  padding-bottom: var(--omp-s2);
+}
+
+.omp-work-step .omp-operation-heading {
+  font-weight: 500;
+}
+
+/* Lines rest in the secondary color and come forward when they run, open or are pointed at. */
+.omp-flow-card:is([data-omp-card-state="success"], [data-omp-card-state="interrupted"])
+  .omp-tool-details:not([open], :hover, :focus-within)
+  > .omp-operation-heading {
+  color: var(--omp-description-fg);
+}
+
+/* Scrolled thoughts pass behind their icon. */
+.omp-work-step[data-operation="thinking"] > .omp-operation-icon {
+  z-index: 1;
+  background: var(--omp-bg);
+}
+
+/* A card shrinks into its line instead of vanishing. Browsers without these features fold at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-flow-card :is(.omp-tool-details, .omp-ask-recap) {
+    interpolate-size: allow-keywords;
+  }
+
+  .omp-flow-card :is(.omp-tool-details, .omp-ask-recap)::details-content {
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 4px;
+    transition:
+      block-size 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+      content-visibility 0.26s allow-discrete;
+  }
+
+  .omp-flow-card :is(.omp-tool-details, .omp-ask-recap)[open]::details-content {
+    block-size: auto;
+  }
+}

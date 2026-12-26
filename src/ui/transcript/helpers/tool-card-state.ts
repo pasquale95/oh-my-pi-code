@@ -3,6 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import type { SubagentSnapshot } from "../../../protocol/host-state";
+import { isJobRunning } from "./background-jobs";
 import { toText } from "./tool-text";
 
 /**
@@ -51,6 +52,11 @@ export function toolCardState(
   }
   if (hasAbortedWorker) {
     return "interrupted";
+  }
+
+  // A command in the background returned early: its job runs on, at least as long as its turn does.
+  if (name !== "task" && isJobRunning(result)) {
+    return executionState === "interrupted" ? "pending" : "running";
   }
 
   // A final call result is authoritative once no linked worker overrides it.

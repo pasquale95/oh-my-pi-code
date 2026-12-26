@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
+import { StepDetails } from "../StepDetails/StepDetails";
 import { TodoPhases } from "../TodoPhases/TodoPhases";
 
 /**
@@ -15,15 +16,18 @@ import { TodoPhases } from "../TodoPhases/TodoPhases";
 export function TodoCard({ phases }: { phases: RpcSessionState["todoPhases"] }): ReactNode {
   return (
     <section className="omp-todo-snapshot" aria-label={l10n.t("Todo snapshot")}>
-      <details className="omp-tool-details" open>
-        <summary className="omp-operation-heading">
-          <span className="omp-tool-name">Todo</span>
-          <span className="omp-thinking-chev" aria-hidden />
-        </summary>
+      <StepDetails
+        summary={
+          <>
+            <span className="omp-tool-name">Todo</span>
+            <span className="omp-thinking-chev" aria-hidden />
+          </>
+        }
+      >
         <div className="omp-tool-io omp-todo-phases">
           <TodoPhases phases={phases} />
         </div>
-      </details>
+      </StepDetails>
     </section>
   );
 }

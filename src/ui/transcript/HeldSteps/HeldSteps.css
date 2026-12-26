@@ -1,0 +1,33 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The counter starts at the icon column, where the held steps' icons were. */
+.omp-held-steps {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-height: var(--omp-operation-line-height);
+  margin-bottom: var(--omp-step-gap);
+  padding: 0 var(--omp-s1) 0 1px;
+  border: 0;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-description-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.omp-held-steps:hover {
+  color: var(--omp-fg);
+}
+
+.omp-held-steps:active {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-held-steps > .codicon {
+  font-size: 14px;
+}

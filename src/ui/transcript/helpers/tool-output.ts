@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { patchInputPaths } from "@oh-my-pi/pi-utils/edit-input-paths";
 import { isRecord } from "../../../protocol/json";
 
 // The pinned native views mix invocation fields into their result bodies.
@@ -11,8 +10,6 @@ const INPUT_SECTIONS: Record<string, string> = {
   js: ".tv-cell > .tv-out:first-child:has(> .tv-out-title)",
   python: ".tv-cell > .tv-out:first-child:has(> .tv-out-title)",
   notebook: ".tv-cell > .tv-out:first-child:has(> .tv-out-title)",
-  edit: ":scope > .tv-kv",
-  apply_patch: ":scope > .tv-kv",
   write: ":scope > .tv-out:has(> .tv-pre:not(.tv-pre--wrap)):not(:has(> .tv-out-title))",
   browser: ":scope > .tv-out:has(> .tv-pre:not(.tv-pre--wrap))",
   puppeteer: ":scope > .tv-out:has(> .tv-pre:not(.tv-pre--wrap))",
@@ -22,8 +19,6 @@ const INPUT_SECTIONS: Record<string, string> = {
 };
 
 const INPUT_TITLES: Record<string, RegExp> = {
-  edit: /^input$/,
-  apply_patch: /^input$/,
   ast_grep: /^pattern(?: \d+)?$/,
   debug: /^(?:expression|arguments)$/,
   github: /^body$/,
@@ -295,68 +290,33 @@ export function hideToolInputs(
 }
 
 /**
- * Copies the compact native input without expanding arguments or including an Edit patch.
+ * Copies the compact native input without expanding arguments.
  *
  * @param element the mounted native tool view
  * @param name the invoked tool name
- * @param args the original arguments used to list every Edit target
  * @returns the command, evaluated code, or native input summary
  */
-export function toolInputPreview(element: HTMLElement, name: string, args?: unknown): HTMLElement {
+export function toolInputPreview(element: HTMLElement, name: string): HTMLElement {
   // Commands and evaluated code keep their complete input instead of a shortened heading.
   const preview = element.ownerDocument.createElement("span");
   const cells = ["eval", "js", "python", "notebook"].includes(name)
     ? element.querySelectorAll<HTMLElement>(".tv-cell > .tv-out:first-child > .tv-pre")
     : [];
-  const summary =
-    element.querySelector(".tv-body > .tv-cmd .tv-cmd-text") ?? element.querySelector(".tv-sum");
+  const command = element.querySelector(".tv-body > .tv-cmd .tv-cmd-text");
+  const summary = element.querySelector(".tv-sum");
   if (cells.length > 0) {
     cells.forEach((cell, index) => {
       const code = cell.cloneNode(true) as HTMLElement;
       code.className = "omp-tool-eval-code";
+      // Empty lines around the code would only use up the preview.
+      code.textContent = cell.textContent!.trim();
       if (index < cells.length - 1) {
         code.append("\n");
       }
       preview.append(code);
     });
-  } else if (name === "edit" || name === "apply_patch") {
-    const values = isRecord(args) ? args : {};
-    const patch = values.input ?? values._input;
-    const paths = new Set<string>();
-    if (typeof patch === "string") {
-      // omp's own reader covers the sloppy and apply_patch dialects; hashline headers are read here.
-      for (const path of patchInputPaths(patch)) {
-        paths.add(path);
-      }
-      if (paths.size === 0) {
-        for (const line of patch.split("\n")) {
-          const header = /^\s*\[(.+)\]\s*$/.exec(line);
-          if (header?.[1]) {
-            paths.add(header[1].replace(/#[0-9a-fA-F]{4}$/, "").replace(/^(["'])(.*)\1$/, "$2"));
-          }
-        }
-      }
-    }
-    if (paths.size === 0) {
-      const path = values.file_path ?? values.path;
-      if (typeof path === "string") {
-        paths.add(path);
-      } else if (Array.isArray(values.edits)) {
-        for (const edit of values.edits) {
-          if (isRecord(edit) && typeof edit.path === "string") {
-            paths.add(edit.path);
-          }
-        }
-      }
-    }
-    if (paths.size > 0) {
-      preview.textContent = Array.from(paths).join("\n");
-    } else {
-      const path = summary?.querySelector(".tv-path");
-      if (path) {
-        preview.append(path.cloneNode(true));
-      }
-    }
+  } else if (command) {
+    preview.append(command.textContent!.trim());
   } else if (summary) {
     preview.append(summary.cloneNode(true));
   }
@@ -373,9 +333,6 @@ export function toolInputPreview(element: HTMLElement, name: string, args?: unkn
  * @param target the heading's chip row
  */
 export function relocateToolSummary(element: HTMLElement, target: HTMLElement): void {
-  // The native heading names the tool whose chips are collected.
-  const name = element.querySelector(".tv-name")?.textContent ?? "";
-
   // The body's chip rows move to the heading as a whole, so the native body no longer shows them.
   const groups = Array.from(
     element.querySelectorAll<HTMLElement>(
@@ -404,11 +361,7 @@ export function relocateToolSummary(element: HTMLElement, target: HTMLElement): 
     }
   });
 
-  // IN already lists every edited file, so the summary's "+N more" chip is dropped.
-  const summary = Array.from(element.querySelectorAll<HTMLElement>(".tv-sum .tv-badge")).filter(
-    (badge) =>
-      !(name === "edit" || name === "apply_patch") || !/^\+\d+ more$/.test(badge.textContent ?? ""),
-  );
+  const summary = Array.from(element.querySelectorAll<HTMLElement>(".tv-sum .tv-badge"));
   const body = groups.flatMap((group) =>
     Array.from(group.querySelectorAll<HTMLElement>(".tv-badge")),
   );

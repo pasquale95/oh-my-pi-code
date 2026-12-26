@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test";
 import type { Pane } from "../../../protocol/webview-messages";
-import { clampRatio, paneGeometry } from "./pane-geometry";
+import { clampRatio, closingGeometry, paneGeometry } from "./pane-geometry";
 
 const leaf = (conversationId: string): Pane => ({ kind: "conversation", conversationId });
 
@@ -28,14 +28,35 @@ test("divides the area by each split's direction and ratio", () => {
   const { leaves, dividers } = paneGeometry(TREE);
 
   expect(leaves).toEqual([
-    { conversationId: "a", rect: { x: 0, y: 0, w: 0.5, h: 1 } },
-    { conversationId: "b", rect: { x: 0.5, y: 0, w: 0.5, h: 0.25 } },
-    { conversationId: "c", rect: { x: 0.5, y: 0.25, w: 0.5, h: 0.75 } },
+    { conversationId: "a", rect: { x: 0, y: 0, w: 0.5, h: 1 }, side: "left" },
+    { conversationId: "b", rect: { x: 0.5, y: 0, w: 0.5, h: 0.25 }, side: "up" },
+    { conversationId: "c", rect: { x: 0.5, y: 0.25, w: 0.5, h: 0.75 }, side: "down" },
   ]);
   expect(dividers.map(({ splitId, direction }) => [splitId, direction])).toEqual([
     ["outer", "right"],
     ["inner", "down"],
   ]);
+});
+
+test("a closed pane and its divider leave past its edge while the others take their new places", () => {
+  // Close the first pane: the split beside it, with its own divider, takes the whole area.
+  const inner = (TREE as Extract<Pane, { kind: "split" }>).second;
+  const first = closingGeometry(TREE, inner);
+  expect(first.leaves.map(({ conversationId, rect }) => [conversationId, rect])).toEqual([
+    ["a", { x: -0.5, y: 0, w: 0.5, h: 1 }],
+    ["b", { x: 0, y: 0, w: 1, h: 0.25 }],
+    ["c", { x: 0, y: 0.25, w: 1, h: 0.75 }],
+  ]);
+  expect(first.dividers.map(({ splitId, ratio, rect }) => [splitId, ratio, rect.w])).toEqual([
+    ["outer", 0, 1],
+    ["inner", 0.25, 1],
+  ]);
+
+  // Close the bottom pane: it leaves downwards.
+  const last = closingGeometry(TREE, { ...TREE, second: leaf("b") } as Pane);
+  expect(last.leaves[1]?.rect).toEqual({ x: 0.5, y: 0, w: 0.5, h: 1 });
+  expect(last.leaves[2]?.rect).toEqual({ x: 0.5, y: 1, w: 0.5, h: 0.75 });
+  expect(last.dividers.map(({ ratio }) => ratio)).toEqual([0.5, 1]);
 });
 
 test("an override replaces one split's ratio and every ratio stays within 10% to 90%", () => {

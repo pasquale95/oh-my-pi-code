@@ -1,0 +1,101 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+.omp-file-diff {
+  min-width: 0;
+  font-family: var(--omp-mono);
+  font-size: var(--omp-tool-font-size);
+  line-height: 1.5;
+}
+
+.omp-file-diff-note {
+  padding: var(--omp-s1) var(--omp-s3);
+  color: var(--omp-description-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.omp-file-diff-note[data-tone="error"] {
+  color: var(--omp-error-fg);
+}
+
+.omp-file-diff-note[data-tone="warning"] {
+  color: var(--omp-warning-fg);
+}
+
+/* Long lines scroll sideways together, so the tint of each row reaches the end of the longest one. */
+.omp-diff {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.omp-diff-rows {
+  width: max-content;
+  min-width: 100%;
+}
+
+.omp-diff-row {
+  display: flex;
+  min-height: 1.5em;
+  padding-right: var(--omp-s3);
+  tab-size: 4;
+  white-space: pre;
+}
+
+.omp-diff-row[data-kind="add"] {
+  background: color-mix(in srgb, var(--omp-ok-fg) 14%, transparent);
+}
+
+.omp-diff-row[data-kind="del"] {
+  background: color-mix(in srgb, var(--omp-error-fg) 14%, transparent);
+}
+
+/* Numbers and signs stay out of a selection, so copied lines are plain code. */
+.omp-diff-line,
+.omp-diff-marker {
+  flex: 0 0 auto;
+  user-select: none;
+}
+
+.omp-diff-line {
+  box-sizing: content-box;
+  width: calc(var(--omp-diff-digits) * 1ch);
+  padding-left: var(--omp-s3);
+  color: var(--omp-description-fg);
+  text-align: right;
+}
+
+.omp-diff-marker {
+  width: 3ch;
+  text-align: center;
+}
+
+.omp-diff-row[data-kind="add"] > .omp-diff-marker {
+  color: var(--omp-ok-fg);
+}
+
+.omp-diff-row[data-kind="del"] > .omp-diff-marker {
+  color: var(--omp-error-fg);
+}
+
+.omp-diff-more {
+  width: 100%;
+  padding: var(--omp-s1) var(--omp-s3);
+  border: 0;
+  background: none;
+  color: var(--omp-link-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.omp-diff-more:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-diff-more:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}

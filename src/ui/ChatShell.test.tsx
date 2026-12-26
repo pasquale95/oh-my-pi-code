@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "bun:test";
 import { readySnapshot, settledSession } from "../../test/fixtures/host-state";
 import type { Layout, Pane, WebviewIntent } from "../protocol/webview-messages";
@@ -122,9 +122,9 @@ test("clicking a tab selects it and its close button closes it", () => {
   ]);
 });
 
-test("splitting and collapsing a tab keeps each surviving conversation mounted with its draft", () => {
+test("splitting and collapsing a tab keeps each surviving conversation mounted with its draft", async () => {
   // Arrange: one pane with a draft typed into it.
-  const { stores } = recordingStores();
+  const { intents, stores } = recordingStores();
   const alone = oneTab(leaf("a"), "a");
   deliver(stores, alone, ["a"]);
   const { container, rerender } = render(<ChatShell layout={alone} stores={stores} />);
@@ -148,12 +148,78 @@ test("splitting and collapsing a tab keeps each surviving conversation mounted w
   const collapsed = oneTab(leaf("b"), "b");
   deliver(stores, collapsed, []);
   rerender(<ChatShell layout={collapsed} stores={stores} />);
-  expect(apps()).toHaveLength(1);
+
+  // The closed pane stays, taking no input, while it slides out to its side, whatever else the
+  // host says meanwhile.
+  rerender(<ChatShell layout={oneTab(leaf("b"), "b")} stores={stores} />);
+  const closing = container.querySelector<HTMLElement>(".omp-pane")!;
+  expect([apps().length, closing.dataset.slidesTo, closing.hasAttribute("inert")]).toEqual([
+    2,
+    "left",
+    true,
+  ]);
+
+  // The survivor heads for the whole area at once, and a resize meanwhile is dropped.
+  const survivor = container.querySelectorAll<HTMLElement>(".omp-pane")[1]!;
+  expect([closing.style.left, survivor.style.left, survivor.style.width]).toEqual([
+    "-50%",
+    "0%",
+    "100%",
+  ]);
+  fireEvent.keyDown(screen.getByRole("separator"), { key: "End" });
+  expect(intents.filter((intent) => intent.kind === "resizePane")).toEqual([]);
+
+  await waitFor(() => expect(apps()).toHaveLength(1));
   expect(apps()[0]).toBe(appB);
   expect(inputs().map((input) => input.value)).toEqual(["draft b"]);
 });
 
-test("a split tab marks only its focused pane", () => {
+test("under reduced motion a closed pane leaves at once", () => {
+  const { matchMedia } = window;
+  window.matchMedia = ((query: string) => ({
+    ...matchMedia(query),
+    matches: query.includes("reduce"),
+    addEventListener() {},
+    removeEventListener() {},
+  })) as typeof matchMedia;
+  try {
+    const { stores } = recordingStores();
+    const divided = oneTab(split(leaf("a"), leaf("b")), "b");
+    deliver(stores, divided, ["a", "b"]);
+    const { container, rerender } = render(<ChatShell layout={divided} stores={stores} />);
+
+    const collapsed = oneTab(leaf("b"), "b");
+    deliver(stores, collapsed, []);
+    rerender(<ChatShell layout={collapsed} stores={stores} />);
+    expect(container.querySelectorAll(".omp-pane")).toHaveLength(1);
+  } finally {
+    window.matchMedia = matchMedia;
+  }
+});
+
+test("only a pane added to a tab on screen slides in, once, from the side it opens on", async () => {
+  // A restored split shows its panes at once.
+  const { stores } = recordingStores();
+  const restored = oneTab(split(leaf("a"), leaf("b")), "a");
+  deliver(stores, restored, ["a", "b"]);
+  const { container, rerender } = render(<ChatShell layout={restored} stores={stores} />);
+  const slides = () =>
+    [...container.querySelectorAll<HTMLElement>(".omp-pane")].map(
+      (pane) => pane.dataset.slidesFrom,
+    );
+  expect(slides()).toEqual([undefined, undefined]);
+
+  // Splitting the second pane slides only the new one.
+  const divided = oneTab(split(leaf("a"), split(leaf("b"), leaf("c"), { id: "s2" })), "c");
+  deliver(stores, divided, ["c"]);
+  rerender(<ChatShell layout={divided} stores={stores} />);
+  expect(slides()).toEqual([undefined, undefined, "right"]);
+
+  // The side is forgotten once the pane arrived, so showing a hidden tab again replays nothing.
+  await waitFor(() => expect(slides()[2]).toBeUndefined());
+});
+
+test("a tab marks only its focused pane, also when it is alone", () => {
   const { stores } = recordingStores();
   const layout = oneTab(split(leaf("a"), leaf("b")), "b");
   deliver(stores, layout, ["a", "b"]);
@@ -163,11 +229,11 @@ test("a split tab marks only its focused pane", () => {
   expect(marks(view.container)).toEqual(["false", "true"]);
   view.unmount();
 
-  // One pane has no frame, so the view looks as it does without splits.
+  // One pane keeps its mark, so the line does not appear and vanish with a split.
   const alone = oneTab(leaf("a"), "a");
   deliver(stores, alone, []);
   const single = render(<ChatShell layout={alone} stores={stores} />);
-  expect(marks(single.container)).toEqual(["false"]);
+  expect(marks(single.container)).toEqual(["true"]);
 });
 
 test("a press in another pane moves focus out of the old composer and reports only once", () => {

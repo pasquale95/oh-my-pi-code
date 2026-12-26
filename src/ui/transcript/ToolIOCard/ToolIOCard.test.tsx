@@ -182,29 +182,30 @@ describe("ToolIOCard", () => {
   });
 
   test("keeps input expansion independent across native updates", async () => {
-    const view = renderToolIOCard({ name: "bash", args: { command: "first\nsecond" } });
+    const command = "1\n2\n3\n4\n5\n6";
+    const view = renderToolIOCard({ name: "bash", args: { command } });
     const native = view.container.querySelector("omp-tool-view")!;
-    native.innerHTML =
-      '<div class="tv-body"><div class="tv-cmd"><span class="tv-cmd-text">first\nsecond</span></div></div>';
+    native.innerHTML = `<div class="tv-body"><div class="tv-cmd"><span class="tv-cmd-text">${command}</span></div></div>`;
     const button = await view.findByRole("button", { name: "Expand input" });
+    // Only a preview that hides text is a keyboard stop.
+    expect(view.getByRole("group", { name: "IN" }).tabIndex).toBe(0);
     fireEvent.click(button);
-    expect(
-      view.container.querySelector(".omp-tool-summary-main")?.getAttribute("data-expanded"),
-    ).toBe("true");
+    expect(view.queryByRole("group", { name: "IN" })).toBeNull();
+    expect(view.container.querySelector(".omp-tool-summary")?.getAttribute("data-expanded")).toBe(
+      "true",
+    );
     expect(
       view.container.querySelector(".omp-tool-output-viewport")?.getAttribute("data-size"),
     ).toBe("preview");
-    native.querySelector(".tv-cmd-text")!.textContent = "first\nsecond\nthird";
+    native.querySelector(".tv-cmd-text")!.textContent = `${command}\nlast`;
     await waitFor(() =>
-      expect(view.container.querySelector(".omp-tool-summary-main")?.textContent).toContain(
-        "third",
-      ),
+      expect(view.container.querySelector(".omp-tool-summary-main")?.textContent).toContain("last"),
     );
     expect(view.getByRole("button", { name: "Collapse input" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Collapse input" }));
-    expect(
-      view.container.querySelector(".omp-tool-summary-main")?.getAttribute("data-expanded"),
-    ).toBe("false");
+    expect(view.container.querySelector(".omp-tool-summary")?.getAttribute("data-expanded")).toBe(
+      "false",
+    );
   });
 
   test("opens tool images in the chat instead of invoking the native popup", async () => {
@@ -239,18 +240,6 @@ describe("ToolIOCard", () => {
     fireEvent.error(native.querySelector("img")!);
     expect(await view.findByRole("button", { name: "Image unavailable" })).toBeDisabled();
     expect(view.queryByRole("dialog")).toBeNull();
-  });
-
-  test("shows Edit input when the file path is supplied by the patch", () => {
-    const view = renderToolIOCard({
-      name: "edit",
-      args: { _input: "[answer.ts#ABCD]\nPUT 1.=1:\n+const answer = 42;" },
-      result: { content: [{ type: "text", text: "Updated answer.ts" }] },
-      running: false,
-    });
-
-    expect(view.container.querySelector<HTMLElement>(".omp-tool-input")?.hidden).toBe(false);
-    expect(view.container.querySelector<HTMLElement>(".omp-tool-output")?.hidden).toBe(false);
   });
 
   test("rewrites a remote image in rendered tool markdown into a link", async () => {

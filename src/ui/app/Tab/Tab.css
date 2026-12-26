@@ -21,7 +21,8 @@
 }
 
 .omp-tab[data-selected="true"] {
-  border-bottom-color: var(--omp-focus-border);
+  background-image: var(--omp-focus-light);
+  background-origin: border-box;
   color: var(--omp-fg);
 }
 

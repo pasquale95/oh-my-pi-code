@@ -10,4 +10,18 @@
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+  /* A sliding pane starts outside the area. */
+  overflow: clip;
+}
+
+/* When a pane opens or closes, every pane and divider moves to its new place with the same timing,
+   so their edges stay together. Only then: a dragged divider follows the pointer at once. */
+.omp-panes[data-motion] > * {
+  transition-property: left, top, width, height, translate;
+  transition-duration: var(--omp-pane-motion);
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.omp-panes[data-motion="close"] > * {
+  transition-timing-function: ease-in;
 }

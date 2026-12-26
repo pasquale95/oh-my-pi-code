@@ -17,47 +17,6 @@ const COMPACTING = readySnapshot({
 });
 
 describe("ActivityIndicator", () => {
-  test("exhausts words before repeating", () => {
-    // Capture the browser clock so the full word cycle runs without wall-clock delays.
-    const pending: { callback: () => void; delay: number }[] = [];
-    const timeout = window.setTimeout;
-    Object.defineProperty(window, "setTimeout", {
-      configurable: true,
-      writable: true,
-      value: (callback: () => void, delay = 0) => {
-        pending.push({ callback, delay });
-        return 2;
-      },
-    });
-    const view = render(<ActivityIndicator snapshot={SNAPSHOT} />);
-    try {
-      // Each bag contains every word once, including at the boundary between bags.
-      const word = view.container.querySelector<HTMLElement>(".omp-activity-word")!;
-      const words = [word.textContent];
-      for (let index = 0; index < 87; index++) {
-        const pause = pending.shift()!;
-        expect(pause.delay).toBeGreaterThanOrEqual(2000);
-        expect(pause.delay).toBeLessThanOrEqual(4000);
-        pause.callback();
-        expect(word.querySelector(".omp-activity-cursor")).not.toBeNull();
-        let steps = 0;
-        while (word.querySelector(".omp-activity-cursor") && steps < 100) {
-          pending.shift()!.callback();
-          steps++;
-        }
-        expect(word.querySelector(".omp-activity-cursor")).toBeNull();
-        words.push(word.textContent);
-      }
-      expect(new Set(words.slice(0, 44)).size).toBe(44);
-      expect(new Set(words.slice(44)).size).toBe(44);
-      expect(words[43]).not.toBe(words[44]);
-    } finally {
-      // Unmount while the captured clocks are still installed.
-      view.unmount();
-      window.setTimeout = timeout;
-    }
-  });
-
   test("removes activity when a turn ends or the connection is no longer usable", () => {
     // Start with an authoritative running turn.
     const { rerender } = render(<ActivityIndicator snapshot={SNAPSHOT} />);
@@ -86,21 +45,6 @@ describe("ActivityIndicator", () => {
     expect(screen.getByRole("status").textContent).toContain("Working");
   });
 
-  test("switches between working and compaction without retaining the previous animation", () => {
-    // Compaction can interrupt an already mounted streaming activity.
-    const view = render(<ActivityIndicator snapshot={SNAPSHOT} />);
-    view.rerender(<ActivityIndicator snapshot={COMPACTING} />);
-    expect(view.container.querySelector(".omp-activity-word")?.textContent).toMatch(
-      /^Compacting\.{0,3}$/,
-    );
-
-    // Normal processing resumes with its own activity vocabulary.
-    view.rerender(<ActivityIndicator snapshot={SNAPSHOT} />);
-    expect(view.container.querySelector(".omp-activity-word")?.textContent).not.toContain(
-      "Compacting",
-    );
-  });
-
   test("shows compaction independently of a streaming turn and clears it when finished", () => {
     // Compaction can run while no assistant turn is streaming.
     const { rerender } = render(<ActivityIndicator snapshot={COMPACTING} />);
@@ -118,18 +62,15 @@ describe("ActivityIndicator", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  test("names the advisors a paused run waits for and walks with cycling dots", () => {
-    // A named advisor pause replaces the whimsical words with its own text.
+  test("names the advisors a paused run waits for while pi walks", () => {
+    // A named advisor pause has its own text.
     const view = render(
       <ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: ["security", "perf"] }} />,
     );
     expect(screen.getByRole("status").textContent).toContain(
       "Waiting for review by security, perf",
     );
-    expect(view.container.querySelector(".omp-activity-word")?.textContent).toMatch(
-      /^Waiting for review by security, perf\.{0,3}$/,
-    );
-    expect(view.container.querySelector(".omp-activity-glyph")).not.toBeNull();
+    expect(view.container.querySelector(".omp-walking-pi")).not.toBeNull();
 
     // The unnamed default advisor gets the generic text.
     view.rerender(<ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: [] }} />);

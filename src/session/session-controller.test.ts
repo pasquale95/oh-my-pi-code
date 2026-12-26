@@ -2245,7 +2245,7 @@ describe("SessionController — live transcript events", () => {
       },
     });
 
-    // While the job runs its frames change nothing on screen, so no delta is published.
+    // While the job runs its frames update the returned call's output.
     const deltas: HostDelta[] = [];
     controller.onDelta((delta) => deltas.push(delta));
     transport.emitFrame({
@@ -2255,7 +2255,9 @@ describe("SessionController — live transcript events", () => {
       args: {},
       partialResult: { content: [{ type: "text", text: "tick" }], details: running.details },
     });
-    expect(deltas).toEqual([]);
+    expect(deltas).toMatchObject([
+      { kind: "entryReplaced", entry: { message: { content: [{ text: "tick" }] } } },
+    ]);
 
     // The job finishes after the call returned: the frame replaces the row and never revives the call.
     transport.emitFrame({
@@ -2269,7 +2271,7 @@ describe("SessionController — live transcript events", () => {
       },
     });
 
-    expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced"]);
+    expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced", "entryReplaced"]);
     const snapshot = controller.snapshot();
     expect(snapshot.activeTools).toHaveLength(0);
     expect(snapshot.entries).toHaveLength(1);

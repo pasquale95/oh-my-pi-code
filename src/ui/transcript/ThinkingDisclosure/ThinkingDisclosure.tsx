@@ -2,35 +2,33 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 /**
- * Keeps a thinking disclosure aligned with a changed default until the reader
- * chooses its state explicitly.
+ * Shows reasoning under a label that opens and closes it.
  *
- * @param collapseThinking whether untouched thinking disclosures start collapsed
+ * @param open whether the reasoning shows
+ * @param onToggle called with the state the reader chose
  * @param children the reasoning content shown when expanded
- * @returns the thinking disclosure with the reader's choice preserved
+ * @returns the thinking disclosure
  */
 export function ThinkingDisclosure({
-  collapseThinking,
+  open,
+  onToggle,
   children,
 }: {
-  collapseThinking: boolean;
+  open: boolean;
+  onToggle: (open: boolean) => void;
   children: ReactNode;
 }): ReactNode {
-  // Follow the preference until the reader chooses a disclosure state.
-  const [manualOpen, setManualOpen] = useState<boolean>();
-  const open = manualOpen ?? !collapseThinking;
-
   // Keep the disclosure mounted so preference changes preserve its content state.
   return (
     <details className="omp-thinking" open={open}>
       <summary
         onClick={(event) => {
-          // Remember the reader's choice instead of applying future default changes.
+          // The owner holds the state, so the browser must not change it as well.
           event.preventDefault();
-          setManualOpen(!open);
+          onToggle(!open);
         }}
       >
         <span className="omp-thinking-label">{l10n.t("Thinking")}</span>

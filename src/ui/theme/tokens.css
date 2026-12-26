@@ -3,13 +3,16 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* VS Code owns surfaces, type, and semantic colors. The conversation rail
-   carries progression; the pi mark and dock accents carry the brand. */
+/* VS Code owns surfaces, type, and semantic colors. Step icons
+   carry progression; the pi mark and dock accents carry the brand. */
 :root {
   --omp-gradient: linear-gradient(90deg, #ed4abf 0%, #9b4dff 50%, #5ad8e6 100%);
   --omp-accent-start: #9b4dff;
   --omp-accent-end: #5ad8e6;
   --omp-accent-gradient: linear-gradient(90deg, var(--omp-accent-start), var(--omp-accent-end));
+  /* A running step's icon moves between these two colors. */
+  --omp-running-from: var(--omp-accent-start);
+  --omp-running-to: var(--omp-accent-end);
 
   --omp-bg: var(--vscode-sideBar-background);
   --omp-fg: var(--vscode-sideBar-foreground, var(--vscode-foreground));
@@ -24,6 +27,15 @@
   --omp-input-fg: var(--vscode-input-foreground);
   --omp-input-border: var(--vscode-input-border, var(--omp-border));
   --omp-focus-border: var(--vscode-focusBorder);
+  /* Marks the selected tab and the focused pane: a thin line with a soft glow fading up from it. */
+  --omp-focus-light: linear-gradient(
+    to top,
+    var(--omp-focus-border) 1.5px,
+    color-mix(in srgb, var(--omp-focus-border) 30%, transparent) 1.5px,
+    color-mix(in srgb, var(--omp-focus-border) 12%, transparent) 6px,
+    color-mix(in srgb, var(--omp-focus-border) 4%, transparent) 12px,
+    transparent 19px
+  );
   --omp-error-fg: var(--vscode-errorForeground);
   --omp-warning-fg: var(--vscode-editorWarning-foreground, #cca700);
   --omp-ok-fg: var(--vscode-testing-iconPassed, #3fb950);
@@ -73,9 +85,21 @@
   --omp-s3: 12px;
   --omp-s4: 16px;
   --omp-chat-gutter: clamp(12px, 4vw, 28px);
+  --omp-icon-column: 24px;
+  --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
 
   --omp-tool-font-size: 11.5px;
   --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);
 
   --omp-mono: var(--vscode-editor-font-family, ui-monospace), Menlo, Monaco, monospace;
+}
+
+/* Cyan fades into light backgrounds, and high contrast themes bring their own accent. */
+.vscode-light {
+  --omp-running-to: var(--omp-focus-border);
+}
+
+:is(.vscode-high-contrast, .vscode-high-contrast-light) {
+  --omp-running-from: var(--omp-focus-border);
+  --omp-running-to: var(--omp-focus-border);
 }

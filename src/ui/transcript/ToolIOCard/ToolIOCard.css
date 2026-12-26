@@ -53,6 +53,11 @@
   text-transform: capitalize;
 }
 
+/* A wait is named after its job, which reads as a sentence. */
+[data-tool-name="wait"] .omp-tool-name {
+  text-transform: none;
+}
+
 /* The intent keeps its space; the chip row beside it gives way first on a narrow view. */
 .omp-tool-intent {
   flex: 1 1 auto;
@@ -67,11 +72,8 @@
 /* A theme-colored wave marks running headings without animating their input or output. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
-  .omp-operation[data-operation="thinking"][data-omp-card-state="running"]
-    > .omp-thinking
-    > summary
-    > .omp-thinking-label,
-  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] > .omp-thinking-label {
+  .omp-activity-label[data-running="true"],
+  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-label {
     background-image: linear-gradient(
       110deg,
       currentColor 35%,
@@ -140,17 +142,94 @@
 
 .omp-tool-summary {
   min-width: 0;
+  max-height: calc(var(--omp-tool-preview-lines, 1) * 1.5em);
   padding-right: 24px;
-  overflow-x: auto;
+  overflow: auto;
   white-space: pre;
 }
 
-/* IN and OUT, including omp's own code and diff blocks, scroll sideways without a scrollbar:
-   the overlay bar would cover their bottom line while it fades. */
+.omp-tool-summary[data-expanded="true"] {
+  max-height: none;
+}
+
+/* IN and OUT, including omp's own code and diff blocks, scroll without a scrollbar: the overlay
+   bar would cover their bottom line while it fades. */
 .omp-tool-summary,
-.omp-tool-output-content,
+.omp-tool-output-viewport,
 .omp-tool-output-content :is(.tv-pre, .tv-diff) {
   scrollbar-width: none;
+}
+
+/* The fade would cut an outline on the preview itself, so its whole section shows the focus. */
+:is(.omp-tool-summary, .omp-tool-output-viewport):focus-visible {
+  outline: none;
+}
+
+:is(.omp-tool-input, .omp-tool-output):has(
+  :is(.omp-tool-summary, .omp-tool-output-viewport):focus-visible
+) {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
+/* The outline is round only where the section meets the card's own corners. */
+.omp-tool-input {
+  border-radius: var(--omp-r-dock) var(--omp-r-dock) 0 0;
+}
+
+.omp-tool-output {
+  border-radius: 0 0 var(--omp-r-dock) var(--omp-r-dock);
+}
+
+.omp-tool-input:has(+ .omp-tool-output[hidden]),
+.omp-tool-input[hidden] + .omp-tool-output {
+  border-radius: var(--omp-r-dock);
+}
+
+@property --omp-fade-above {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --omp-fade-below {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* A preview fades only at an edge that hides text. The scroll position drives the fade, so text
+   that fits has none, and a window of one line stays readable. */
+@supports (animation-timeline: scroll()) {
+  .omp-tool-summary,
+  .omp-tool-output-viewport {
+    --omp-tool-fade: min(1.5em, (var(--omp-tool-preview-lines, 1) - 1) * 0.5em);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--omp-fade-above) calc(100% - var(--omp-fade-below)),
+      transparent
+    );
+    animation:
+      omp-fade-above linear both,
+      omp-fade-below linear both;
+    animation-timeline: scroll(self);
+    animation-range:
+      0 1.5em,
+      calc(100% - 1.5em) 100%;
+  }
+}
+
+@keyframes omp-fade-above {
+  to {
+    --omp-fade-above: var(--omp-tool-fade);
+  }
+}
+
+@keyframes omp-fade-below {
+  from {
+    --omp-fade-below: var(--omp-tool-fade);
+  }
 }
 
 /* Compact native summaries keep their chips aligned without expanding arguments. */
@@ -220,12 +299,6 @@
 .omp-tool-summary-main {
   width: max-content;
   min-width: 100%;
-  max-height: calc(var(--omp-tool-input-preview-lines, 1) * 1.5em);
-  overflow: hidden;
-}
-
-.omp-tool-summary-main[data-expanded="true"] {
-  max-height: none;
 }
 
 .omp-tool-summary-main > span {
@@ -273,14 +346,13 @@
 .omp-tool-output-content {
   min-width: 0;
   padding-right: 24px;
-  overflow-x: auto;
 }
 
 .omp-tool-output-viewport {
   display: flex;
   flex-direction: column;
   max-height: var(--omp-tool-output-preview-height, 1.5em);
-  overflow: hidden;
+  overflow: auto;
 }
 
 /* Auto-expanded running output grows to twelve lines, or the preview if it is taller, then scrolls with the newest line. */
@@ -299,16 +371,14 @@
   }
 }
 
-/* Running output pins its newest line at the bottom of the preview window. */
+/* Running output pins its newest line at the bottom of the preview window. Its scroll position then
+   counts from the bottom, so the fades run the other way around. */
 .omp-flow-card[data-omp-card-state="running"] .omp-tool-output-viewport {
   flex-direction: column-reverse;
-}
-
-/* Edit paths and diff lines stay intact while the outer surface scrolls horizontally. */
-.omp-flow-card:is([data-tool-name="edit"], [data-tool-name="apply_patch"])
-  .omp-tool-output-viewport {
-  width: max-content;
-  min-width: 100%;
+  animation-direction: reverse;
+  animation-range:
+    calc(100% - 1.5em) 100%,
+    0 1.5em;
 }
 
 .omp-tool-output-viewport > .omp-tool-markdown,
@@ -350,9 +420,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .omp-operation-dot {
-    animation: none !important;
-  }
   .omp-flow-card .tv-chev,
   .omp-thinking-chev {
     transition: none;

@@ -99,24 +99,29 @@ flowchart TD
 ```
 
 - The header and composer stay fixed around a scrollable transcript. Header buttons always act on their own pane's conversation.
+- The activity row stays fixed above the composer, so a tall step or a reader who scrolled up never hides that the agent works or waits. It counts from the first message after the last reply that ended a run. The transcript shrinks to make room for it.
 - Each pane owns its header, transcript, requests, popovers and composer. A pane's draft, scroll and disclosures survive tab switches, splits, resizes and the closing of other panes.
 - The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal.
 - The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading session totals needs a live connection.
 
 ## Transcript rendering
 
-The transcript is the session history plus the live stream, drawn as one timeline. The view applies a fixed pipeline to untrusted content and reuses the CLI's own renderers for tools.
+The transcript is the session history plus the live stream, drawn as one column. The view applies a fixed pipeline to untrusted content and reuses the CLI's own renderers for tools.
 
 | Content | How it is rendered |
 | --- | --- |
 | Assistant and notice markdown | `omp`'s markdown renderer, then code highlighting, then sanitizing, then insertion (see [Rendering untrusted content](security.md#rendering-untrusted-content)) |
 | Tool cards | `omp`'s tool renderers, fed data as properties, inside the view's own card |
-| Code in replies, Bash input, evaluated code | Highlighted with the editor's own grammars, colored from the editor theme's token colors |
+| Edits | The view's own card, drawn from the per-file results `omp` reports |
+| Code in replies, Bash input, evaluated code, changed lines of an edit | Highlighted with the editor's own grammars, colored from the editor theme's token colors |
 | Mermaid diagrams | Rendered locally in a locked configuration as sanitized SVG images; unparsable source shows as a code block |
 | Math | Typeset locally as native MathML after sanitizing; invalid formulas show their source |
 | Tool-result images | Shown as thumbnails in an in-chat viewer; Escape or backdrop closes it and returns focus without answering a pending question |
 | Full tool output | Opened on request in a read-only editor tab, without creating a workspace file |
 
+- **Runs.** Consecutive tool calls and thoughts form one run, across message boundaries, until an answer or another event ends it. Thoughts in a row are one step with one scrolling window, which follows the newest line until something else comes after them. It then returns to its first line, unless the reader scrolled in it. The newest step of a live run shows whole, the last few show as lines, and older ones are held behind a counter. A tool the CLI reports as active is never held, even when a message already ended its run. Steps that wait for the user and running subagents always show whole. Folding only hides: every step stays mounted, so its disclosures and output survive, and a step or card that holds keyboard focus folds only after focus leaves it. A run's time comes from the message and tool-result timestamps.
+- **Waits.** A background job belongs to the call that started it: the job's frames replace that call's result, so its step shows live output and ends with the job. A wait for jobs that the call right before it started draws nothing, and that call stays whole while the agent waits. A wait that brought nothing new gives way to the next one. Every other wait is a step named after its job or listing its jobs, and a failed wait always shows.
+- **Typing.** Streamed answers and thoughts are shown at a steady pace that catches up with a burst within about a second. Reopened chats, replaced text and reduced motion show text at once.
 - **Following.** New content follows the bottom only while the reader is near it. Scrolling back pauses following; sending a message returns to the bottom.
 - **Stable layout.** Making a saved message branchable, rebuilding history, and showing or hiding earlier messages preserve the reader's scroll position and expanded details. Loading indicators and assistant controls reserve their space while streaming, so stopping a reply does not shift the interruption notice.
 - **Theme.** A request for code colors names a theme and the host reads only that installed theme's file. A theme change recolors code in place without reloading the view. A theme whose colors cannot be read (for example installed only locally while the workspace is remote, or malformed) falls back to approximate colors that still follow the theme. Semantic highlighting and `editor.tokenColorCustomizations` are not applied.
@@ -126,7 +131,8 @@ The transcript is the session history plus the live stream, drawn as one timelin
 - **Summaries.** A compaction, a handoff and a summary of a branch the conversation left each show as one closed card named after what happened. omp's empty markers for discarded turns are not shown.
 - **Skills.** A skill invocation stays visible as a user request but offers no branching, because omp stores it as a custom entry. It does not block later messages from being branchable.
 - **Todo and Task cards.** Each successful Todo snapshot preserves the phases and statuses returned by that call, so earlier entries stay unchanged as work progresses. Task rows show their own status; an older launch snapshot cannot reset running work to pending. A row the CLI has registered opens that agent's view; an unregistered assignment is listed but cannot be opened. Wait calls render as compact disclosures, and agent progress stays on the Task call that launched it.
-- **Streaming tools.** A running tool's output shows as it arrives; the preview follows the newest line while running and returns to the start when it finishes. A manual expand or collapse is kept for the tool, during and after execution.
+- **Edits.** An edit shows one section per file, because one call often changes several. A small edit starts with every diff open and a large one as a list of files, where a file that failed, fully or in part, starts open. The path opens the file at its first change. Until omp reports a file, the card lists the paths the call names. The old and the new lines are colored as separate texts, starting afresh after each gap, so a hunk that begins inside a long comment or string can show the wrong colors.
+- **Streaming tools.** A running tool's output shows as it arrives; the preview scrolls, follows the newest line while running and returns to the start when it finishes. A manual expand or collapse is kept for the tool, during and after execution.
 
 ## Composer and palettes
 

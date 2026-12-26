@@ -9,15 +9,21 @@ import { parseTodoPhases } from "../../../protocol/todo";
 import { AskRecap } from "../../ask/AskRecap/AskRecap";
 import { Icon } from "../../components/Icon/Icon";
 import type { ModelCatalog } from "../../composer/hooks/use-model-name";
+import { EditCard } from "../EditCard/EditCard";
+import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskCard } from "../TaskCard/TaskCard";
 import { TodoCard } from "../TodoCard/TodoCard";
 import { ToolIOCard } from "../ToolIOCard/ToolIOCard";
+import { WaitCard } from "../WaitCard/WaitCard";
+import { WorkStep } from "../WorkStep/WorkStep";
+import { isJobRunning, waitedJobs } from "../helpers/background-jobs";
 import {
   isAwaitingApproval,
   isToolCallDenied,
   toolCardState,
   toolCardStatus,
 } from "../helpers/tool-card-state";
+import { toolIcon } from "../helpers/tool-icons";
 import { toolIntent, toolPresentation } from "../helpers/tool-presentation";
 import { toText } from "../helpers/tool-text";
 
@@ -38,6 +44,7 @@ import { toText } from "../helpers/tool-text";
  * @param approval the pending approval controls rendered inside the card
  * @param subagents workers attached to this tool call
  * @param executionState authoritative activity for a call without a result
+ * @param onOpenFile opens an edited file in the editor
  * @param onOpenToolOutput opens the tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the timeline operation with its tool presentation and approval controls
@@ -53,6 +60,7 @@ export const ToolCard = memo(function ToolCard({
   approval,
   subagents = [],
   executionState = "running",
+  onOpenFile,
   onOpenToolOutput,
   catalog,
 }: {
@@ -66,6 +74,7 @@ export const ToolCard = memo(function ToolCard({
   approval?: ReactNode;
   subagents?: readonly SubagentSnapshot[];
   executionState?: "running" | "pending" | "interrupted";
+  onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
 }): ReactNode {
@@ -77,7 +86,7 @@ export const ToolCard = memo(function ToolCard({
   );
   const taskSubagents =
     name === "task" ? subagents.filter((subagent) => subagent.parentToolCallId === toolCallId) : [];
-  const state = toolCardState(
+  const callState = toolCardState(
     name,
     result,
     isError,
@@ -86,8 +95,14 @@ export const ToolCard = memo(function ToolCard({
     taskSubagents,
     executionState,
   );
+
+  // A wait goes by its only job, whose failure it also shows.
+  const jobs = name === "wait" ? waitedJobs(result ?? partialResult) : [];
+  const onlyJob = jobs.length === 1 ? jobs[0] : undefined;
+  const state = callState === "success" && onlyJob?.status === "failed" ? "error" : callState;
   const status = toolCardStatus(state, name);
   const presentation = toolPresentation(name, args, isError);
+  const displayName = onlyJob?.name ?? presentation.displayName;
   const intent = toolIntent(args, name);
   const todoPhases =
     name === "todo" && !isError && isRecord(result) ? parseTodoPhases(result.details) : undefined;
@@ -119,19 +134,23 @@ export const ToolCard = memo(function ToolCard({
 
       body = (
         <div className="omp-todo-snapshot">
-          <details className="omp-tool-details" open={!isError}>
-            <summary className="omp-operation-heading">
-              <span className="omp-tool-name">Todo</span>
-              <span className="omp-tool-intent">{intent}</span>
-              <span className="omp-thinking-chev" aria-hidden />
-              <span className="omp-operation-status">{status}</span>
-            </summary>
+          <StepDetails
+            defaultOpen={!isError}
+            summary={
+              <>
+                <span className="omp-tool-name">Todo</span>
+                <span className="omp-tool-intent">{intent}</span>
+                <span className="omp-operation-status">{status}</span>
+                <span className="omp-thinking-chev" aria-hidden />
+              </>
+            }
+          >
             {result !== undefined ? (
               <pre className="omp-tool-io omp-todo-message">
                 {toText(normalizedResult?.content) || l10n.t("No Todo checklist was returned.")}
               </pre>
             ) : null}
-          </details>
+          </StepDetails>
         </div>
       );
       break;
@@ -149,13 +168,34 @@ export const ToolCard = memo(function ToolCard({
         );
       }
       break;
+    case "edit":
+    case "apply_patch":
+      body = (
+        <EditCard
+          args={args}
+          result={normalizedResult ?? partialResult}
+          message={toText(normalizedResult?.content) ?? ""}
+          isSettled={result !== undefined}
+          isError={isError === true}
+          hidden={awaitingApproval}
+          onOpenFile={onOpenFile}
+        />
+      );
+      break;
     default: {
       let toolIoIntent: ReactNode = intent;
       if (presentation.skillName !== undefined) {
         toolIoIntent = <span className="omp-tool-skill-name">{presentation.skillName}</span>;
       } else if (name === "wait") {
         toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
+        if (jobs.length > 1) {
+          body = <WaitCard title={displayName} status={status} jobs={jobs} />;
+          break;
+        }
       }
+
+      // Output of a command in the background keeps arriving, like that of a running one.
+      const isLiveJob = state === "running" && isJobRunning(result);
       // A result without its call has no arguments, so it offers no input to open.
       const onOpenInput =
         onOpenToolOutput === undefined || args === undefined
@@ -167,11 +207,13 @@ export const ToolCard = memo(function ToolCard({
         <ToolIOCard
           name={name}
           args={args}
-          result={normalizedResult}
-          partialResult={partialResult}
-          running={result === undefined && executionState === "running" && !awaitingApproval}
+          result={isLiveJob ? undefined : normalizedResult}
+          partialResult={isLiveJob ? normalizedResult : partialResult}
+          running={
+            isLiveJob || (result === undefined && executionState === "running" && !awaitingApproval)
+          }
           hidden={awaitingApproval}
-          displayName={presentation.displayName}
+          displayName={displayName}
           defaultOpen={presentation.defaultOpen}
           markdownOutput={presentation.markdownOutput}
           intent={toolIoIntent}
@@ -183,17 +225,13 @@ export const ToolCard = memo(function ToolCard({
   }
 
   return (
-    <div
-      className="omp-flow-card omp-operation"
-      data-omp-card-state={state}
-      data-tool-call-id={toolCallId}
-      data-tool-name={name}
+    <WorkStep
+      stepKey={toolCallId}
+      icon={toolIcon(name, args)}
+      label={l10n.t("{0}: {1}", displayName, status)}
+      state={state}
+      toolName={name}
     >
-      <span
-        className="omp-operation-dot"
-        role="img"
-        aria-label={l10n.t("{0}: {1}", presentation.displayName, status)}
-      />
       {body}
       {awaitingApproval ? (
         <div className="omp-tool-approval-header">
@@ -210,7 +248,7 @@ export const ToolCard = memo(function ToolCard({
           {l10n.t("Denied — not executed")}
         </div>
       ) : null}
-    </div>
+    </WorkStep>
   );
 });
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import type { BtwTopic, BtwTurn } from "../../../protocol/omp";
@@ -168,6 +168,31 @@ describe("SideQuestionPopover", () => {
     const idle = setup(topic({ followUps: [turn("and at sunset?")] }));
     expect(idle.view.container.querySelector(".omp-activity")).toBeNull();
     expect(idle.view.container.querySelector("[data-activity]")).toBeNull();
+  });
+
+  test("a new answer is typed out even when it arrives whole, one already there is not", async () => {
+    // Open a topic that waits for its follow-up; the first answer shows at once.
+    const asked = turn("and at sunset?", { status: "running", answer: "" });
+    const { view, store } = setup(topic({ followUps: [asked] }));
+    const texts = () =>
+      [...view.container.querySelectorAll('[data-role="assistant"] .omp-message-body')].map(
+        (body) => body.textContent,
+      );
+    expect(texts()[0]).toContain("answer to why is the sky blue?");
+
+    // The whole answer comes with the end of its turn, and is written to its end.
+    const answer = "Light crosses more air, so only red is left.";
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: {
+          kind: "btwTopic",
+          value: topic({ followUps: [{ ...asked, status: "complete", answer }] }),
+        },
+      }),
+    );
+    expect(texts()[1]).not.toContain(answer);
+    await waitFor(() => expect(texts()[1]).toContain(answer), { timeout: 3000 });
   });
 
   test("a failed turn shows its error text", () => {

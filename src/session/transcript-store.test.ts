@@ -69,6 +69,20 @@ test("a /btw prompt sent to the main agent renders as a user message", () => {
   ]);
 });
 
+test("a reply keeps the moment omp finished it, live and rebuilt", () => {
+  const reply = { role: "assistant", content: [], timestamp: 1000, completedAt: 4000 };
+  const store = new TranscriptStore();
+  store.apply({ type: "message_end", message: msg(reply) });
+  expect(store.entries).toMatchObject([{ message: { completedAt: 4000 } }]);
+
+  // A value of another type is dropped instead of reaching the view.
+  store.rehydrate([reply, { ...reply, completedAt: "later" }]);
+  expect(store.entries.map((entry) => entry.type === "message" && entry.message)).toEqual([
+    expect.objectContaining({ completedAt: 4000 }),
+    expect.not.objectContaining({ completedAt: expect.anything() }),
+  ]);
+});
+
 describe("TranscriptStore skills", () => {
   const skillRead = (path: string, text: string, isError = false) => ({
     role: "toolResult",
@@ -957,7 +971,7 @@ describe("TranscriptStore background jobs", () => {
     returnedJobCall(store);
     const id = store.entries[0]!.id;
 
-    const entry = store.settleJob("tc1", frame("completed", "12 pass"));
+    const entry = store.updateJob("tc1", frame("completed", "12 pass"));
 
     expect(entry).toMatchObject({
       id,
@@ -973,26 +987,30 @@ describe("TranscriptStore background jobs", () => {
   test("a failed job is an error and a cancelled one keeps its output without being one", () => {
     const failed = new TranscriptStore();
     returnedJobCall(failed);
-    expect(failed.settleJob("tc1", frame("failed", "boom"))?.message).toMatchObject({
+    expect(failed.updateJob("tc1", frame("failed", "boom"))?.message).toMatchObject({
       isError: true,
     });
 
     const cancelled = new TranscriptStore();
     returnedJobCall(cancelled);
-    expect(cancelled.settleJob("tc1", frame("cancelled", "partial"))?.message).toMatchObject({
+    expect(cancelled.updateJob("tc1", frame("cancelled", "partial"))?.message).toMatchObject({
       content: [{ text: "partial" }],
       isError: false,
     });
   });
 
-  test("a frame of a job that still runs, or of an unknown call, changes nothing", () => {
+  test("a running job's output shows until the job ends, and a late frame never reopens it", () => {
     const store = new TranscriptStore();
     returnedJobCall(store);
-    const before = store.entries[0];
 
-    expect(store.settleJob("tc1", frame("running", "tick"))).toBeUndefined();
-    expect(store.settleJob("other", frame("completed", "x"))).toBeUndefined();
-    expect(store.entries[0]).toBe(before!);
+    expect(store.updateJob("tc1", frame("running", "tick"))?.message).toMatchObject({
+      content: [{ text: "tick" }],
+      isError: false,
+    });
+    const ended = store.updateJob("tc1", frame("completed", "done"));
+    expect(store.updateJob("tc1", frame("running", "late"))).toBeUndefined();
+    expect(store.updateJob("other", frame("completed", "x"))).toBeUndefined();
+    expect(store.entries).toEqual([ended!]);
   });
 
   test("a late update never makes a returned call active again", () => {

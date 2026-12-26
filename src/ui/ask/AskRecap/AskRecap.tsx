@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import { Icon } from "../../components/Icon/Icon";
+import { StepDetails } from "../../transcript/StepDetails/StepDetails";
 import { parseAskRecap } from "../helpers/parse-ask-recap";
 
 /**
@@ -37,24 +38,30 @@ export function AskRecap({
       : l10n.t("Answered");
 
   return (
-    <details className="omp-ask-recap" data-answered={answered} open>
-      <summary>
-        <span className="omp-ask-recap-heading">
-          <span>{l10n.t("Questions")}</span>
-        </span>
-        <span className="omp-ask-recap-meta">
-          <span>{status}</span>
-          {answers.length > 0 ? (
-            <span>
-              {" · "}
-              {answers.length === 1
-                ? l10n.t("1 question")
-                : l10n.t("{0} questions", answers.length)}
-            </span>
-          ) : null}
-          <Icon name="chevron-down" />
-        </span>
-      </summary>
+    <StepDetails
+      className="omp-ask-recap"
+      summaryClassName="omp-ask-recap-summary"
+      answered={answered}
+      summary={
+        <>
+          <span className="omp-ask-recap-heading">
+            <span>{l10n.t("Questions")}</span>
+          </span>
+          <span className="omp-ask-recap-meta">
+            <span>{status}</span>
+            {answers.length > 0 ? (
+              <span>
+                {" · "}
+                {answers.length === 1
+                  ? l10n.t("1 question")
+                  : l10n.t("{0} questions", answers.length)}
+              </span>
+            ) : null}
+            <Icon name="chevron-down" />
+          </span>
+        </>
+      }
+    >
       <div className="omp-ask-recap-panel">
         {answers.map((entry, index) => (
           <section className="omp-ask-recap-question" key={index}>
@@ -78,6 +85,6 @@ export function AskRecap({
           <div className="omp-ask-hint">{content || l10n.t("No answers recorded.")}</div>
         ) : null}
       </div>
-    </details>
+    </StepDetails>
   );
 }

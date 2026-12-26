@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useContext, useMemo, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import type { ActiveToolSnapshot, SubagentSnapshot } from "../../../protocol/host-state";
 import { STEER_TAKEOVER_LABEL } from "../../../protocol/host-state";
 import type { ToolResultMessage, WireMessage } from "../../../protocol/omp";
@@ -12,13 +12,33 @@ import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { copyText, formatTime } from "../helpers/message-meta";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
+import { ThoughtsContext, TypingContext } from "../helpers/work-context";
+import { thoughtKey } from "../helpers/work-runs";
+import { useTypedText } from "../hooks/use-typed-text";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 import { ThinkingBody } from "../ThinkingBody/ThinkingBody";
 import { ThinkingDisclosure } from "../ThinkingDisclosure/ThinkingDisclosure";
 import { ToolCard } from "../ToolCard/ToolCard";
+import { WorkStep } from "../WorkStep/WorkStep";
 
 /**
- * Renders a prose part of a reply, with copy and time actions beside the last one.
+ * Tells whether a part of a reply is new to the reader, so it is typed from its first letter. A
+ * part is new when it joins a conversation that is already on screen. Whether the turn still runs
+ * does not matter, because a whole answer often arrives together with the end of its turn.
+ *
+ * @returns the answer at the time the part mounted
+ */
+function useIsNew(): boolean {
+  const typing = useContext(TypingContext);
+  const [isNew] = useState(() => typing?.isShown.current === true);
+
+  return isNew;
+}
+
+/**
+ * Renders a prose part of a reply, typed out as it arrives, with copy and time actions beside
+ * the last one.
  *
  * @param text the markdown prose of this part
  * @param running whether this part is still receiving content
@@ -27,6 +47,7 @@ import { ToolCard } from "../ToolCard/ToolCard";
  * @param answerText the reply's full prose, copied by the copy action
  * @param answerTime the formatted start time, absent for a reply without prose
  * @param timestamp the message start time in epoch milliseconds
+ * @param turnUsage what the run this reply ends took, absent on other replies
  * @returns the rendered prose part
  */
 function AnswerPart({
@@ -37,6 +58,7 @@ function AnswerPart({
   answerText,
   answerTime,
   timestamp,
+  turnUsage,
 }: {
   text: string;
   running: boolean;
@@ -45,14 +67,17 @@ function AnswerPart({
   answerText: string;
   answerTime?: string;
   timestamp: number;
+  turnUsage?: string;
 }): ReactNode {
+  const isNew = useIsNew();
+  const shown = useTypedText(text, isNew || isStreaming, isNew);
+
   return (
     <div
       className="omp-message-body omp-operation"
       data-omp-card-state={running ? "running" : "neutral"}
     >
-      <span className="omp-operation-dot" role="img" aria-label={l10n.t("Assistant response")} />
-      <MarkdownBlock text={text} />
+      <MarkdownBlock text={shown} isTyping={running || shown.length < text.length} />
       {showActions ? (
         <div
           className="omp-message-meta omp-answer-actions"
@@ -68,6 +93,7 @@ function AnswerPart({
           >
             <Icon name="copy" />
           </button>
+          {turnUsage ? <span className="omp-turn-usage">{turnUsage}</span> : null}
           {answerTime ? (
             <time
               dateTime={new Date(timestamp).toISOString()}
@@ -82,45 +108,89 @@ function AnswerPart({
   );
 }
 
+// Joins the texts of a block for typing; reasoning never holds this character.
+const THOUGHT_SEPARATOR = "\0";
+
 /**
- * Renders a reasoning part of a reply as a disclosure, or a bare label while it is empty.
+ * Renders a reasoning part of a reply as a disclosure, typed out as it arrives, or a bare label
+ * while it is empty. Thoughts that follow each other show together where the first one stands, so
+ * the later ones draw nothing.
  *
+ * @param stepKey the thought's key in its turn's layout
  * @param thinking the reasoning text
  * @param running whether this part is still receiving content
  * @param collapseThinking whether collapsed reasoning is hidden
- * @returns the rendered reasoning part
+ * @returns the rendered reasoning part, or null when an earlier thought shows it
  */
 function ThinkingPart({
+  stepKey,
   thinking,
   running,
   collapseThinking,
 }: {
+  stepKey: string;
   thinking: string;
   running: boolean;
   collapseThinking: boolean;
 }): ReactNode {
   const { thinkingPreviewLines } = useContext(TranscriptPreferencesContext);
+  const thoughts = useContext(ThoughtsContext);
+  const block = thoughts
+    ? thoughts.get(stepKey)
+    : {
+        texts: thinking.trim() ? [thinking] : [],
+        isRunning: running,
+        isNewest: running,
+      };
+
+  // Follow the preference until the reader opens or closes the reasoning.
+  const [manualOpen, setManualOpen] = useState<boolean>();
+  const isOpen = manualOpen ?? !collapseThinking;
+  const [isExpanded, setExpanded] = useState(false);
+
+  // Type the block as one text, so a thought starts only after the one before it is written. The
+  // answer waits for it, so closed reasoning, which nobody sees, is written at once.
+  const written = block?.texts.join(THOUGHT_SEPARATOR) ?? "";
+  const typed = useTypedText(written, true, useIsNew(), !isOpen);
+  const isTyping = typed.length < written.length;
+  const texts = useMemo(
+    () => typed.split(THOUGHT_SEPARATOR).filter((text) => text.trim()),
+    [typed],
+  );
+  if (!block) {
+    return null;
+  }
 
   return (
-    <div
-      className="omp-operation"
-      data-omp-card-state={running ? "running" : "neutral"}
-      data-operation="thinking"
+    <WorkStep
+      stepKey={stepKey}
+      icon="thinking"
+      label={l10n.t("Thinking")}
+      state={block.isRunning ? "running" : "neutral"}
     >
-      <span className="omp-operation-dot" role="img" aria-label={l10n.t("Thinking")} />
-      {thinking.trim() ? (
-        <ThinkingDisclosure collapseThinking={collapseThinking}>
+      {texts.length > 0 ? (
+        <ThinkingDisclosure
+          open={isOpen}
+          onToggle={(open) => {
+            // Who opens reasoning wants to read it, so it opens in full.
+            setManualOpen(open);
+            setExpanded(open);
+          }}
+        >
           <ThinkingBody
-            text={thinking}
-            running={running}
+            texts={texts}
+            isFollowing={block.isNewest || isTyping}
+            isTyping={block.isRunning || isTyping}
             section="thinking"
             previewLines={thinkingPreviewLines}
+            expanded={isExpanded}
+            onExpandedChange={setExpanded}
           />
         </ThinkingDisclosure>
       ) : (
         <span className="omp-thinking omp-thinking-label">{l10n.t("Thinking")}</span>
       )}
-    </div>
+    </WorkStep>
   );
 }
 
@@ -129,6 +199,7 @@ function ThinkingPart({
  * it did along the way, the tool calls it made and what those tools
  * returned. A streaming reply grows in place as the agent works.
  *
+ * @param rowKey the row's mounted key, which names its thoughts in the turn's layout
  * @param message the assistant message to render
  * @param toolResults tool results correlated by toolCallId
  * @param toolApprovals pending approval controls keyed by call id
@@ -137,12 +208,14 @@ function ThinkingPart({
  * @param activeTools tool executions in the current turn, keyed by call id
  * @param isTurnActive whether this message belongs to the active user turn
  * @param isStreaming whether this message is currently receiving content
+ * @param turnUsage what the run this reply ends took, absent on other replies
  * @param onOpenFile opens a file reference in the editor
  * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
  * @returns the rendered assistant message
  */
 export function AssistantMessage({
+  rowKey,
   message,
   toolResults,
   toolApprovals,
@@ -151,10 +224,12 @@ export function AssistantMessage({
   activeTools,
   isTurnActive = false,
   isStreaming = false,
+  turnUsage,
   onOpenFile,
   onOpenToolOutput,
   catalog,
 }: {
+  rowKey: string;
   message: Extract<WireMessage, { role: "assistant" }>;
   toolResults: ReadonlyMap<string, ToolResultMessage>;
   toolApprovals?: ReadonlyMap<string, ReactNode>;
@@ -163,6 +238,7 @@ export function AssistantMessage({
   activeTools?: ReadonlyMap<string, ActiveToolSnapshot>;
   isTurnActive?: boolean;
   isStreaming?: boolean;
+  turnUsage?: string;
   onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
@@ -178,12 +254,12 @@ export function AssistantMessage({
     [answerText, message.timestamp],
   );
 
-  // A message without operations renders no row, so the rail can find the last operation by position.
+  // A message without operations renders no row, so the flow can find the last operation by position.
   const hasOperation =
     !!message.errorMessage ||
     message.content.some((part) =>
       part.type === "text"
-        ? !!part.text
+        ? !!part.text.trim()
         : part.type === "thinking" || part.type === "redactedThinking" || part.type === "toolCall",
     );
   if (!hasOperation) {
@@ -209,7 +285,7 @@ export function AssistantMessage({
         // Only the final part of a streaming reply is still growing.
         const running = isStreaming && index === message.content.length - 1;
         if (part.type === "text") {
-          return part.text ? (
+          return part.text.trim() ? (
             <AnswerPart
               key={key}
               text={part.text}
@@ -219,6 +295,7 @@ export function AssistantMessage({
               answerText={answerText}
               answerTime={answerTime}
               timestamp={message.timestamp}
+              turnUsage={turnUsage}
             />
           ) : null;
         }
@@ -226,6 +303,7 @@ export function AssistantMessage({
           return (
             <ThinkingPart
               key={key}
+              stepKey={thoughtKey(rowKey, index)}
               thinking={part.thinking}
               running={running}
               collapseThinking={collapseThinking}
@@ -234,14 +312,15 @@ export function AssistantMessage({
         }
         if (part.type === "redactedThinking") {
           return (
-            <div key={key} className="omp-operation" data-omp-card-state="neutral">
-              <span
-                className="omp-operation-dot"
-                role="img"
-                aria-label={l10n.t("Thinking redacted")}
-              />
+            <WorkStep
+              key={key}
+              stepKey={thoughtKey(rowKey, index)}
+              icon="thinking"
+              label={l10n.t("Thinking redacted")}
+              state="neutral"
+            >
               <span className="omp-operation-status">{l10n.t("Thinking redacted")}</span>
-            </div>
+            </WorkStep>
           );
         }
         if (part.type === "toolCall") {
@@ -266,6 +345,7 @@ export function AssistantMessage({
               subagents={subagents}
               isError={result?.isError}
               approval={toolApprovals?.get(part.id)}
+              onOpenFile={onOpenFile}
               onOpenToolOutput={onOpenToolOutput}
               catalog={catalog}
             />
@@ -277,16 +357,12 @@ export function AssistantMessage({
       {message.errorMessage ? (
         message.errorMessage === STEER_TAKEOVER_LABEL ? (
           <div className="omp-steering-note omp-operation" data-omp-card-state="neutral">
-            <span className="omp-operation-dot" role="img" aria-label={l10n.t("Steering")} />
-            <Icon name="debug-step-over" /> {l10n.t("Steering...")}
+            <OperationIcon icon="debug-step-over" label={l10n.t("Steering")} />
+            {l10n.t("Steering...")}
           </div>
         ) : (
           <div className="omp-error-fg omp-operation" data-omp-card-state="error">
-            <span
-              className="omp-operation-dot"
-              role="img"
-              aria-label={l10n.t("Assistant: Failed")}
-            />
+            <OperationIcon icon="error" label={l10n.t("Assistant: Failed")} />
             {message.errorMessage}
           </div>
         )
