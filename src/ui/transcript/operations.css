@@ -109,6 +109,13 @@
   color: var(--omp-warning-fg);
 }
 
+/* Pointing at a line that opens or closes brings its icon forward, in a stronger shade of its own color. */
+.omp-operation:has(:is(.omp-tool-details, .omp-ask-recap, .omp-thinking) > summary:hover)
+  > .omp-operation-icon
+  > * {
+  color: color-mix(in srgb, currentcolor 50%, var(--omp-fg));
+}
+
 .omp-operation-heading {
   display: flex;
   flex-wrap: wrap;
