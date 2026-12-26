@@ -177,6 +177,45 @@ export function settledJobResult(frame: unknown): JobResult | undefined {
 }
 
 /**
+ * Marks a call's background job as lost, because no running omp can report its end any more. omp
+ * does not always save how a job ended, so a restored row may otherwise look busy forever.
+ *
+ * @param entry a transcript row
+ * @returns the row with its job marked, or the row unchanged when it has no running job
+ */
+function withLostJob(entry: SessionEntry): SessionEntry {
+  if (entry.type !== "message" || !hasRunningJob(entry.message)) {
+    return entry;
+  }
+  const details = entry.message.details as { async: Record<string, unknown> };
+
+  return {
+    ...entry,
+    message: {
+      ...entry.message,
+      details: { ...details, async: { ...details.async, state: "lost" } },
+    },
+  };
+}
+
+/**
+ * Tells whether a message is the result of a call whose background job still ran. A Task goes by
+ * its workers instead.
+ *
+ * @param message the displayed message
+ * @returns true for such a result row
+ */
+function hasRunningJob(
+  message: WireMessage,
+): message is Extract<WireMessage, { role: "toolResult" }> {
+  return (
+    message.role === "toolResult" &&
+    message.toolName !== "task" &&
+    readJobFrame(message)?.isSettled === false
+  );
+}
+
+/**
  * Preserves visible advisor batches alongside ordinary transcript messages.
  *
  * @param message the raw CLI message
@@ -489,6 +528,12 @@ export class TranscriptStore {
   readonly #returnedCalls = new Set<string>();
 
   /**
+   * Calls whose background job this omp process was seen running, keyed by toolCallId. Any other
+   * running job in the history belongs to a process that is gone.
+   */
+  readonly #liveJobs = new Set<string>();
+
+  /**
    * Skills in the model's context, keyed by name, holding the latest loaded content.
    * Insertion order is first-load order; replacing a value keeps its position.
    */
@@ -566,10 +611,17 @@ export class TranscriptStore {
         this.#trackSkill(hydrated.message);
       }
 
-      const entry = transcriptEntryFromMessage(hydrated.message, hydrated.entryId);
-      if (!entry) {
+      const restored = transcriptEntryFromMessage(hydrated.message, hydrated.entryId);
+      if (!restored) {
         continue;
       }
+
+      // A saved job nobody saw running here can no longer report its end.
+      const isLive =
+        restored.type === "message" &&
+        restored.message.role === "toolResult" &&
+        this.#liveJobs.has(restored.message.toolCallId);
+      const entry = isLive ? restored : withLostJob(restored);
 
       // The mode dividers behind this row come back with it, once even when rows share a time.
       this.entries.push(entry);
@@ -800,6 +852,25 @@ export class TranscriptStore {
   }
 
   /**
+   * Gives up on the background jobs seen running, because the process that ran them is gone.
+   *
+   * @returns the rows that changed
+   */
+  loseJobs(): readonly SessionEntry[] {
+    const lost: SessionEntry[] = [];
+    for (const toolCallId of this.#liveJobs) {
+      const index = this.#resultIndex(toolCallId);
+      if (index >= 0) {
+        this.entries[index] = withLostJob(this.entries[index]!);
+        lost.push(this.entries[index]);
+      }
+    }
+    this.#liveJobs.clear();
+
+    return lost;
+  }
+
+  /**
    * Discards the in-progress message preview without creating a transcript entry.
    */
   discardStreamingMessage(): void {
@@ -839,6 +910,11 @@ export class TranscriptStore {
       message: { ...previous.message, ...job.result } as WireMessage,
     };
     this.entries[index] = entry;
+    if (job.isSettled) {
+      this.#liveJobs.delete(toolCallId);
+    } else {
+      this.#liveJobs.add(toolCallId);
+    }
 
     return entry;
   }
@@ -936,6 +1012,9 @@ export class TranscriptStore {
           this.#returnedCalls.add(entry.message.toolCallId);
           if (settled) {
             Object.assign(entry.message, settled);
+          }
+          if (hasRunningJob(entry.message)) {
+            this.#liveJobs.add(entry.message.toolCallId);
           }
         }
         const before = this.entries.length;

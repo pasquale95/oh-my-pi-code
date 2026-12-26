@@ -67,6 +67,8 @@ describe("ActivityIndicator", () => {
     const view = render(
       <ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: ["security", "perf"] }} />,
     );
+
+    // The text names both advisors, and pi keeps walking.
     expect(screen.getByRole("status").textContent).toContain(
       "Waiting for review by security, perf",
     );
@@ -74,10 +76,14 @@ describe("ActivityIndicator", () => {
 
     // The unnamed default advisor gets the generic text.
     view.rerender(<ActivityIndicator snapshot={{ ...SNAPSHOT, advisorWait: [] }} />);
+
+    // The generic text shows.
     expect(screen.getByRole("status").textContent).toContain("Waiting for advisor review");
 
     // The end of the pause returns to normal work.
     view.rerender(<ActivityIndicator snapshot={SNAPSHOT} />);
+
+    // No waiting text is left.
     expect(screen.getByRole("status").textContent).not.toContain("Waiting");
   });
 

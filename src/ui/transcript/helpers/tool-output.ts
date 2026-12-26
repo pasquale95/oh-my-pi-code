@@ -308,8 +308,9 @@ export function toolInputPreview(element: HTMLElement, name: string): HTMLElemen
     cells.forEach((cell, index) => {
       const code = cell.cloneNode(true) as HTMLElement;
       code.className = "omp-tool-eval-code";
-      // Empty lines around the code would only use up the preview.
-      code.textContent = cell.textContent!.trim();
+      // Empty lines around the code would only use up the preview. Its indentation stays, because
+      // the copy action reads this text.
+      code.textContent = cell.textContent!.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
       if (index < cells.length - 1) {
         code.append("\n");
       }

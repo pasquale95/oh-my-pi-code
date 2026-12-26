@@ -25,6 +25,13 @@
   pointer-events: none;
 }
 
+/* Forced colors drop gradients, so the mark becomes a solid line. */
+@media (forced-colors: active) {
+  .omp-pane[data-focused="true"] .omp-header::after {
+    border-bottom: 2px solid Highlight;
+  }
+}
+
 /* While panes move, the sliding one passes under its neighbours, so each covers what is below it. */
 .omp-panes[data-motion] .omp-pane {
   background: var(--omp-bg);

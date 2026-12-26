@@ -239,7 +239,13 @@ test("separates evaluated cells in copied input", async () => {
         language: "python",
         languages: ["python"],
         cells: [
-          { index: 0, code: "\n\nprint(1)\n", language: "python", output: "1", status: "complete" },
+          {
+            index: 0,
+            code: "\n\n  print(1)\n",
+            language: "python",
+            output: "1",
+            status: "complete",
+          },
           { index: 1, code: "print(2)", language: "python", output: "2", status: "complete" },
         ],
       },
@@ -250,7 +256,7 @@ test("separates evaluated cells in copied input", async () => {
       name: "eval",
       args: {
         cells: [
-          { language: "py", code: "\n\nprint(1)\n" },
+          { language: "py", code: "\n\n  print(1)\n" },
           { language: "py", code: "print(2)" },
         ],
       },
@@ -263,8 +269,9 @@ test("separates evaluated cells in copied input", async () => {
     // Act by building the same preview the copy action reads.
     const preview = toolInputPreview(element as unknown as HTMLElement, "eval");
 
-    // Assert that cells remain separate in copied plain text.
-    expect(preview.textContent).toBe("print(1)\nprint(2)");
+    // Assert that cells remain separate in copied plain text, without the blank lines around them
+    // but with their indentation.
+    expect(preview.textContent).toBe("  print(1)\nprint(2)");
   } finally {
     await window.happyDOM.close();
   }

@@ -1232,6 +1232,8 @@ describe("ConversationView", () => {
     render(<ConversationView store={store} />);
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+
+    // Both accessors have been read by the first render.
     expect(modelReads).toBeGreaterThan(0);
     expect(contextReads).toBeGreaterThan(0);
     const readsBefore = { model: modelReads, context: contextReads };
@@ -1867,7 +1869,10 @@ test("shows context usage on the composer's top edge and opens its stats", () =>
   const figure = screen.getByRole("button", { name: /tokens used/i });
   expect(figure.textContent).toBe("25% / 200K");
 
+  // The reader opens the figure.
   fireEvent.click(figure);
+
+  // The stats dialog shows.
   expect(screen.getByRole("dialog", { name: "Context usage" })).toBeTruthy();
 });
 

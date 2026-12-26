@@ -14,7 +14,7 @@ import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskCard } from "../TaskCard/TaskCard";
 import { TodoCard } from "../TodoCard/TodoCard";
 import { ToolIOCard } from "../ToolIOCard/ToolIOCard";
-import { WaitCard } from "../WaitCard/WaitCard";
+import { WaitedJobs } from "../WaitedJobs/WaitedJobs";
 import { WorkStep } from "../WorkStep/WorkStep";
 import { isJobRunning, waitedJobs } from "../helpers/background-jobs";
 import {
@@ -188,10 +188,6 @@ export const ToolCard = memo(function ToolCard({
         toolIoIntent = <span className="omp-tool-skill-name">{presentation.skillName}</span>;
       } else if (name === "wait") {
         toolIoIntent = state === "running" ? l10n.t("Waiting for background work…") : status;
-        if (jobs.length > 1) {
-          body = <WaitCard title={displayName} status={status} jobs={jobs} />;
-          break;
-        }
       }
 
       // Output of a command in the background keeps arriving, like that of a running one.
@@ -214,9 +210,10 @@ export const ToolCard = memo(function ToolCard({
           }
           hidden={awaitingApproval}
           displayName={displayName}
-          defaultOpen={presentation.defaultOpen}
+          defaultOpen={presentation.defaultOpen || jobs.length > 1}
           markdownOutput={presentation.markdownOutput}
           intent={toolIoIntent}
+          lead={jobs.length > 1 ? <WaitedJobs jobs={jobs} /> : undefined}
           onOpenInput={onOpenInput}
           onOpenOutput={onOpenOutput}
         />

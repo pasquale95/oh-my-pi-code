@@ -61,6 +61,18 @@ export function isJobRunning(result: unknown): boolean {
 }
 
 /**
+ * Tells whether a call's background job was cut off, so nobody knows how it ended.
+ *
+ * @param result the call's result
+ * @returns true when the omp process that ran the job is gone
+ */
+export function isJobLost(result: unknown): boolean {
+  const job = detailsOf(result).async;
+
+  return isRecord(job) && job.state === "lost";
+}
+
+/**
  * Lists the jobs a wait reports, in omp's order.
  *
  * @param result the wait's result, or its latest update while it runs

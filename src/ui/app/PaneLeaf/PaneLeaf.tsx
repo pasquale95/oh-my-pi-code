@@ -109,32 +109,36 @@ export const PaneLeaf = memo(function PaneLeaf({
     return () => observer.disconnect();
   }, [isFolded]);
 
+  // Keep a pressed pane folded until the pointer is released, so what is pressed does not move away
+  // before the click lands.
+  useEffect(() => {
+    if (!isHeld) {
+      return;
+    }
+    const press = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      // The click follows the release, so the pane opens only after it.
+      timer = setTimeout(() => setHeld(false));
+    };
+
+    // A native menu opened by the press takes the release with it, but blurs the window.
+    for (const event of ["pointerup", "pointercancel", "blur"]) {
+      window.addEventListener(event, release, { signal: press.signal });
+    }
+
+    return () => {
+      press.abort();
+      clearTimeout(timer);
+    };
+  }, [isHeld]);
+
   // A press or focus inside an unfocused pane asks the host to focus it.
   const report = () => {
     if (!focused && !hasReported.current) {
       hasReported.current = true;
       store.sendIntent({ kind: "focusPane" });
     }
-  };
-
-  /**
-   * Keeps the pane folded until the pointer is released, so what is pressed does not move
-   * away before the click lands.
-   *
-   * @returns nothing
-   */
-  const holdFold = () => {
-    const press = new AbortController();
-    const release = () => {
-      press.abort();
-      // The click follows the release, so the pane opens only after it.
-      setTimeout(() => setHeld(false));
-    };
-    window.addEventListener("pointerup", release, { signal: press.signal });
-    window.addEventListener("pointercancel", release, { signal: press.signal });
-    // A native menu opened by the press takes the release with it.
-    window.addEventListener("blur", release, { signal: press.signal });
-    setHeld(true);
   };
 
   return (
@@ -155,7 +159,7 @@ export const PaneLeaf = memo(function PaneLeaf({
       }}
       onPointerDownCapture={() => {
         if (!focused) {
-          holdFold();
+          setHeld(true);
         }
         // A click on transcript text must not leave keyboard input in another pane.
         if (!root.current?.contains(document.activeElement)) {

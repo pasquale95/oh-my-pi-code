@@ -62,7 +62,10 @@ test("the compaction marks show only while omp compacts on its own", () => {
   ]);
   expect(view.getByRole("button").title).toBe(["50K of 200K tokens used", ...titles].join("\n"));
 
+  // Auto-compaction is turned off.
   deliver(false);
+
+  // The marks and their explanations are gone.
   expect(view.getByRole("button").title).toBe("50K of 200K tokens used");
   expect(view.container.querySelectorAll(".omp-context-mark")).toHaveLength(0);
 });
@@ -106,7 +109,7 @@ test("an open subagent's context uses its own figures, and other workers do not 
   commits = 0;
 
   // The meter and totals use only what the CLI supplied for Explore; a missing figure has no row.
-  fireEvent.click(view.getByRole("button", { name: "40K of 100K tokens used" }));
+  fireEvent.click(view.getByRole("button", { name: "40% / 100K, 40K of 100K tokens used" }));
   const dialog = view.getByRole("dialog", { name: "Context usage" });
   expect(dialog.textContent).toContain("90K");
   expect(dialog.textContent).not.toContain("Duration");
@@ -118,5 +121,5 @@ test("an open subagent's context uses its own figures, and other workers do not 
   }
   expect(commits).toBe(0);
   workers({ ...explore, contextTokens: 60000 }, other);
-  expect(view.getByRole("button", { name: "60K of 100K tokens used" })).toBeTruthy();
+  expect(view.getByRole("button", { name: "60% / 100K, 60K of 100K tokens used" })).toBeTruthy();
 });

@@ -14,7 +14,7 @@ import { parseTodoPhases } from "../protocol/todo";
 import type { OmpClient } from "../rpc/client";
 import { decodeOmpEvent } from "../rpc/events";
 import type { SubagentStore } from "./subagent-store";
-import { toDisplayMessage } from "./transcript-hydrator";
+import { savedJobFrames, toDisplayMessage, withJobResult } from "./transcript-hydrator";
 import { TranscriptStore, type RehydratedEntry, type TranscriptEvent } from "./transcript-store";
 
 /**
@@ -565,6 +565,11 @@ export class SubagentViewer {
       return;
     }
 
+    // A finished subagent takes its background jobs with it.
+    if (!isRunning) {
+      this.#transcript.loseJobs();
+    }
+
     // Rebuild from the file, apply what arrived meanwhile, then publish the whole view once.
     this.#replace(entries);
     this.#restoreModel(level.id, entries ?? []);
@@ -612,8 +617,9 @@ export class SubagentViewer {
 
     // Each entry keeps its file id, which also keys its sender label.
     const history: RehydratedEntry[] = [];
+    const jobFrames = savedJobFrames(entries ?? []);
     for (const entry of entries ?? []) {
-      const message = toDisplayMessage(entry);
+      const message = withJobResult(toDisplayMessage(entry), jobFrames);
       if (message === undefined) {
         continue;
       }
@@ -676,6 +682,18 @@ export class SubagentViewer {
    * @param publish whether to publish the change now
    */
   #apply(event: TranscriptEvent, publish: boolean): void {
+    // A returned call reports only its background job, whose output its card keeps showing.
+    if (event.type === "tool_execution_update") {
+      const updated = this.#transcript.updateJob(event.toolCallId, event.partialResult);
+      if (updated) {
+        if (publish) {
+          this.emit({ kind: "subagentEntryReplaced", entry: updated });
+        }
+
+        return;
+      }
+    }
+
     // Tool and preview events never duplicate a finished message.
     if (event.type !== "message_end") {
       this.#transcript.apply(event);

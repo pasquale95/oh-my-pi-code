@@ -70,13 +70,20 @@ test("a /btw prompt sent to the main agent renders as a user message", () => {
 });
 
 test("a reply keeps the moment omp finished it, live and rebuilt", () => {
+  // A reply that omp marked as finished.
   const reply = { role: "assistant", content: [], timestamp: 1000, completedAt: 4000 };
   const store = new TranscriptStore();
+
+  // It arrives live.
   store.apply({ type: "message_end", message: msg(reply) });
+
+  // The stored entry keeps the finish time.
   expect(store.entries).toMatchObject([{ message: { completedAt: 4000 } }]);
 
   // A value of another type is dropped instead of reaching the view.
   store.rehydrate([reply, { ...reply, completedAt: "later" }]);
+
+  // Only the valid finish time survives the rebuild.
   expect(store.entries.map((entry) => entry.type === "message" && entry.message)).toEqual([
     expect.objectContaining({ completedAt: 4000 }),
     expect.not.objectContaining({ completedAt: expect.anything() }),
@@ -1003,14 +1010,49 @@ describe("TranscriptStore background jobs", () => {
     const store = new TranscriptStore();
     returnedJobCall(store);
 
+    // While the job runs, its latest output shows on the result.
     expect(store.updateJob("tc1", frame("running", "tick"))?.message).toMatchObject({
       content: [{ text: "tick" }],
       isError: false,
     });
+
+    // The job ends.
     const ended = store.updateJob("tc1", frame("completed", "done"));
+
+    // A late frame and a frame of an unknown call change nothing.
     expect(store.updateJob("tc1", frame("running", "late"))).toBeUndefined();
     expect(store.updateJob("other", frame("completed", "x"))).toBeUndefined();
     expect(store.entries).toEqual([ended!]);
+  });
+
+  test("a saved job counts as running only when this process ran it", () => {
+    // One job runs here; the history also holds one from a process that is gone, and a Task.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    const saved = (toolCallId: string, toolName = "bash") => ({
+      role: "toolResult",
+      toolCallId,
+      toolName,
+      ...running,
+      timestamp: 1,
+    });
+
+    // The history is read again.
+    store.rehydrate([saved("tc1"), saved("old"), saved("task", "task")]);
+
+    // Only the old job is lost; a Task goes by its workers.
+    const states = () =>
+      store.entries.map(
+        (entry) =>
+          entry.type === "message" &&
+          entry.message.role === "toolResult" &&
+          (entry.message.details as typeof running.details).async.state,
+      );
+    expect(states()).toEqual(["running", "lost", "running"]);
+
+    // A frame of the old job proves that it runs after all.
+    store.updateJob("old", frame("running", "tick"));
+    expect(states()).toEqual(["running", "running", "running"]);
   });
 
   test("a late update never makes a returned call active again", () => {

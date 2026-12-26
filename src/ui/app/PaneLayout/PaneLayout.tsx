@@ -100,11 +100,12 @@ export function PaneLayout({
     motion?.kind === "close"
       ? closingGeometry(motion.from, tab.root)
       : paneGeometry(tab.root, override);
-  const canClose = leaves.length > 1;
 
-  // The panes only one of the two trees holds are the ones that slide.
+  // The panes only one of the two trees holds are the ones that slide. One on its way out no longer
+  // counts, so the last pane never offers to close.
   const fromIds = new Set(motion ? paneConversationIds(motion.from) : []);
-  const openIds = new Set(motion ? paneConversationIds(tab.root) : []);
+  const openIds = new Set(paneConversationIds(tab.root));
+  const canClose = openIds.size > 1;
 
   // Keep the drawn panes' stores, because the host's set drops a closed pane's at once. A render
   // React throws away may only add to them, so they are forgotten after a commit.

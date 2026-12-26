@@ -59,6 +59,7 @@ function summaries(...entries: MessageEntry[]): Record<string, string> {
 }
 
 test("sums every reply of a turn on the one that ends it, without cached tokens", () => {
+  // Three replies to one prompt give one summary, on the last reply.
   expect(
     summaries(
       prompt("p"),
@@ -70,16 +71,19 @@ test("sums every reply of a turn on the one that ends it, without cached tokens"
 });
 
 test("a turn still at work has no summary", () => {
+  // A reply that stopped to use a tool is not summed up yet.
   expect(summaries(prompt("p"), reply("a", { stopReason: "toolUse" }))).toEqual({});
 });
 
 test("a turn whose start is not loaded has no summary, the next one does", () => {
+  // Only the reply that follows a loaded prompt is summed up.
   expect(summaries(reply("a"), prompt("p"), reply("b", { completedAt: 3_000 }))).toEqual({
     b: "2.0s · 1.7K tok · $0.04 this turn",
   });
 });
 
 test("a second run after one prompt counts alone and shows no time", () => {
+  // Each finished reply has its own summary, and only the first has a time.
   expect(
     summaries(prompt("p"), reply("a", { completedAt: 3_000 }), reply("b", { completedAt: 9_000 })),
   ).toEqual({
@@ -89,7 +93,10 @@ test("a second run after one prompt counts alone and shows no time", () => {
 });
 
 test("leaves out what omp did not report", () => {
+  // A small reply whose cost each turn below overrides.
   const usage = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15 };
+
+  // A zero cost is left out, a tiny one is rounded up, and an empty turn has no summary.
   expect(
     summaries(
       prompt("p"),

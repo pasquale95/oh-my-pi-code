@@ -703,6 +703,11 @@ export class SessionLifecycle {
       this.emit({ kind: "entriesAppended", entries });
     }
 
+    // Background jobs end with the process that ran them.
+    for (const entry of this.transcript.loseJobs()) {
+      this.emit({ kind: "entryReplaced", entry });
+    }
+
     // Cancel held dialogs only while the CLI is live; never replay local prompts.
     if (this.#connectionError) {
       this.pendingRequests.leaveSession();

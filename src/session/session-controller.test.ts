@@ -2280,6 +2280,40 @@ describe("SessionController — live transcript events", () => {
     });
   });
 
+  test("a background job is lost with the omp process that ran it", async () => {
+    // A command returns while its job runs on.
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        content: [{ type: "text", text: "compiling" }],
+        details: { async: { state: "running" } },
+        timestamp: 1,
+      },
+    });
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+
+    // omp exits before the job ends.
+    transport.emitExit(1);
+
+    // The row keeps its output and no longer claims to run.
+    expect(deltas).toContainEqual(
+      expect.objectContaining({
+        kind: "entryReplaced",
+        entry: expect.objectContaining({
+          message: expect.objectContaining({
+            content: [{ type: "text", text: "compiling" }],
+            details: { async: { state: "lost" } },
+          }),
+        }),
+      }),
+    );
+  });
+
   test("a job that settles while omp holds the call's result back still shows its final output", async () => {
     const { controller, transport } = await connectedHarness();
     const running = {

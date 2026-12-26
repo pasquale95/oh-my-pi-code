@@ -470,22 +470,29 @@ export function useTranscriptRows({
   const isThinking =
     previewMessage?.role === "assistant" && previewMessage.content[lastPart]?.type === "thinking";
 
-  // A command that went to the background runs on after its call returned.
-  const runningJobs = useMemo(
-    () => [...toolResults].flatMap(([id, result]) => (isJobRunning(result) ? [id] : [])),
+  // A command that went to the background runs on after its call returned, and even after its turn.
+  // A Task goes by its workers, which are pinned above.
+  const runningJobsKey = useMemo(
+    () =>
+      JSON.stringify(
+        [...toolResults].flatMap(([id, result]) =>
+          result.toolName !== "task" && isJobRunning(result) ? [id] : [],
+        ),
+      ),
     [toolResults],
   );
+  const runningJobs = useMemo(() => new Set<string>(JSON.parse(runningJobsKey)), [runningJobsKey]);
 
   // Output and text arrive all the time, so the set changes only when a step starts or stops.
-  const runningKey = JSON.stringify(
-    isTurnActive
+  const runningKey = JSON.stringify([
+    ...runningJobs,
+    ...(isTurnActive
       ? [
           ...[...activeTools.keys()].filter((id) => !toolResults.has(id)),
-          ...runningJobs,
           ...(isThinking ? [thoughtKey(streamingRow.current!.key, lastPart)] : []),
         ]
-      : [],
-  );
+      : []),
+  ]);
   const running = useMemo(() => new Set<string>(JSON.parse(runningKey)), [runningKey]);
 
   // Reuse earlier turn wrappers while only the live tail changes, avoiding repeated history mapping.
@@ -498,14 +505,14 @@ export function useTranscriptRows({
               ...(turn.earlierBefore ? [earlierSplit?.node] : []),
               <div className="omp-turn" key={turn.id}>
                 {turn.prompt}
-                <WorkFlow items={turn.items} pinned={pinned} isActive={false}>
+                <WorkFlow items={turn.items} pinned={pinned} running={runningJobs} isActive={false}>
                   {turn.rows}
                 </WorkFlow>
               </div>,
             ]
           : [],
       ),
-    [turns, pinned, earlierSplit?.node],
+    [turns, pinned, runningJobs, earlierSplit?.node],
   );
 
   // Keep live and finalized rows in the same keyed child list within the last turn.

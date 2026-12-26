@@ -19,7 +19,7 @@ import {
  *
  * @param items the turn's steps and breaks in display order
  * @param pinned keys of the steps that must stay whole
- * @param running keys of the steps under way right now, absent for a finished turn
+ * @param running keys of the steps under way right now, which outlive the turn for background commands
  * @param isActive whether the turn is still running
  * @param children the turn's rows
  * @returns the turn's flow

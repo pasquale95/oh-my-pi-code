@@ -55,7 +55,8 @@ export function useTypedText(
   fromStart = false,
   isHidden = false,
 ): string {
-  const queue = useContext(TypingContext)?.queue;
+  const typing = useContext(TypingContext);
+  const queue = typing?.queue;
   const [typed, setTyped] = useState(fromStart ? "" : text);
   const latest = useRef("");
   const pace = useRef(MIN_STEP);
@@ -64,6 +65,7 @@ export function useTypedText(
   // Only text that continues what is on screen can be typed on.
   const isTyping =
     !isHidden &&
+    typing?.isShown.current !== false &&
     (running || wasBehind.current) &&
     text.startsWith(typed) &&
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -42,6 +42,8 @@ test("a closed pane and its divider leave past its edge while the others take th
   // Close the first pane: the split beside it, with its own divider, takes the whole area.
   const inner = (TREE as Extract<Pane, { kind: "split" }>).second;
   const first = closingGeometry(TREE, inner);
+
+  // It leaves to the left while the other panes and dividers fill the area.
   expect(first.leaves.map(({ conversationId, rect }) => [conversationId, rect])).toEqual([
     ["a", { x: -0.5, y: 0, w: 0.5, h: 1 }],
     ["b", { x: 0, y: 0, w: 1, h: 0.25 }],
@@ -54,6 +56,8 @@ test("a closed pane and its divider leave past its edge while the others take th
 
   // Close the bottom pane: it leaves downwards.
   const last = closingGeometry(TREE, { ...TREE, second: leaf("b") } as Pane);
+
+  // The pane above it grows and its divider moves to the edge.
   expect(last.leaves[1]?.rect).toEqual({ x: 0.5, y: 0, w: 0.5, h: 1 });
   expect(last.leaves[2]?.rect).toEqual({ x: 0.5, y: 1, w: 0.5, h: 0.75 });
   expect(last.dividers.map(({ ratio }) => ratio)).toEqual([0.5, 1]);

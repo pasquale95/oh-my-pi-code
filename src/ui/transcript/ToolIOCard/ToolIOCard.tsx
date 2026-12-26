@@ -24,6 +24,7 @@ import { StepDetails } from "../StepDetails/StepDetails";
  * @param hidden whether approval is hiding the disclosure and native host
  * @param displayName the tool's visible heading
  * @param intent the heading's supporting text or specialized label
+ * @param lead what the card shows above the input, when the tool has more to say
  * @param defaultOpen whether the disclosure starts expanded
  * @param markdownOutput whether output is rendered as Markdown without an IN section
  * @param onOpenInput opens the complete input in the editor
@@ -39,6 +40,7 @@ export function ToolIOCard({
   hidden,
   displayName,
   intent,
+  lead,
   defaultOpen,
   markdownOutput = false,
   onOpenInput,
@@ -52,6 +54,7 @@ export function ToolIOCard({
   hidden: boolean;
   displayName: string;
   intent: ReactNode;
+  lead?: ReactNode;
   defaultOpen: boolean;
   markdownOutput?: boolean;
   onOpenInput?: () => void;
@@ -111,6 +114,7 @@ export function ToolIOCard({
       }
     >
       <div className="omp-tool-io">
+        {lead}
         <div className="omp-tool-input" hidden={markdownOutput}>
           <span className="omp-tool-label">{l10n.t("IN")}</span>
           <div

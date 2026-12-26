@@ -191,7 +191,8 @@ function text(value: unknown): string | undefined {
 }
 
 /**
- * Shortens omp's absolute path to the one the call names for the same file.
+ * Shortens omp's absolute path to the one the call names for the same file. A file in the root and
+ * its namesake in a folder both end the same way, so the longest match wins.
  *
  * @param path the path omp reports
  * @param named the paths the call names
@@ -199,14 +200,17 @@ function text(value: unknown): string | undefined {
  */
 function shownPath(path: string, named: readonly string[]): string {
   const full = path.replaceAll("\\", "/");
+  let shown = path;
+  let longest = 0;
+  for (const name of named) {
+    const tail = name.replaceAll("\\", "/").replace(/^(?:\.{1,2}\/)+/, "");
+    if (tail.length > longest && (full === tail || full.endsWith(`/${tail}`))) {
+      shown = name;
+      longest = tail.length;
+    }
+  }
 
-  return (
-    named.find((name) => {
-      const tail = name.replaceAll("\\", "/").replace(/^(?:\.{1,2}\/)+/, "");
-
-      return full === tail || full.endsWith(`/${tail}`);
-    }) ?? path
-  );
+  return shown;
 }
 
 /**

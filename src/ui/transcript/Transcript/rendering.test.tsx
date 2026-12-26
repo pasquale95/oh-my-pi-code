@@ -191,6 +191,8 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
   const view = render(<Transcript store={store} density="comfortable" collapseThinking={false} />);
   const disclosure = view.container.querySelector<HTMLDetailsElement>(".omp-thinking")!;
   disclosure.open = false;
+
+  // A tool call joins the reply after the reader closed the thought.
   const final: AssistantMessage = {
     ...initial,
     timestamp: 2,
@@ -202,6 +204,8 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
   act(() => {
     store.handleMessage({ kind: "delta", delta: { kind: "streamingMessage", value: final } });
   });
+
+  // The same disclosure stays, still closed.
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
   expect(disclosure.open).toBe(false);
   const completed = entry({ ...final, timestamp: 3 }, "completed");
@@ -217,6 +221,8 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
       delta: { kind: "entriesAppended", entries: [completed, following] },
     });
   });
+
+  // The tool shows once and the thought keeps its state.
   expect(view.container.querySelectorAll('[data-tool-call-id="inspect"]')).toHaveLength(1);
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
   expect(disclosure.open).toBe(false);
@@ -232,6 +238,8 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
       },
     });
   });
+
+  // The new reply shows beside the untouched disclosure.
   expect(await view.findByText("A new live reply")).toBeTruthy();
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
 
@@ -246,6 +254,8 @@ test("text-first streamed reasoning keeps its disclosure through finalization an
     });
     store.handleMessage({ kind: "delta", delta: { kind: "streamingMessage", value: undefined } });
   });
+
+  // The disclosure is the same element and still closed.
   expect(view.container.querySelector(".omp-thinking")).toBe(disclosure);
   expect(disclosure.open).toBe(false);
 });

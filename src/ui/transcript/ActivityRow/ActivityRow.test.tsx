@@ -47,6 +47,7 @@ function running(entries: MessageEntry[]) {
 }
 
 test("the time counts from the prompt through every tool call and steer, not from the run before", () => {
+  // A running turn with a tool call and a steer, after an earlier run.
   const { store, time } = running([
     message("user", 900),
     message("assistant", 800, "stop"),
@@ -54,31 +55,46 @@ test("the time counts from the prompt through every tool call and steer, not fro
     message("assistant", 100, "toolUse"),
     message("user", 50),
   ]);
+
+  // The time counts from this turn's prompt.
   expect(time()).toMatch(/^2m[5-7]s$/);
 
   // The end of the turn removes the whole row.
   act(() => store.handleMessage({ kind: "delta", delta: { kind: "streaming", value: false } }));
+
+  // No time is left.
   expect(time()).toBeUndefined();
 });
 
 test("a turn whose prompt has not arrived shows no time of the run before", () => {
+  // A running turn whose own prompt is still missing.
   const { view, time } = running([message("user", 900), message("assistant", 800, "stop")]);
 
+  // The row says it is working, without a time.
   expect(view.getByRole("status").textContent).toBe("Working");
   expect(time()).toBeUndefined();
 });
 
 test("names the advisor review pause the host reports", () => {
+  // A working turn with no pause.
   const { store, view } = running([]);
+
+  // It starts as plain work.
   expect(view.getByRole("status").textContent).toBe("Working");
 
+  // The host reports an advisor review.
   act(() =>
     store.handleMessage({ kind: "delta", delta: { kind: "advisorWait", value: ["security"] } }),
   );
+
+  // The row names the advisor.
   expect(view.getByRole("status").textContent).toBe("Waiting for review by security");
 
+  // The review ends.
   act(() =>
     store.handleMessage({ kind: "delta", delta: { kind: "advisorWait", value: undefined } }),
   );
+
+  // The row returns to work.
   expect(view.getByRole("status").textContent).toBe("Working");
 });

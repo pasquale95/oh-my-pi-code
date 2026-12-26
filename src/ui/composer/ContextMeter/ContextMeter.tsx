@@ -63,13 +63,18 @@ export function ContextMeter({
     : l10n.t("{0}% of the context window used", percent);
   const detail = marks ? `${used}\n${prepares}\n${compacts}` : used;
 
+  // The spoken name starts with the visible figure, so it can be heard and said.
+  const name = usage.contextWindow
+    ? `${percent}% / ${formatTokens(usage.contextWindow)}, ${detail}`
+    : detail;
+
   return (
     <button
       type="button"
       className="omp-context-meter"
       data-hot={isContextHot(clamped, marks)}
       title={detail}
-      aria-label={detail}
+      aria-label={name}
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       onClick={onToggle}

@@ -40,13 +40,17 @@ function held(items: WorkItem[], key: string, pinned = NONE): string[] {
 
 describe("layoutWork", () => {
   test("holds older steps only when at least two would hide", () => {
+    // Six steps hide nothing; a seventh makes two old enough to hold.
     expect(held(steps("a", "b", "c", "d", "e", "f"), "a")).toEqual([]);
     expect(held(steps("a", "b", "c", "d", "e", "f", "g"), "a")).toEqual(["a", "b"]);
   });
 
   test("never holds a pinned step and keeps it whole", () => {
+    // A long run with one old step pinned.
     const items = steps("a", "b", "c", "d", "e", "f", "g", "h");
     const pinned = new Set(["b"]);
+
+    // The pinned step is skipped when holding and stays whole.
     expect(held(items, "a", pinned)).toEqual(["a", "c"]);
     expect(layoutWork(items, true, pinned).get("b")).toMatchObject({
       isHeld: false,
@@ -57,21 +61,34 @@ describe("layoutWork", () => {
   test("holds a queued step but never a running one, which stays a line", () => {
     // Both "a" and "b" lack a result; omp only runs "a".
     const items = steps("a", "b", "c", "d", "e", "f", "g", "h");
+
+    // The run is laid out while "a" is the running step.
     const placements = layoutWork(items, true, NONE, new Set(["a"]));
+
+    // Only the queued step is held.
     expect(placements.get("a")).toMatchObject({ isHeld: false, isWhole: false });
     expect(placements.get("b")!.isHeld).toBe(true);
   });
 
   test("shows only the newest step of a live run whole, and none once an answer follows", () => {
+    // A run that is still going is laid out.
     const live = layoutWork(steps("a", "b"), true, NONE);
+
+    // Only its newest step is whole.
     expect([live.get("a")!.isWhole, live.get("b")!.isWhole]).toEqual([false, true]);
 
+    // The same run is laid out with an answer after it.
     const answered = layoutWork([...steps("a", "b"), { kind: "break" }], true, NONE);
+
+    // No step is whole and the run is over.
     expect(answered.get("b")).toMatchObject({ isWhole: false, run: { isLive: false } });
   });
 
   test("starts a new run after an answer", () => {
+    // Two steps with an answer between them are laid out.
     const placements = layoutWork([...steps("a"), { kind: "break" }, ...steps("b")], true, NONE);
+
+    // Each step belongs to its own run, and the second one is live.
     expect(placements.get("a")!.run.id).toBe("a");
     expect(placements.get("b")).toMatchObject({ isFirst: true, run: { id: "b", isLive: true } });
   });
@@ -92,8 +109,12 @@ describe("foldWaits", () => {
     items.map((item) => (item.kind === "step" ? item.key : "break"));
 
   test("a wait belongs to the command just before it, also before omp names its job", () => {
+    // The running wait either names the command's job or no job yet.
     for (const running of [wait("w", ["j1"]), wait("w", [], true)]) {
+      // The wait follows the command and a thought.
       const flow = foldWaits([command, thought, running], NONE);
+
+      // It folds into the command, which is marked as awaited.
       expect(keys(flow.items)).toEqual(["run", "t"]);
       expect([...flow.awaited]).toEqual(["run"]);
     }
@@ -105,8 +126,11 @@ describe("foldWaits", () => {
   });
 
   test("a wait sent together with a command belongs to it before and without a background job", () => {
+    // A command with no background job starts at the same moment as the wait.
     const sent: WorkItem = { kind: "step", key: "run", icon: "terminal", start: 2 };
     const flow = foldWaits([sent, wait("w", [], true)], NONE);
+
+    // The open wait folds into the command.
     expect(keys(flow.items)).toEqual(["run"]);
     expect([...flow.awaited]).toEqual(["run"]);
 
@@ -121,7 +145,10 @@ describe("foldWaits", () => {
   });
 
   test("a wait for other jobs, after an answer, or that failed keeps its own step", () => {
+    // A failed wait reports no jobs.
     const failed: WorkItem = { kind: "step", key: "w", icon: "watch", end: 9 };
+
+    // In each case the wait stays a step of its own.
     expect(keys(foldWaits([command, wait("w", ["j1", "j2"])], NONE).items)).toEqual(["run", "w"]);
     expect(keys(foldWaits([command, { kind: "break" }, wait("w", ["j1"])], NONE).items)).toEqual([
       "run",
@@ -132,16 +159,20 @@ describe("foldWaits", () => {
   });
 
   test("a wait that brought nothing new gives way to the next, one with news stays", () => {
+    // Two waits for one job are followed by a wait for another.
     const flow = foldWaits(
       [wait("a", ["x"], true, 3), thought, wait("b", ["x"], false, 4), wait("c", ["y"])],
       NONE,
     );
+
+    // Only the first wait, which brought nothing new, is folded away.
     expect(keys(flow.items)).toEqual(["t", "b", "c"]);
     expect([...flow.folded]).toEqual(["a"]);
   });
 });
 
 test("thoughts in a row are one step, and new text changes only their block", () => {
+  // Thoughts on both sides of a tool call, one of them blank and the last still running.
   const thought = (key: string, text: string): WorkItem => ({
     kind: "step",
     key,
@@ -155,9 +186,14 @@ test("thoughts in a row are one step, and new text changes only their block", ()
     thought("c", " "),
     thought("d", "Thr"),
   ];
+
+  // Thoughts in a row take one step.
   expect([...layoutWork(items, true, NONE).keys()]).toEqual(["a", "tool", "b"]);
 
+  // Their texts are joined into blocks.
   const blocks = joinThoughts(items, true, new Set(["d"]));
+
+  // The blank text is left out and only the last block is running.
   expect([...blocks]).toEqual([
     ["a", { texts: ["One"], isRunning: false, isNewest: false }],
     ["b", { texts: ["Two", "Thr"], isRunning: true, isNewest: true }],
@@ -176,7 +212,7 @@ test("thoughts in a row are one step, and new text changes only their block", ()
 });
 
 test("a run spans messages and lasts from its first call to its last result", () => {
-  // Two messages, each with one call, then a reply that opens with blank text and ends in prose.
+  // Two messages, each with one call, the second opening with blank text, then a reply in prose.
   const message = (timestamp: number, content: AssistantMessage["content"]) =>
     ({ role: "assistant", content, timestamp }) as AssistantMessage;
   const call = (id: string) => ({ type: "toolCall" as const, id, name: "bash", arguments: {} });
@@ -193,7 +229,11 @@ test("a run spans messages and lasts from its first call to its last result", ()
     ),
     ...messageWorkItems("m3", message(9_100, [{ type: "text", text: "Done." }]), results),
   ];
+
+  // The finished turn is laid out and the second call's run is read.
   const { run } = layoutWork(items, false, NONE).get("two")!;
+
+  // One run covers both calls, and its time reads in seconds or minutes.
   expect(run.id).toBe("one");
   expect(run.durationMs).toBe(8_200);
   expect(formatWorkTime(run.durationMs!)).toBe("8.2s");

@@ -53,6 +53,7 @@
 @import "./transcript/TodoCard/TodoCard.css";
 @import "./transcript/TodoPhases/TodoPhases.css";
 @import "./transcript/TaskCard/TaskCard.css";
+@import "./transcript/WaitedJobs/WaitedJobs.css";
 @import "./transcript/TaskWorkerRow/TaskWorkerRow.css";
 @import "./composer/SubagentsControl/SubagentsControl.css";
 @import "./composer/SkillsControl/SkillsControl.css";

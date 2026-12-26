@@ -284,6 +284,55 @@ test("joins a running subagent: events from the load apply after the file and a 
   expect(view.activeTools.map((tool) => tool.toolCallId)).toEqual(["call-1"]);
 });
 
+test("a returned background call keeps showing its job's output and its failure", async () => {
+  // A running subagent whose command went to the background before its view opened.
+  const frame = (state: string, text: string) => ({
+    content: [{ type: "text", text }],
+    details: { async: { state } },
+  });
+  const started = {
+    type: "message",
+    id: "r1",
+    message: {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "bash",
+      ...frame("running", "Started"),
+      isError: false,
+      timestamp: 20,
+    },
+  };
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment, started]);
+  const { viewer, deltas } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "running" },
+  ]);
+  await viewer.open("Explore", [], 0);
+  deltas.length = 0;
+
+  // Its job reports output, then fails.
+  for (const partialResult of [frame("running", "tick"), frame("failed", "boom")]) {
+    viewer.handle(
+      forwarded("Explore", {
+        type: "tool_execution_update",
+        toolCallId: "call-1",
+        toolName: "bash",
+        args: {},
+        partialResult,
+      }),
+    );
+  }
+
+  // Both frames replace the call's result in place, and the call never becomes active again.
+  expect(deltas).toMatchObject([
+    {
+      kind: "subagentEntryReplaced",
+      entry: { id: "r1", message: { content: [{ text: "tick" }] } },
+    },
+    { kind: "subagentEntryReplaced", entry: { id: "r1", message: { isError: true } } },
+  ]);
+  expect(viewer.snapshot()).toMatchObject({ activeTools: [], entries: [{}, { id: "r1" }] });
+});
+
 test("messages waiting for a running subagent show until it takes them, and its end drops them", async () => {
   // The queue omp reported while the file was read rides on the view the load publishes.
   await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);

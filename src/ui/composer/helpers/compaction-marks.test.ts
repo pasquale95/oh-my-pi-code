@@ -6,20 +6,28 @@ import { expect, test } from "bun:test";
 import { compactionMarks, isContextHot } from "./compaction-marks";
 
 test("the compaction mark is where omp compacts with its default settings", () => {
+  // Context windows from small to very large.
   for (const window of [8_000, 16_384, 20_000, 32_000, 128_000, 200_000, 400_000, 1_000_000]) {
+    // omp's own threshold for this window.
     const threshold = resolveThresholdTokens(window, { enabled: true, keepRecentTokens: 20_000 });
+
+    // The mark sits at the same percentage.
     expect(compactionMarks(window)?.compact).toBeCloseTo((threshold / window) * 100, 6);
   }
 });
 
 test("the summary is prepared ahead of the compaction, within omp's limits", () => {
+  // Each window size has its own preparation mark, and an empty window has none.
   expect(compactionMarks(200_000)?.prepare).toBeCloseTo(74.375, 3);
   expect(compactionMarks(1_000_000)?.prepare).toBeCloseTo(65.8, 3);
   expect(compactionMarks(0)).toBeUndefined();
 });
 
 test("the warning starts at the first mark, or at 80% without auto-compaction", () => {
+  // Marks of a window with auto-compaction.
   const marks = compactionMarks(1_000_000);
+
+  // The warning turns on just past the first mark, or at 80% without marks.
   expect(isContextHot(65, marks)).toBe(false);
   expect(isContextHot(66, marks)).toBe(true);
   expect(isContextHot(79, undefined)).toBe(false);

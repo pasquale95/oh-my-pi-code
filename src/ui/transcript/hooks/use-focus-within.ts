@@ -12,7 +12,7 @@ interface FocusWithinProps {
 /**
  * Tracks whether keyboard focus is inside an element, so nothing hides a control in use.
  *
- * @param ignored selector of a part that stays on screen anyway, whose focus does not count
+ * @param ignored selector of a direct child that stays on screen anyway, whose focus does not count
  * @returns whether focus is inside, and the handlers to put on the element
  */
 export function useFocusWithin(ignored?: string): [boolean, FocusWithinProps] {
@@ -21,7 +21,15 @@ export function useFocusWithin(ignored?: string): [boolean, FocusWithinProps] {
   return [
     isInside,
     {
-      onFocus: (event) => setInside(!ignored || !event.target.closest(ignored)),
+      onFocus: (event) => {
+        // Only the element's own child counts, not a match deeper inside.
+        const isIgnored =
+          ignored !== undefined &&
+          [...event.currentTarget.children].some(
+            (child) => child.matches(ignored) && child.contains(event.target),
+          );
+        setInside(!isIgnored);
+      },
       onBlur: (event) => {
         // Switching to another window blurs the control but keeps it active, so it still counts.
         const element = event.currentTarget;

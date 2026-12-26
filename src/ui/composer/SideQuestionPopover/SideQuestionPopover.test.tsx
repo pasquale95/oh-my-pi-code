@@ -191,6 +191,8 @@ describe("SideQuestionPopover", () => {
         },
       }),
     );
+
+    // It is not shown whole at once, but is typed to its end.
     expect(texts()[1]).not.toContain(answer);
     await waitFor(() => expect(texts()[1]).toContain(answer), { timeout: 3000 });
   });

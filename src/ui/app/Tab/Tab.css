@@ -26,6 +26,18 @@
   color: var(--omp-fg);
 }
 
+/* Forced colors drop gradients and paint transparent borders, so only the selected tab may have a
+   line in a color of its own. */
+@media (forced-colors: active) {
+  .omp-tab {
+    border-bottom-color: Canvas;
+  }
+
+  .omp-tab[data-selected="true"] {
+    border-bottom-color: Highlight;
+  }
+}
+
 .omp-tab-main {
   display: flex;
   align-items: center;
