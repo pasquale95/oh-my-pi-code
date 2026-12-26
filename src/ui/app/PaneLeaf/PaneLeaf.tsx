@@ -91,12 +91,22 @@ export const PaneLeaf = memo(function PaneLeaf({
     }
   }, [focused, focusedId]);
 
-  // A folded composer shows the start of a long draft, not the middle of a scrolled one.
+  // A folded composer shows the start of a long draft, not the middle of a scrolled one. The
+  // styles keep it whole while a popover is open or omp records, so watch when it really folds.
   useLayoutEffect(() => {
     const input = root.current?.querySelector(".omp-composer-input");
-    if (isFolded && input) {
-      input.scrollTop = 0;
+    if (!isFolded || !input || typeof ResizeObserver === "undefined") {
+      return;
     }
+    const observer = new ResizeObserver(() => {
+      // Only the folded box hides its overflow.
+      if (getComputedStyle(input).overflowY === "hidden") {
+        input.scrollTop = 0;
+      }
+    });
+    observer.observe(input);
+
+    return () => observer.disconnect();
   }, [isFolded]);
 
   // A press or focus inside an unfocused pane asks the host to focus it.
