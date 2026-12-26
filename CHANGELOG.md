@@ -4,12 +4,6 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
-### Added
-
-- **Loop** is now one of the modes. A **Loop** button in the dock shows how much of a loop is left and ends it, and waves in the chat mark where the loop repeats and pauses. Steering during a loop now runs your message once and keeps the loop's prompt ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
-- Goals: `/goal` and `/guided-goal` work as in the terminal. A **Goal** button in the dock shows the state and the tokens used. It opens the objective, where you continue, pause, resume or drop the goal and change its token budget. omp continues a goal by itself only when its **Goal Continuation Modes** setting contains `rpc`; otherwise click **Continue** after each turn ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
-- Text widgets that omp extensions set, such as a live todo list, now show above or below the message box, and you can minimize each one to a single row ([#45](https://github.com/pasquale95/oh-my-pi-code/issues/45)).
-
 ### Changed
 
 - The agent's steps now read as short lines, each with its tool's icon, the same one as its button in the dock, that changes color while the tool runs and turns green when it succeeds. A line such as **Worked for 8.2s** closes them once the agent answers. Click a line or its icon, which stands out as you point at it, to open or close the step. The newest step shows its whole card until the next one arrives, and longer runs hold their older steps behind a counter you can open.
@@ -24,6 +18,17 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane is also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
+
+## [1.2.0] - 2026-12-26
+
+### Added
+
+- **Loop** is now one of the modes. A **Loop** button in the dock shows how much of a loop is left and ends it, and waves in the chat mark where the loop repeats and pauses. Steering during a loop now runs your message once and keeps the loop's prompt ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
+- Goals: `/goal` and `/guided-goal` work as in the terminal. A **Goal** button in the dock shows the state and the tokens used. It opens the objective, where you continue, pause, resume or drop the goal and change its token budget. omp continues a goal by itself only when its **Goal Continuation Modes** setting contains `rpc`; otherwise click **Continue** after each turn ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)).
+- Text widgets that omp extensions set, such as a live todo list, now show above or below the message box, and you can minimize each one to a single row ([#45](https://github.com/pasquale95/oh-my-pi-code/issues/45)).
+
+### Changed
+
 - While you dictate, the composer glow and the recording bars follow your microphone loudness ([#16](https://github.com/pasquale95/oh-my-pi-code/issues/16)).
 - The todo list and a subagent's plan now update the moment they change from an eval cell ([#8](https://github.com/pasquale95/oh-my-pi-code/issues/8)).
 - The thinking slider no longer offers Off for models that cannot turn thinking off, such as Claude Opus 5.6.
