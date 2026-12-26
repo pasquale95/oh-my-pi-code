@@ -28,7 +28,6 @@ import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
  *
  * @param texts the Markdown texts to show, each starting a step of its own
  * @param isFollowing whether the window stays at the newest line
- * @param isTyping whether the last text is still being written, which shows a cursor at its end
  * @param section what the window holds, named in the expand control's accessible label
  * @param previewLines lines the window shows, or null to always show the full text
  * @param expanded whether the full text shows instead of the window
@@ -38,7 +37,6 @@ import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
 export const ThinkingBody = memo(function ThinkingBody({
   texts,
   isFollowing = false,
-  isTyping = false,
   section,
   previewLines = 5,
   expanded,
@@ -46,7 +44,6 @@ export const ThinkingBody = memo(function ThinkingBody({
 }: {
   texts: readonly string[];
   isFollowing?: boolean;
-  isTyping?: boolean;
   section: ExpandableSection;
   previewLines?: number | null;
   expanded: boolean;
@@ -120,7 +117,7 @@ export const ThinkingBody = memo(function ThinkingBody({
         <div>
           {steps.map((step, index) => (
             <div className="omp-thought-step" key={index}>
-              <MarkdownBlock text={step} isTyping={isTyping && index === steps.length - 1} />
+              <MarkdownBlock text={step} />
             </div>
           ))}
         </div>

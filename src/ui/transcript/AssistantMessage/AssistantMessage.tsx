@@ -77,7 +77,7 @@ function AnswerPart({
       className="omp-message-body omp-operation"
       data-omp-card-state={running ? "running" : "neutral"}
     >
-      <MarkdownBlock text={shown} isTyping={running || shown.length < text.length} />
+      <MarkdownBlock text={shown} />
       {showActions ? (
         <div
           className="omp-message-meta omp-answer-actions"
@@ -180,7 +180,6 @@ function ThinkingPart({
           <ThinkingBody
             texts={texts}
             isFollowing={block.isNewest || isTyping}
-            isTyping={block.isRunning || isTyping}
             section="thinking"
             previewLines={thinkingPreviewLines}
             expanded={isExpanded}
