@@ -40,6 +40,16 @@
   min-width: 0;
 }
 
+/* The browser skips the layout of finished turns that are off screen, so a long transcript stays
+   smooth while its pane changes width. It takes a guessed height for a turn it has not drawn yet
+   and the real one afterwards. The last turn is always laid out, because its end is followed. */
+.omp-transcript-content > .omp-turn:not(:last-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 500px;
+  /* Such a turn clips what sticks out of it, so leave room for focus outlines. */
+  overflow-clip-margin: var(--omp-s1);
+}
+
 .omp-turn-flow {
   min-width: 0;
   margin-top: var(--omp-s4);
