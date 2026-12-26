@@ -1862,7 +1862,8 @@ test("shows context usage on the composer's top edge and opens its stats", () =>
   });
 
   // The bar fills to the reported share, and the figure names it with the window size.
-  expect(container.querySelector<HTMLElement>(".omp-context-fill")?.style.width).toBe("25%");
+  const meter = container.querySelector<HTMLElement>(".omp-context-meter");
+  expect(meter?.style.getPropertyValue("--omp-context-used")).toBe("25%");
   const figure = screen.getByRole("button", { name: /tokens used/i });
   expect(figure.textContent).toBe("25% / 200K");
 

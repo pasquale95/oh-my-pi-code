@@ -33,10 +33,12 @@
 }
 
 /* The context bar replaces the straight part of the top edge, so that part of the
-   line is cut out, up to a small gap on both sides of the bar. The first four points
-   go 24px around the composer to keep the glow whole; the others are the cut. */
+   line is cut out, up to a small gap on both sides of the bar, with the glow above it, which
+   the bar draws in its own colors. The first four points go 24px around the composer to
+   keep the rest of the glow; the others are the cut. */
 .omp-composer:has(.omp-context-meter)::before {
   --omp-cut: calc(var(--omp-r-dock) + var(--omp-s1));
+  --omp-cut-top: -24px;
   clip-path: polygon(
     evenodd,
     -24px -24px,
@@ -44,12 +46,17 @@
     calc(100% + 24px) calc(100% + 24px),
     -24px calc(100% + 24px),
     -24px -24px,
-    var(--omp-cut) 0,
-    calc(100% - var(--omp-cut)) 0,
+    var(--omp-cut) var(--omp-cut-top),
+    calc(100% - var(--omp-cut)) var(--omp-cut-top),
     calc(100% - var(--omp-cut)) 1px,
     var(--omp-cut) 1px,
-    var(--omp-cut) 0
+    var(--omp-cut) var(--omp-cut-top)
   );
+}
+
+/* The halo of a recording moves with the voice, so it stays in one piece. */
+.omp-composer[data-dictating]:has(.omp-context-meter)::before {
+  --omp-cut-top: 0px;
 }
 
 /* Focus draws the outline in the accent with a faded halo around it, so the dock

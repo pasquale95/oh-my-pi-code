@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { isContextHot, type CompactionMarks } from "../helpers/compaction-marks";
@@ -73,9 +73,10 @@ export function ContextMeter({
       aria-haspopup="dialog"
       aria-expanded={isOpen}
       onClick={onToggle}
+      style={{ "--omp-context-used": `${clamped}%` } as CSSProperties}
     >
       <span className="omp-context-track">
-        <span className="omp-context-fill" style={{ width: `${clamped}%` }} />
+        <span className="omp-context-fill" />
       </span>
       {marks ? (
         <>
