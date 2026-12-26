@@ -205,7 +205,7 @@ export const SETTINGS = {
   transcriptToolInputPreviewLines: setting({
     key: "omp.transcript.toolInputPreviewLines",
     type: "number",
-    default: 1,
+    default: 5,
     scope: "application",
     description: "Lines a collapsed tool input shows.",
     title: "Tool input preview lines",
@@ -227,7 +227,7 @@ export const SETTINGS = {
   transcriptToolOutputPreviewLines: setting({
     key: "omp.transcript.toolOutputPreviewLines",
     type: "number",
-    default: 1,
+    default: 5,
     scope: "application",
     description: "Lines a collapsed tool output shows.",
     title: "Tool output preview lines",

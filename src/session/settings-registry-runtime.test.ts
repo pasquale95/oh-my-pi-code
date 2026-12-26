@@ -35,5 +35,5 @@ test("a section whose collapse switch is off never collapses", () => {
   }).displaySettings();
   expect(settings.toolOutputPreviewLines).toBeNull();
   expect(settings.thinkingPreviewLines).toBeNull();
-  expect(settings.toolInputPreviewLines).toBe(1);
+  expect(settings.toolInputPreviewLines).toBe(5);
 });

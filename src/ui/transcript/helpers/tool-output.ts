@@ -302,17 +302,21 @@ export function toolInputPreview(element: HTMLElement, name: string): HTMLElemen
   const cells = ["eval", "js", "python", "notebook"].includes(name)
     ? element.querySelectorAll<HTMLElement>(".tv-cell > .tv-out:first-child > .tv-pre")
     : [];
-  const summary =
-    element.querySelector(".tv-body > .tv-cmd .tv-cmd-text") ?? element.querySelector(".tv-sum");
+  const command = element.querySelector(".tv-body > .tv-cmd .tv-cmd-text");
+  const summary = element.querySelector(".tv-sum");
   if (cells.length > 0) {
     cells.forEach((cell, index) => {
       const code = cell.cloneNode(true) as HTMLElement;
       code.className = "omp-tool-eval-code";
+      // Empty lines around the code would only use up the preview.
+      code.textContent = cell.textContent!.trim();
       if (index < cells.length - 1) {
         code.append("\n");
       }
       preview.append(code);
     });
+  } else if (command) {
+    preview.append(command.textContent!.trim());
   } else if (summary) {
     preview.append(summary.cloneNode(true));
   }

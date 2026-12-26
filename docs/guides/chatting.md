@@ -102,7 +102,7 @@ The chat groups what the agent does between two answers, so the conversation sta
 
 - The line above the message box says what the agent is doing right now and for how long, wherever you scroll. It also tells you when omp waits for your approval, compacts the context or waits for an advisor.
 - **Working** heads the steps while the agent is on them. Once it answers, the head shows how long the work took.
-- Each step is one line with its tool's icon. Click a line or its icon to see the tool's input and output. An icon that moves between two colors means the step is running, a green icon means it succeeded, a red one means it failed, and a yellow one means it waits for you.
+- Each step is one line with its tool's icon. Click a line or its icon to see the tool's input and output. Long input and output scroll inside the card, and a button at the top right shows them in full. An icon that moves between two colors means the step is running, a green icon means it succeeded, a red one means it failed, and a yellow one means it waits for you.
 - An edit shows each file it changed, with the lines added and removed. With up to three files the changes show right away; with more you get a list, and a click on a file shows its changes. Click a path to open the file in the editor.
 - A command that goes to the background keeps its step running, and its output keeps arriving, until the command ends. While the agent waits for the command it just started, that step stays open. A wait for something else is a step named after the job, or a list when there are several.
 - The newest step shows its whole card until the next one arrives. Steps that wait for your approval or answer, and running subagents, always stay open.

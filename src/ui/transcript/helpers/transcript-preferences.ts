@@ -22,8 +22,8 @@ export interface TranscriptPreferences {
  */
 export const DEFAULT_TRANSCRIPT_PREFERENCES: TranscriptPreferences = {
   autoExpandOutput: false,
-  inputPreviewLines: 1,
-  outputPreviewLines: 1,
+  inputPreviewLines: 5,
+  outputPreviewLines: 5,
   thinkingPreviewLines: 5,
 };
 

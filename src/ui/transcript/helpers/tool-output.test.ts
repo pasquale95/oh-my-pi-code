@@ -239,7 +239,7 @@ test("separates evaluated cells in copied input", async () => {
         language: "python",
         languages: ["python"],
         cells: [
-          { index: 0, code: "print(1)", language: "python", output: "1", status: "complete" },
+          { index: 0, code: "\n\nprint(1)\n", language: "python", output: "1", status: "complete" },
           { index: 1, code: "print(2)", language: "python", output: "2", status: "complete" },
         ],
       },
@@ -250,7 +250,7 @@ test("separates evaluated cells in copied input", async () => {
       name: "eval",
       args: {
         cells: [
-          { language: "py", code: "print(1)" },
+          { language: "py", code: "\n\nprint(1)\n" },
           { language: "py", code: "print(2)" },
         ],
       },

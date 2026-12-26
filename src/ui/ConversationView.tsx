@@ -64,8 +64,8 @@ export const DEFAULT_SETTINGS: WebviewSettings = {
   showStatusLine: true,
   showTips: true,
   showDictation: false,
-  toolOutputPreviewLines: 1,
-  toolInputPreviewLines: 1,
+  toolOutputPreviewLines: 5,
+  toolInputPreviewLines: 5,
   fileIconsBaseUri: "",
   fileIconsManifestUri: "",
 };
