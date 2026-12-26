@@ -3,7 +3,8 @@
 
 import { skillNameFromArgs } from "./tool-presentation";
 
-// The codicon of each tool omp ships, keyed by the tool's invoked name.
+// The codicon of each tool omp ships, keyed by the tool's invoked name. A tool that also has a
+// button in the dock shares its icon.
 const TOOL_ICONS: ReadonlyMap<string, string> = new Map([
   ["read", "file-text"],
   ["write", "new-file"],
@@ -24,7 +25,7 @@ const TOOL_ICONS: ReadonlyMap<string, string> = new Map([
   ["gitlab", "git-merge"],
   ["ask", "question"],
   ["todo", "checklist"],
-  ["task", "agent"],
+  ["task", "organization"],
   ["wait", "watch"],
   ["checkpoint", "flag"],
   ["rewind", "history"],
@@ -36,7 +37,7 @@ const TOOL_ICONS: ReadonlyMap<string, string> = new Map([
   ["recall", "library"],
   ["reflect", "lightbulb"],
   ["learn", "mortar-board"],
-  ["manage_skill", "tools"],
+  ["manage_skill", "zap"],
   ["goal", "target"],
   ["yield", "sign-out"],
   ["think", "thinking"],
@@ -52,7 +53,7 @@ const TOOL_ICONS: ReadonlyMap<string, string> = new Map([
  */
 export function toolIcon(name: string, args: unknown): string {
   if (name === "read" && skillNameFromArgs(args) !== undefined) {
-    return "book";
+    return "zap";
   }
 
   return TOOL_ICONS.get(name) ?? (name.startsWith("mcp__") ? "mcp" : "plug");
