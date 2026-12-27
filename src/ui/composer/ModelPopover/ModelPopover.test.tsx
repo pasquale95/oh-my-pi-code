@@ -18,6 +18,7 @@ function fakeStore(models: ModelSummary[]) {
       sentIntents.push(intent);
     },
     requestModels: async () => models,
+    requestModelPresets: async () => [] as string[],
     requestThinkingLevel: undefined,
     setThinkingLevel: undefined,
   };
@@ -31,6 +32,34 @@ const MODELS: ModelSummary[] = Array.from({ length: 12 }, (_, i) => ({
 })) as unknown as ModelSummary[];
 
 describe("ModelPopover", () => {
+  test("presets come first and arrow keys cross into the model list", async () => {
+    const store = fakeStore(MODELS);
+    store.requestModelPresets = async () => ["local", "cloud"];
+    render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+    await screen.findByText("cloud");
+    const search = screen.getByRole("combobox");
+    const options = screen.getAllByRole("option");
+    expect(options.slice(0, 2).map((row) => row.textContent)).toEqual(["local", "cloud"]);
+    expect(search.getAttribute("aria-activedescendant")).toBe(options[0]!.id);
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(search.getAttribute("aria-activedescendant")).toBe(options[2]!.id);
+    expect(options[2]?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(search, { key: "ArrowUp" });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "cloud" }]);
+  });
+
+  test("search and Enter switch a saved preset", async () => {
+    const store = fakeStore(MODELS);
+    store.requestModelPresets = async () => ["local-1"];
+    render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+    await screen.findByText("local-1");
+    const search = screen.getByRole("combobox");
+    fireEvent.change(search, { target: { value: "LOCAL" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "local-1" }]);
+  });
   test("while loading, the search announces no open list and the status is read aloud", () => {
     render(
       <ModelPopover
@@ -83,6 +112,7 @@ describe("ModelPopover", () => {
         store={
           {
             sendIntent: () => {},
+            requestModelPresets: async () => [],
             requestModels: () =>
               Promise.reject(new DOMException("Host request was cancelled.", "AbortError")),
           } as never

@@ -274,6 +274,14 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       sessions: readonly SessionListItem[];
     }
   | {
+      // Model presets reply.
+      kind: "modelPresets";
+      // Identifier of the originating request.
+      requestId: string;
+      // Available model presets.
+      presets: readonly string[];
+    }
+  | {
       // The side question was accepted; a new topic's popup is already open.
       kind: "btwStarted";
       // Identifier of the originating request.
@@ -661,6 +669,18 @@ export type ConversationIntent =
       provider: string;
       // Provider-specific model identifier.
       modelId: string;
+    }
+  | {
+      // Requests available model presets from omp.
+      kind: "requestModelPresets";
+      // Identifier for matching the reply.
+      requestId: string;
+    }
+  | {
+      // Switches to a model preset via omp's /modelpreset switch command.
+      kind: "setModelPreset";
+      // The preset name to switch to.
+      preset: string;
     }
   | {
       // Shows a subagent's transcript one level below the one on screen.

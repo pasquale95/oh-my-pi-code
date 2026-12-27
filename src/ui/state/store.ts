@@ -269,6 +269,7 @@ export class HostStore {
       case "issueResults":
       case "issuePage":
       case "modelResults":
+      case "modelPresets":
       case "sessionStats":
       case "sessionResults":
       case "sessionTreeResult":
@@ -525,6 +526,15 @@ export class HostStore {
     this.modelCatalog = models;
 
     return models;
+  }
+
+  /**
+   * Requests available model presets from omp.
+   *
+   * @returns the list of preset names
+   */
+  async requestModelPresets(): Promise<readonly string[]> {
+    return await this.requests.requestModelPresets();
   }
 
   /**

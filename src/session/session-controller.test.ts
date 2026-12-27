@@ -6104,6 +6104,20 @@ describe("SessionController — model and thinking-level pickers", () => {
     expect((await resultPromise) as unknown).toEqual([{ id: "m1", provider: "p1" }]);
   });
 
+  test("preset switches send a single validated command", async () => {
+    const { controller, transport } = await connectedHarness();
+    await expect(
+      controller.handleIntent({ kind: "setModelPreset", preset: "local\n/exit" }),
+    ).rejects.toThrow("Invalid model preset name");
+    const pending = controller.handleIntent({ kind: "setModelPreset", preset: "cloud-1" });
+    await waitForCommand(transport, "prompt");
+    expect(requireWrittenFrame(transport, "prompt")).toMatchObject({
+      message: "/modelpreset switch cloud-1",
+    });
+    respondToNextCommand(transport, "prompt", { agentInvoked: false });
+    await pending;
+  });
+
   test("setModel sends provider+modelId and refreshes sessionState afterward", async () => {
     const { controller, transport } = await connectedHarness();
     const resultPromise = controller.setModel("p1", "m1");

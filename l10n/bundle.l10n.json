@@ -312,6 +312,7 @@
   "No models match “{0}”": "No models match “{0}”",
   "{0} models": "{0} models",
   "{0} ctx": "{0} ctx",
+  "Model presets": "Model presets",
   "Model": "Model",
   "Provider": "Provider",
   "Context": "Context",

@@ -26,6 +26,7 @@ import { OmpClient, type ResponseDataFor } from "../rpc/client";
 import type { ApprovalRouter } from "./approval-router";
 import { BtwStore } from "./btw-store";
 import { DictationStore } from "./dictation-store";
+import { readModelPresets, validPresetName } from "./model-presets";
 import { PendingRequests } from "./pending-requests";
 import { PromptQueue } from "./prompt-queue";
 import { SessionCommands } from "./session-commands";
@@ -1122,6 +1123,23 @@ export class SessionController implements Disposable {
         }
 
         return;
+      case "requestModelPresets": {
+        const presets = await readModelPresets();
+        this.#emitOutbound({ kind: "modelPresets", requestId: intent.requestId, presets });
+        return;
+      }
+      case "setModelPreset": {
+        // A webview message must supply exactly one preset name.
+        if (!validPresetName(intent.preset)) {
+          throw new TypeError("Invalid model preset name.");
+        }
+        await this.#queue.sendPrompt({
+          id: randomUUID(),
+          type: "prompt",
+          message: `/modelpreset switch ${intent.preset}`,
+        });
+        return;
+      }
       case "requestModels": {
         const models = await this.getAvailableModels();
         this.#emitOutbound({

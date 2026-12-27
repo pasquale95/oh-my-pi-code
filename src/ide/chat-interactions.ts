@@ -489,6 +489,7 @@ export class ChatInteractions implements vscode.Disposable {
         case "pickFiles":
         case "requestIssues":
         case "requestSessionTree":
+        case "requestModelPresets":
         case "requestModels":
         case "requestSessionStats":
         case "requestSessions":

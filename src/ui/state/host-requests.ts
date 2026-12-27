@@ -19,6 +19,7 @@ type QueryReplyKind =
   | "mentionPathResults"
   | "issueResults"
   | "modelResults"
+  | "modelPresets"
   | "sessionStats"
   | "sessionResults"
   | "sessionTreeResult"
@@ -34,6 +35,8 @@ type QueryResultByReplyKind = {
   issueResults: IssueCatalog;
   // Result carried by a modelResults reply.
   modelResults: readonly ModelSummary[];
+  // Result carried by a modelPresets reply.
+  modelPresets: readonly string[];
   // Result carried by a sessionStats reply.
   sessionStats: SessionStatsSummary;
   // Result carried by a sessionResults reply.
@@ -197,6 +200,18 @@ export class HostRequests {
   }
 
   /**
+   * Requests available model presets from omp.
+   *
+   * @returns promise resolving to the list of preset names
+   */
+  async requestModelPresets(): Promise<readonly string[]> {
+    return this.#openRequest("modelPresets", (requestId) => ({
+      kind: "requestModelPresets",
+      requestId,
+    })).promise;
+  }
+
+  /**
    * Requests the narrowed session statistics.
    *
    * @returns promise resolving to the current session statistics
@@ -338,6 +353,10 @@ export class HostRequests {
       }
       case "modelResults": {
         this.#resolve(message.requestId, message.kind, message.models);
+        return;
+      }
+      case "modelPresets": {
+        this.#resolve(message.requestId, message.kind, message.presets);
         return;
       }
       case "sessionStats": {
