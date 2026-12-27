@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { PendingApproval } from "../../../protocol/host-state";
 import { Icon } from "../../components/Icon/Icon";
 import { splitApprovalTitle } from "../helpers/approval-title";
@@ -39,6 +39,33 @@ export function ApprovalCard({
   // Keep bash command lines together while rendering all content as text.
   const { toolLine, detailLines, command } = splitApprovalTitle(approval.title);
   const { planFilePath } = approval;
+  const input = useRef<HTMLPreElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  // Measure the unpadded text even when its container is clipped. A single
+  // command line may wrap across several rows in a narrow sidebar.
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element) {
+      return;
+    }
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      const needsToggle = lineHeight > 0 && element.scrollHeight > lineHeight * 4 + 1;
+      setOverflows(needsToggle);
+      if (!needsToggle) {
+        setExpanded(false);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+  }, [command]);
+
   return (
     <div
       className="omp-approval-card"
@@ -54,9 +81,19 @@ export function ApprovalCard({
       }}
     >
       <div className="omp-approval-header">
-        <div className="omp-approval-title">
-          <Icon name="shield" />
-          {toolLine}
+        <div className="omp-approval-summary">
+          <div className="omp-approval-title">
+            <Icon name="shield" />
+            {toolLine}
+          </div>
+          {/* A plan approval hides the plan preview; Open plan shows it in full. */}
+          {detailLines.length > 0 && planFilePath === undefined ? (
+            <div className="omp-approval-detail">
+              {detailLines.map((line, index) => (
+                <div key={index}>{line}</div>
+              ))}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"
@@ -70,16 +107,20 @@ export function ApprovalCard({
         </button>
       </div>
       {command !== undefined ? (
-        <pre className="omp-approval-command">
-          <code>{command}</code>
-        </pre>
-      ) : null}
-      {/* A plan approval hides the plan preview; Open plan shows it in full. */}
-      {detailLines.length > 0 && planFilePath === undefined ? (
-        <div className="omp-approval-detail">
-          {detailLines.map((line, index) => (
-            <div key={index}>{line}</div>
-          ))}
+        <div className="omp-approval-panel">
+          <pre ref={input} className="omp-approval-command" data-collapsed={overflows && !expanded}>
+            <code>{command}</code>
+          </pre>
+          {overflows ? (
+            <button
+              type="button"
+              className="omp-approval-expand"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((value) => !value)}
+            >
+              {expanded ? l10n.t("Collapse") : l10n.t("Expand")}
+            </button>
+          ) : null}
         </div>
       ) : null}
       <div className="omp-approval-actions">

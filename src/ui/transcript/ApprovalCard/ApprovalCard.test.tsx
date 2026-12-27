@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type { PendingApproval } from "../../../protocol/host-state";
 import { ApprovalCard } from "./ApprovalCard";
 
@@ -123,4 +123,66 @@ test("a plan approval opens its plan file without answering; other approvals hav
     />,
   );
   expect(screen.queryByRole("button", { name: "Open plan" })).toBeNull();
+});
+
+test("wrapped commands expand without answering or reordering custom choices", () => {
+  // The test DOM has no layout. Simulate a single line wrapping across five rows.
+  const height = spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(100);
+  const style = document.createElement("style");
+  style.textContent = ".omp-approval-command { line-height: 20px }";
+  document.head.append(style);
+  try {
+    const answers: string[] = [];
+    const options = ["Skip", "Continue", "Ask later"];
+    const command = "printf " + "x".repeat(150);
+    const { container } = render(
+      <ApprovalCard
+        approval={{
+          ...approval,
+          title: `Allow tool: bash\nReview the output\nCommand: ${command}`,
+          options,
+        }}
+        onAnswer={(value) => answers.push(value)}
+        onCancel={() => answers.push("cancel")}
+        onOpenFile={() => {}}
+      />,
+    );
+    const toggle = screen.getByRole("button", { name: "Expand" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Collapse" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    expect(container.querySelector("pre code")?.textContent).toBe(command);
+    fireEvent.click(toggle);
+    expect(answers).toEqual([]);
+    expect(
+      Array.from(
+        container.querySelectorAll(".omp-approval-actions button"),
+        (button) => button.textContent,
+      ),
+    ).toEqual(options);
+    fireEvent.click(screen.getByText("Ask later"));
+    expect(answers).toEqual(["Ask later"]);
+  } finally {
+    height.mockRestore();
+    style.remove();
+  }
+});
+
+test("short command text and unrecognized titles stay fully visible", () => {
+  const props = { onAnswer: () => {}, onCancel: () => {}, onOpenFile: () => {} };
+  const { rerender, container } = render(
+    <ApprovalCard {...props} approval={{ ...approval, title: "Allow tool: bash\nCommand: pwd" }} />,
+  );
+  expect(screen.queryByRole("button", { name: "Expand" })).toBeNull();
+  expect(container.querySelector("pre code")?.textContent).toBe("pwd");
+  rerender(
+    <ApprovalCard
+      {...props}
+      approval={{ ...approval, title: "Choose a destination\nCommand: sample text" }}
+    />,
+  );
+  expect(container.querySelector("pre")).toBeNull();
+  expect(screen.getByText("Command: sample text")).toBeTruthy();
 });

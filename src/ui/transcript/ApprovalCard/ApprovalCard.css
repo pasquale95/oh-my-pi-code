@@ -17,7 +17,7 @@
 
 .omp-approval-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--omp-s2);
 }
 
@@ -36,7 +36,18 @@
   display: none;
 }
 
-.omp-approval-card > .omp-approval-command {
+.omp-approval-summary {
+  min-width: 0;
+}
+
+.omp-approval-detail > div:first-child {
+  color: var(--omp-fg);
+  font-size: 1.1em;
+}
+
+.omp-approval-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   margin: 0;
   padding: var(--omp-s2);
@@ -44,13 +55,24 @@
   border: 1px solid var(--omp-border);
   border-radius: var(--omp-r-sm);
   color: var(--omp-fg);
+}
+
+.omp-approval-panel > .omp-approval-command {
   font-family: var(--omp-mono);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1.4;
   font-size: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.omp-approval-command > code {
+.omp-approval-panel .omp-approval-command > code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
   font: inherit;
 }
 
@@ -63,5 +85,32 @@
 .omp-approval-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--omp-s2);
+  gap: var(--omp-s1);
+  align-items: center;
+}
+
+.omp-approval-command[data-collapsed="true"] {
+  max-height: 4lh;
+  overflow: hidden;
+}
+
+.omp-approval-expand {
+  align-self: flex-end;
+  color: var(--omp-fg);
+  background: transparent;
+  border: 0;
+  padding: var(--omp-s1) var(--omp-s2);
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.omp-approval-expand:hover {
+  text-decoration: underline;
+}
+
+.omp-approval-actions > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: var(--omp-s2);
 }
