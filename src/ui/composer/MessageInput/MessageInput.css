@@ -27,6 +27,12 @@
   padding: 0;
 }
 
+/* The editor puts an invisible image before a reference or the placeholder. In the text flow, it
+   leaves an empty line before a long name and makes the caret as tall as a wrapped placeholder. */
+.omp-input-wrap .cm-line > .cm-widgetBuffer:first-child {
+  position: absolute;
+}
+
 .omp-input-wrap .cm-editor .cm-placeholder,
 .omp-input-ghost {
   color: var(--omp-description-fg);

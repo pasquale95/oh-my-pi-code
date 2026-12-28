@@ -38,6 +38,9 @@
   left: 0;
   width: 1em;
   height: 1em;
+  /* VS Code limits images to the box around them, which is very narrow when a name wraps. */
+  max-width: none;
+  max-height: none;
   font-size: 1em;
 }
 
