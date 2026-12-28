@@ -154,7 +154,7 @@
 
 /* The composer folds and opens with the timing of the panes, so a split reads as one movement. */
 @media (prefers-reduced-motion: no-preference) {
-  .omp-pane :is(.omp-composer-input, .omp-active-file-row) {
+  .omp-pane :is(.omp-input-wrap, .omp-composer-input, .omp-active-file-row) {
     transition-property: height, min-height, max-height, margin, padding, border-width, visibility;
     transition-duration: var(--omp-pane-motion);
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
@@ -170,6 +170,13 @@
   /* A long draft is taller than the box shows, so the cap must move too, or the motion stalls. */
   max-height: 1.5em;
   overflow: hidden;
+}
+
+/* The folded line keeps the same space below it as the composer's padding leaves above it. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-input-wrap {
+  margin-bottom: var(--omp-s2);
 }
 
 /* Hidden, not only cut, so the Tab key skips its button. */

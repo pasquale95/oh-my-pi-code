@@ -25,9 +25,10 @@
   cursor: pointer;
 }
 
-/* The free part of the line takes a faint shade of the outline's color. */
+/* While the outline is lit, the free part of the line is a clearer gray, so only the filled part
+   has color. */
 .omp-composer:is(:not([data-idle]):focus-within, [data-dictating]) .omp-context-meter {
-  --omp-context-line: color-mix(in srgb, var(--omp-composer-accent) 40%, var(--omp-input-bg));
+  --omp-context-line: color-mix(in srgb, var(--omp-description-fg) 40%, var(--omp-input-bg));
 }
 
 /* As thin as the outline at rest, and thicker around its middle while pointed at. */
@@ -53,9 +54,9 @@
   transition: width 300ms ease-out;
 }
 
-/* The composer's glow above the bar: in the colors of the bar over its filled part, and in the
-   accent after it. It reaches over the gap at both ends to meet the glow of the corners, and
-   fades like the composer's own shadow. */
+/* The composer's glow above the bar: in the colors of the bar over its filled part, and gray
+   after it. It reaches over the gap at both ends in the accent to meet the glow of the corners,
+   and fades like the composer's own shadow. */
 .omp-context-meter::before {
   content: "";
   position: absolute;
@@ -66,6 +67,7 @@
   padding-inline: var(--omp-s1);
   background:
     var(--omp-context-color) 0 0 / var(--omp-context-used) 100% no-repeat content-box,
+    linear-gradient(var(--omp-description-fg), var(--omp-description-fg)) content-box,
     linear-gradient(var(--omp-accent-start), var(--omp-accent-start));
   mask-image: linear-gradient(
     to top,
