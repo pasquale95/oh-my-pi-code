@@ -181,6 +181,37 @@ describe("ToolIOCard", () => {
     });
   });
 
+  test("a card the browser skips catches up once its turn is near the screen", async () => {
+    // The turn is off screen while omp draws the command.
+    const view = render(
+      <div className="omp-turn">
+        <ToolIOCard
+          name="bash"
+          args={{ command: "make" }}
+          running
+          hidden={false}
+          displayName="bash"
+          intent="Build"
+          defaultOpen
+        />
+      </div>,
+    );
+    let isSkipped = true;
+    view.container.querySelector("details")!.checkVisibility = () => !isSkipped;
+    view.container.querySelector("omp-tool-view")!.innerHTML =
+      '<div class="tv-body"><div class="tv-cmd"><span class="tv-cmd-text">make</span></div></div>';
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const input = view.container.querySelector(".omp-tool-summary-main")!;
+    expect(input.textContent).toBe("");
+
+    // Scrolling to it shows the command, although nothing about the card changed since.
+    isSkipped = false;
+    view.container
+      .querySelector(".omp-turn")!
+      .dispatchEvent(new Event("contentvisibilityautostatechange"));
+    await waitFor(() => expect(input.textContent).toBe("make"));
+  });
+
   test("keeps input expansion independent across native updates", async () => {
     const command = "1\n2\n3\n4\n5\n6";
     const view = renderToolIOCard({ name: "bash", args: { command } });

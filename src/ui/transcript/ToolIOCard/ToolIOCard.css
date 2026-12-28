@@ -210,6 +210,10 @@
       #000 var(--omp-fade-above) calc(100% - var(--omp-fade-below)),
       transparent
     );
+  }
+
+  /* Only open cards run the fade: the browser starts every one again when a tab is shown. */
+  .omp-tool-details[open] :is(.omp-tool-summary, .omp-tool-output-viewport) {
     animation:
       omp-fade-above linear both,
       omp-fade-below linear both;

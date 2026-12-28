@@ -52,6 +52,7 @@ export const ThinkingBody = memo(function ThinkingBody({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   // How far down the reader was after leaving the newest line, or 0 while the window follows it.
   const readingOffset = useRef(0);
+  const wasFollowing = useRef(isFollowing);
   const [hiddenSide, setHiddenSide] = useState<"above" | "below" | "both">();
   const isThought = section === "thinking";
   const steps = useMemo(
@@ -60,10 +61,11 @@ export const ThinkingBody = memo(function ThinkingBody({
   );
 
   // Find the edges that hide text. A window that follows the newest line counts its scroll offset
-  // back from the bottom, as a negative number.
+  // back from the bottom, as a negative number. A window in a turn the browser skips waits, because
+  // reading its layout would draw that whole turn; the observer below measures it once it is near.
   const measure = useCallback(() => {
     const viewport = viewportRef.current;
-    if (!viewport) {
+    if (!viewport?.checkVisibility({ contentVisibilityAuto: true })) {
       return;
     }
 
@@ -83,10 +85,12 @@ export const ThinkingBody = memo(function ThinkingBody({
   }, [expanded, isFollowing]);
 
   // A window that stops following starts over at its first line, unless the reader scrolled in it.
+  // One that never followed is left alone, as moving it would draw its turn on every tab switch.
   useLayoutEffect(() => {
-    if (!isFollowing) {
+    if (wasFollowing.current && !isFollowing) {
       viewportRef.current!.scrollTop = readingOffset.current;
     }
+    wasFollowing.current = isFollowing;
   }, [isFollowing]);
 
   // Check again when the window resizes, or when its content does because text rendered late.

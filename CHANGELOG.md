@@ -15,7 +15,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - The advisor and the thinking menu use the same icons in the dock as in the chat, and **Fast** has a rocket, so it no longer looks like skills.
 - The top edge of the message box is now a bar that fills with the context, instead of a ring in the dock. The filled part and the glow above it are in color, and the free part is gray. The percentage and, where it fits, the size of the context window stand above it and open the details. Two marks show about where omp may prepare and runs automatic compaction, and the bar turns to the warning color from the first one.
 - Point at the answer that ends a turn to see how long the turn took, the tokens it used and what it cost.
-- A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane is also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
+- A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane and switching tabs are also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
 
