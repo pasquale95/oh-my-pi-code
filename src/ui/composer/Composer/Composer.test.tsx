@@ -405,6 +405,25 @@ describe("Composer integration", () => {
     expect(draftOf(screen.getByRole("textbox"))).toBe("@sample.ts:L2-L5 ");
   });
 
+  test("undo takes back editor context added to a draft, and then what was typed before", () => {
+    const store = createStore();
+    render(<Composer store={store} />);
+    const box = screen.getByRole("textbox");
+    typeDraft(box, "look at");
+    act(() =>
+      store.handleMessage({
+        kind: "addContextChip",
+        chip: { kind: "openedFile", path: "sample.ts" },
+      }),
+    );
+    expect(draftOf(box)).toBe("look at @sample.ts ");
+
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(draftOf(box)).toBe("look at");
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(draftOf(box)).toBe("");
+  });
+
   test("quotes pushed context chips with spaces and skips duplicate attachment tags", async () => {
     // Open a file under a directory with spaces and attach it as an active-file candidate.
     const path = "/Users/First Last/repo-b/src/sample.ts";

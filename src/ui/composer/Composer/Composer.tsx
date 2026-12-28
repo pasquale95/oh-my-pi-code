@@ -171,6 +171,7 @@ export const Composer = memo(function Composer({
   const restore = snapshot?.composerRestore;
   const draft = useComposerDraft(
     store,
+    inputRef,
     isConnected,
     // An empty Enter must not turn a queued message into the loop prompt by accident.
     isLoopWaiting ? EMPTY_QUEUE : pendingQueue,

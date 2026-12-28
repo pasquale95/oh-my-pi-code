@@ -41,7 +41,8 @@ export function useFocusRestoration(): void {
         pane.focused() &&
         isEmpty(document.activeElement) &&
         lastFocused?.isConnected &&
-        (selection?.isCollapsed !== false || lastFocused.contains(selection.anchorNode))
+        (selection?.isCollapsed !== false ||
+          (lastFocused.contains(selection.anchorNode) && lastFocused.contains(selection.focusNode)))
       ) {
         lastFocused.focus({ preventScroll: true });
       }

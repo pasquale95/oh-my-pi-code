@@ -1052,9 +1052,10 @@ describe("ConversationView", () => {
     expect(screen.getByRole("button", { name: "Attach README.md" })).toBeTruthy();
     expect(draftOf(textarea)).toBe("Keep this draft");
   });
-  test("refreshes the active Markdown file icon after the manifest loads", async () => {
+  test("refreshes the file icons in view after the manifest loads", async () => {
     // Render an active Markdown file with remote icons.
     const store = new HostStore();
+    store.validateMentionPaths = async (paths) => paths;
     store.handleMessage({
       kind: "snapshot",
       state: { ...BASE_SNAPSHOT, activeFile: "docs/readme.md", isActiveTabAttachable: true },
@@ -1075,16 +1076,28 @@ describe("ConversationView", () => {
     const originalFetch = globalThis.fetch;
     const originalSettings = window.__OMP_SETTINGS__;
     window.__OMP_SETTINGS__ = settings;
-    globalThis.fetch = (async () =>
-      new Response(
+    const manifestReady = Promise.withResolvers<void>();
+    globalThis.fetch = (async () => {
+      await manifestReady.promise;
+
+      return new Response(
         JSON.stringify({
           fileNames: {},
           fileExtensions: { md: "markdown" },
         }),
-      )) as unknown as typeof fetch;
+      );
+    }) as unknown as typeof fetch;
 
     try {
       render(<ConversationView store={store} settings={settings} />);
+
+      // A file named in the draft is drawn before the icons are known.
+      const box = screen.getByRole("textbox");
+      const draftIcon = () => box.querySelector(".omp-mention img")?.getAttribute("src");
+      typeDraft(box, "see @docs/readme.md now");
+      await waitFor(() => expect(draftIcon()).toBe("https://icons.example/file.svg"));
+      manifestReady.resolve();
+      await waitFor(() => expect(draftIcon()).toBe("https://icons.example/markdown.svg"));
 
       await waitFor(() =>
         expect(document.querySelector(".omp-active-file img")?.getAttribute("src")).toBe(

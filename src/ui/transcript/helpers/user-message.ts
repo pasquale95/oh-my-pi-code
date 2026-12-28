@@ -11,13 +11,14 @@ import {
   type Tokens,
 } from "@oh-my-pi/pi-utils/marked";
 import { matchMention, mentionFilePath } from "../../composer/helpers/highlight-mentions";
+import { referenceElement } from "../../composer/helpers/reference-element";
 import {
   fileReference,
+  ISSUE_BOUNDARY,
   ISSUE_REFERENCE,
   issueReference,
   type Reference,
 } from "../../composer/helpers/references";
-import { referenceElement } from "../../helpers/reference-element";
 import { rawHtmlText, renderMarkdown } from "../rendering/markdown";
 
 /**
@@ -173,16 +174,17 @@ function userMessageExtension(
   let commandShown = false;
 
   /**
-   * Tells whether the lexer's current position starts a whitespace-delimited word.
+   * Tells whether the lexer's current position starts a word.
    *
    * @param lexer the tokenizer context exposing the lexed source
    * @param src the source remaining at the current position
-   * @returns true at the start of the text or after whitespace, outside a strikethrough's first character
+   * @param boundary the characters a word may follow; whitespace by default
+   * @returns true at the start of the text or after a boundary, outside a strikethrough's first character
    */
-  const startsWord = (lexer: TokenizerThis, src: string): boolean => {
+  const startsWord = (lexer: TokenizerThis, src: string, boundary = /\s/): boolean => {
     const previous = lexer.source?.[(lexer.end ?? 0) - src.length - 1];
 
-    return previous === undefined ? strikethroughDepth === 0 : /\s/.test(previous);
+    return previous === undefined ? strikethroughDepth === 0 : boundary.test(previous);
   };
   const extensions: TokenizerAndRendererExtension[] = [
     {
@@ -278,7 +280,7 @@ function userMessageExtension(
       tokenizer(this: TokenizerThis, src) {
         const match = ISSUE_REFERENCE_HERE.exec(src);
 
-        return match && startsWord(this, src)
+        return match && startsWord(this, src, ISSUE_BOUNDARY)
           ? { type: "issueReference", raw: match[0] }
           : undefined;
       },

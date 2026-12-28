@@ -115,6 +115,7 @@ export function MessageInput({
         hiddenState.current ??
         messageState(latest.current.text, latest.current.settings, extension),
     });
+    hiddenState.current = undefined;
     viewRef.current = view;
     inputRef.current = {
       focus: () => view.focus(),
@@ -124,6 +125,9 @@ export function MessageInput({
         return { text: view.state.doc.toString(), from, to };
       },
       edit: ({ from, to, insert, caret }) => {
+        if (view.state.readOnly) {
+          return false;
+        }
         isComposerEdit.current = true;
         try {
           view.dispatch({
@@ -135,6 +139,8 @@ export function MessageInput({
         } finally {
           isComposerEdit.current = false;
         }
+
+        return true;
       },
     };
 

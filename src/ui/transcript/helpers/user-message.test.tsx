@@ -218,7 +218,7 @@ describe("commands and issues", () => {
 
   test("links issues and pull requests to GitHub, except inside a link the user wrote", () => {
     const html = userMessageHtml(
-      "pr://acme/app/64 acme/app#7 pr://5 [see acme/app#8](https://example.com)",
+      "pr://acme/app/64 issue://acme/app/7 pr://5 [see pr://acme/app/8](https://example.com)",
     ).__html;
 
     // A reference without a repository has no page, and a nested link would break the outer one.
@@ -230,6 +230,7 @@ describe("commands and issues", () => {
       "https://example.com",
     ]);
     expect(parse(html).textContent?.trim()).toBe("app #64 app #7 #5 see app #8");
+    expect(parse(html).querySelector("a a")).toBeNull();
   });
 
   test("a message cannot forge a reference with its own HTML", () => {
@@ -239,15 +240,15 @@ describe("commands and issues", () => {
     expect(container.textContent).toContain('<span data-reference="0">');
   });
 
-  test("shows prose issue references only as whole words", async () => {
+  test("shows prose issues and pull requests only as whole words, also in brackets", async () => {
     const { userMessageHtml } = await import("./user-message");
     const source =
-      "see owner/repo#12, x-owner/repo#3 and a.b/c-d#4\n\nnot `owner/repo#5`, owner/repo#6x or text/owner/repo#7";
+      'see pr://12, (issue://x-owner/a.b/3) and "pr://4"\n\nnot `pr://5`, pr://6x, xpr://7, pr://8#note or src/app.ts#55';
 
     expect(highlights(userMessageHtml(source).__html)).toEqual([
-      "owner/repo#12",
-      "x-owner/repo#3",
-      "a.b/c-d#4",
+      "pr://12",
+      "issue://x-owner/a.b/3",
+      "pr://4",
     ]);
   });
 

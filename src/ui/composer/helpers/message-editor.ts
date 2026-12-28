@@ -6,7 +6,9 @@ import {
   history,
   historyKeymap,
   insertNewline,
+  redo,
   standardKeymap,
+  undo,
 } from "@codemirror/commands";
 import {
   Compartment,
@@ -26,8 +28,8 @@ import {
 } from "@codemirror/view";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
 import { hasFileIcons } from "../../helpers/file-icon";
-import { referenceElement } from "../../helpers/reference-element";
 import type { ComposerTrigger } from "./detect-trigger";
+import { referenceElement } from "./reference-element";
 import { commandHint, findReferences, type Reference } from "./references";
 
 /** What the message box needs to know to draw its text. */
@@ -62,8 +64,11 @@ export interface MessageInputHandle {
   focus(): void;
   /** Returns the draft and the selected span, whose ends are equal for a plain caret. */
   read(): { readonly text: string; readonly from: number; readonly to: number };
-  /** Applies one change as a single undo step and reports it like a typed one. */
-  edit(edit: MessageEdit): void;
+  /**
+   * Applies one change as a single undo step and reports it like a typed one. Returns false, and
+   * changes nothing, while the message box is read-only.
+   */
+  edit(edit: MessageEdit): boolean;
 }
 
 const settingsFacet = Facet.define<MessageSettings, MessageSettings | undefined>({
@@ -288,18 +293,20 @@ export function messageState(
     extensions: [
       history(),
       keymap.of([
-        // VS Code also answers undo keys that reach the page, which would undo twice.
-        ...historyKeymap.map((binding) => ({
-          ...binding,
-          preventDefault: true,
-          stopPropagation: true,
-        })),
+        // VS Code also answers undo keys that reach the page, which would undo twice. The other
+        // history keys only undo selections, so they stay with VS Code.
+        ...historyKeymap
+          .filter(({ run }) => run === undo || run === redo)
+          .map((binding) => ({ ...binding, preventDefault: true, stopPropagation: true })),
         // Plain-text editing: no automatic indentation, and one character per Backspace.
         { key: "Enter", run: insertNewline, shift: insertNewline },
         { key: "Backspace", run: deleteCharBackwardStrict, shift: deleteCharBackwardStrict },
         ...standardKeymap,
       ]),
       EditorView.lineWrapping,
+      EditorView.contentAttributes.compute(["doc"], ({ doc }): Record<string, string> =>
+        doc.length === 0 ? { "data-empty": "" } : {},
+      ),
       typingAt,
       settingsSlot.of(settingsExtension(settings)),
       decorations,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { markdownLanguage } from "@codemirror/lang-markdown";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
 import { mentionFilePath, splitMentions } from "./highlight-mentions";
 import { argumentHint, findCommand, slashCommandIcon } from "./palette-items";
@@ -11,16 +12,21 @@ const LEADING_COMMAND = /^\s*\/(\S+)/;
 const SKILL_TOKEN = /(?<!\S)\/(skill:[^\s/]+(?:\/[^\s/]+)?)(?!\S)/;
 // A draft that is only a command, or a command and one argument, on a single line.
 const COMMAND_LINE = /^\s*\/(\S+)(?:[ \t]+(\S+))?[ \t]*$/;
-// An issue or pull request: omp's `pr://123` and `issue://owner/repo/123`, or GitHub's `owner/repo#123`.
-// Longer omp URLs, such as a pull request's diff, are not one.
+// What may stand before an issue or pull request, besides the start of the text.
+export const ISSUE_BOUNDARY = /[\s([{"']/;
+// An issue or pull request: omp's `pr://123` and `issue://owner/repo/123`. Longer omp URLs, such as a
+// pull request's diff, are not one. Neither is GitHub's `owner/repo#123`, because a line of a file,
+// such as `src/app.ts#55`, is written the same way.
 export const ISSUE_REFERENCE =
-  /(?<!\S)(?:(pr|issue):\/\/(?:([\w.-]+\/[\w.-]+)\/)?([1-9]\d*)(?![\w/?])|([\w.-]+\/[\w.-]+)#(\d+)(?!\w))/g;
+  /(?<![^\s([{"'])(pr|issue):\/\/(?:([\w-]+\/[\w.-]+)\/)?([1-9]\d*)(?![\w/?#])/g;
 const FIRST_ISSUE_REFERENCE = new RegExp(ISSUE_REFERENCE.source);
+// The parts of a draft that Markdown shows as code.
+const CODE_NODES = new Set(["InlineCode", "FencedCode", "CodeBlock"]);
 
 /** Something a message refers to, as the input and the sent message show it: an icon and a short name. */
 export interface Reference {
-  // What it refers to, which decides its icon's color; `github` is an issue or a pull request.
-  readonly kind: "file" | "pr" | "issue" | "github" | "skill" | "command";
+  // What it refers to, which decides its icon's color.
+  readonly kind: "file" | "pr" | "issue" | "skill" | "command";
   // The text as written, which omp receives.
   readonly source: string;
   // The short name shown in its place.
@@ -33,12 +39,16 @@ export interface Reference {
   readonly href?: string;
 }
 
-/** A reference and the [from, to) span of the text it stands for. */
-export interface LocatedReference {
+/** A [from, to) span of the text. */
+interface Span {
   // Start of the span.
   readonly from: number;
   // End of the span.
   readonly to: number;
+}
+
+/** A reference and the span of the text it stands for. */
+export interface LocatedReference extends Span {
   // What the span refers to.
   readonly reference: Reference;
 }
@@ -76,29 +86,23 @@ export function fileReference(source: string, path: string, files: Iterable<stri
 }
 
 /**
- * Describes an issue or pull request reference. Nothing is looked up: `pr://`
- * and `issue://` say what they are, and `owner/repo#123` can be either, so it
- * shows GitHub's mark.
+ * Describes an issue or pull request reference. Nothing is looked up, because
+ * `pr://` and `issue://` say what they are.
  *
  * @param source text that is one whole `ISSUE_REFERENCE`
  * @returns the reference
  */
 export function issueReference(source: string): Reference {
-  // The two notations fill different groups.
-  const match = FIRST_ISSUE_REFERENCE.exec(source);
-  const scheme = match?.[1] as "pr" | "issue" | undefined;
-  const repo = match?.[2] ?? match?.[4];
-  const number = match?.[3] ?? match?.[5];
+  const [, scheme, repo, number] = FIRST_ISSUE_REFERENCE.exec(source)!;
+  const isPull = scheme === "pr";
 
-  // GitHub redirects an issue address to the pull request when the number is one.
+  // Without a repository in the text there is no page to open.
   return {
-    kind: scheme ?? "github",
+    kind: isPull ? "pr" : "issue",
     source,
     label: repo ? `${baseName(repo)} #${number}` : `#${number}`,
-    icon: scheme === "pr" ? "git-pull-request" : scheme === "issue" ? "issues" : "github-inverted",
-    href: repo
-      ? `https://github.com/${repo}/${scheme === "pr" ? "pull" : "issues"}/${number}`
-      : undefined,
+    icon: isPull ? "git-pull-request" : "issues",
+    href: repo ? `https://github.com/${repo}/${isPull ? "pull" : "issues"}/${number}` : undefined,
   };
 }
 
@@ -176,8 +180,39 @@ export function commandHint(
 }
 
 /**
+ * Lists the parts of the composer text that a sent message shows as code.
+ *
+ * @param text the composer text
+ * @returns the spans
+ */
+function codeSpans(text: string): readonly Span[] {
+  const spans: Span[] = [];
+  markdownLanguage.parser.parse(text).iterate({
+    enter: ({ name, from, to }) => {
+      if (CODE_NODES.has(name)) {
+        spans.push({ from, to });
+      }
+    },
+  });
+
+  return spans;
+}
+
+/**
+ * Tells whether two spans share a character.
+ *
+ * @param a one span
+ * @param b the other span
+ * @returns true when they overlap
+ */
+function overlaps(a: Span, b: Span): boolean {
+  return a.from < b.to && b.from < a.to;
+}
+
+/**
  * Finds everything the composer text refers to: confirmed files, issues and
- * pull requests, and the command omp will run.
+ * pull requests, and the command omp will run. Files, issues and pull requests
+ * in code stay text, as in the sent message; omp runs a skill even there.
  *
  * @param text the composer text
  * @param confirmedPaths file paths the host confirmed exist
@@ -200,14 +235,22 @@ export function findReferences(
     offset = to;
   }
 
-  // The other kinds are recognized by their text alone.
+  // The other kinds are recognized by their text alone, so a quoted path can hold something like one.
   const command = commandReference(text, commands);
-  if (command) {
-    found.push(command);
-  }
+  const others = command ? [command] : [];
   for (const { index, 0: source } of text.matchAll(ISSUE_REFERENCE)) {
-    found.push({ from: index, to: index + source.length, reference: issueReference(source) });
+    others.push({ from: index, to: index + source.length, reference: issueReference(source) });
+  }
+  const files = [...found];
+  found.push(...others.filter((other) => !files.some((file) => overlaps(file, other))));
+  if (found.length === 0) {
+    return found;
   }
 
-  return found.sort((a, b) => a.from - b.from);
+  // Only a draft that refers to something is parsed for code.
+  const code = codeSpans(text);
+
+  return found
+    .filter((span) => span === command || !code.some((part) => overlaps(part, span)))
+    .sort((a, b) => a.from - b.from);
 }

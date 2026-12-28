@@ -52,8 +52,11 @@ describe("findReferences", () => {
     expect(marks("/handoff then /skill:caveman", NO_PATHS, COMMANDS)).toEqual(["/handoff"]);
   });
 
-  test("finds issue references in every notation, but not bare numbers, colours or longer URLs", () => {
-    expect(marks("fix acme/app#12, see #12 and #fff", NO_PATHS, [])).toEqual(["acme/app#12"]);
+  test("finds issues and pull requests, but not lines of a file, bare numbers or longer URLs", () => {
+    expect(marks("src/app.ts#55 ./app.ts#12 acme/app#12 #12 #fff", NO_PATHS, [])).toEqual([]);
+    expect(
+      marks('(pr://64) "issue://acme/next.js/7" pr://64#issuecomment-1', NO_PATHS, []),
+    ).toEqual(["pr://64", "issue://acme/next.js/7"]);
     expect(marks("pr://64, issue://acme/app/71. pr://0 xpr://1", NO_PATHS, [])).toEqual([
       "pr://64",
       "issue://acme/app/71",
@@ -69,6 +72,23 @@ describe("findReferences", () => {
       "/skill:review",
       "@a.ts",
     ]);
+  });
+
+  test("a quoted path that holds something like a reference is only the file", () => {
+    const text = '@"notes pr://1 /skill:review b.md" pr://2';
+
+    expect(marks(text, new Set(["notes pr://1 /skill:review b.md"]), COMMANDS)).toEqual([
+      '@"notes pr://1 /skill:review b.md"',
+      "pr://2",
+    ]);
+  });
+
+  test("files and issues in code stay text, but a skill omp would run there counts", () => {
+    const files = new Set(["a.ts"]);
+
+    expect(marks("`@a.ts` and `see pr://1 there` then @a.ts", files, [])).toEqual(["@a.ts"]);
+    expect(marks("pr://2\n```\n@a.ts pr://1\n```\n\n    pr://3\n", files, [])).toEqual(["pr://2"]);
+    expect(marks("`use /skill:review here`", files, COMMANDS)).toEqual(["/skill:review"]);
   });
 });
 
@@ -87,8 +107,7 @@ describe("fileReference", () => {
 });
 
 describe("issueReference", () => {
-  test("tells pull requests and issues apart only when the text does", () => {
-    // The page is known only with the repository; GitHub redirects an issue address to a pull request.
+  test("tells pull requests and issues apart, and links them when the text names the repository", () => {
     const look = (source: string) => {
       const { kind, icon, label, href } = issueReference(source);
 
@@ -105,12 +124,6 @@ describe("issueReference", () => {
       "issues",
       "app #71",
       "https://github.com/acme/app/issues/71",
-    ]);
-    expect(look("acme/app#7")).toEqual([
-      "github",
-      "github-inverted",
-      "app #7",
-      "https://github.com/acme/app/issues/7",
     ]);
     expect(look("pr://64")).toEqual(["pr", "git-pull-request", "#64", undefined]);
   });

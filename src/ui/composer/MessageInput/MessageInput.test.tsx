@@ -83,7 +83,8 @@ describe("MessageInput", () => {
   test("draws references by name while the draft keeps the text omp reads", async () => {
     // One of each kind, with a missing file and an email that stay text.
     const { store } = createStore(["src/app.ts"]);
-    const text = "/skill:review @src/app.ts @missing.ts a@b.co pr://acme/app/64 acme/app#7 end";
+    const text =
+      "/skill:review @src/app.ts @missing.ts a@b.co pr://acme/app/64 issue://acme/app/7 end";
     render(<Harness initial={text} store={store as never} commands={COMMANDS} />);
     await act(async () => {});
 
@@ -91,19 +92,14 @@ describe("MessageInput", () => {
     expect(draftOf(screen.getByRole("textbox"))).toBe(text);
     expect(screen.getByRole("textbox").textContent).toContain("@missing.ts a@b.co");
 
-    // The icons tell a skill, a pull request and an unknown kind apart.
+    // The icons tell the kinds apart.
     const box = screen.getByRole("textbox");
     expect(
       Array.from(box.querySelectorAll(".omp-mention .codicon"), (icon) => icon.classList[1]),
-    ).toEqual([
-      "codicon-zap",
-      "codicon-file",
-      "codicon-git-pull-request",
-      "codicon-github-inverted",
-    ]);
+    ).toEqual(["codicon-zap", "codicon-file", "codicon-git-pull-request", "codicon-issues"]);
     expect(
       Array.from(box.querySelectorAll<HTMLElement>(".omp-mention"), (node) => node.dataset.kind),
-    ).toEqual(["skill", "file", "pr", "github"]);
+    ).toEqual(["skill", "file", "pr", "issue"]);
   });
 
   test("a reference stays text while it is typed, and becomes one after it", () => {
@@ -147,8 +143,23 @@ describe("MessageInput", () => {
     window.addEventListener("keydown", listener);
 
     expect(fireEvent.keyDown(screen.getByRole("textbox"), { key: "z", ctrlKey: true })).toBe(false);
+
+    // Other keys stay with VS Code, which may bind them.
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "u", ctrlKey: true });
     window.removeEventListener("keydown", listener);
-    expect(reached).toEqual([]);
+    expect(reached).toEqual(["u"]);
+  });
+
+  test("a read-only message box takes no paste", () => {
+    let pastes = 0;
+    render(<Harness initial="kept" readOnly onPaste={() => pastes++} />);
+    const box = screen.getByRole("textbox");
+
+    // Neither the composer nor the editor sees it.
+    const clipboardData = { getData: () => "pasted", items: [], files: [] };
+    expect(fireEvent.paste(box, { clipboardData })).toBe(false);
+    expect(pastes).toBe(0);
+    expect(draftOf(box)).toBe("kept");
   });
 
   test("a draft replaced from outside cannot be undone back", () => {

@@ -28,6 +28,7 @@ import type { HostStore } from "./state/store";
 import { useHostSnapshot } from "./state/use-host-snapshot";
 import { ActivityRow } from "./transcript/ActivityRow/ActivityRow";
 import { ApprovalList } from "./transcript/ApprovalList/ApprovalList";
+import { copyWrittenReferences } from "./transcript/helpers/copy-references";
 import type { TranscriptPreferences } from "./transcript/helpers/transcript-preferences";
 import { Transcript } from "./transcript/Transcript/Transcript";
 
@@ -172,7 +173,7 @@ export function ConversationView({
   }
 
   return (
-    <div ref={appRoot} className="omp-app">
+    <div ref={appRoot} className="omp-app" onCopy={copyWrittenReferences}>
       <Header key={`header:${sessionRevision}`} store={store} />
       {needsSetup ? (
         <div className="omp-setup">

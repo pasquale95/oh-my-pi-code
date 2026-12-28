@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { mentionFilePath } from "../composer/helpers/highlight-mentions";
-import type { Reference } from "../composer/helpers/references";
-import { fileIconUrl } from "./file-icon";
+import { fileIconUrl } from "../../helpers/file-icon";
+import { mentionFilePath } from "./highlight-mentions";
+import type { Reference } from "./references";
 
 /**
  * Builds the inline look of a reference, an icon followed by its short name,

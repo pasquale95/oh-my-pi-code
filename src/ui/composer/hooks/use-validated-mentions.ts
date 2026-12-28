@@ -16,7 +16,7 @@ const NO_PATHS: ReadonlySet<string> = new Set();
  *
  * @param text the Markdown draft or user message
  * @param store the conversation host connection, absent for standalone rendering
- * @returns the confirmed file paths, which can still name one the text no longer holds
+ * @returns the confirmed file paths among those the text refers to
  */
 export function useValidatedMentions(text: string, store?: HostStore): ReadonlySet<string> {
   // Workspace and session replacements invalidate confirmations without subscribing to live text.
@@ -62,5 +62,12 @@ export function useValidatedMentions(text: string, store?: HostStore): ReadonlyS
   }, [key, store, context]);
 
   // Files stay confirmed while another reference is checked, so typing one never redraws the others.
-  return result?.store === store && result?.context === context ? result.paths : NO_PATHS;
+  // One that left the text is dropped at once.
+  return useMemo(
+    () =>
+      result && result.store === store && result.context === context
+        ? new Set(key.split("\0").filter((path) => result.paths.has(path)))
+        : NO_PATHS,
+    [result, store, context, key],
+  );
 }
