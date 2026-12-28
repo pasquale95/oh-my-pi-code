@@ -1246,7 +1246,7 @@ export class SessionController implements Disposable {
     }
 
     // Only a prompt omp would take as text is sent; the card shows the others without a button.
-    const prompt = splitInject(latest.answer)?.prompt;
+    const prompt = splitInject(latest.answer, latest.question)?.prompt;
     if (prompt === undefined || isCommandPrompt(prompt)) {
       this.logger.warn("Ignoring a side-question prompt that is missing or a command.");
 

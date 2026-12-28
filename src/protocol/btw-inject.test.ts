@@ -7,21 +7,35 @@ import { isCommandPrompt, splitInject } from "./btw-inject";
 describe("side-question steering prompts", () => {
   test("an answer splits at its last closed steering block, which a mentioned tag cannot capture", () => {
     // Prose mentions the opener before the block, and a closer after it.
-    expect(splitInject("Use <inject> tags. <inject> run it </inject> done </inject>")).toEqual({
+    expect(
+      splitInject("Use <inject> tags. <inject> run it </inject> done </inject>", "why?"),
+    ).toEqual({
       before: "Use <inject> tags. ",
       prompt: "run it",
       after: " done </inject>",
     });
 
     // Of two blocks the last one wins.
-    expect(splitInject("<inject>a</inject><inject>b</inject>")?.prompt).toBe("b");
+    expect(splitInject("<inject>a</inject><inject>b</inject>", "why?")?.prompt).toBe("b");
   });
 
-  test("an answer without a closed, non-blank block has no steering prompt", () => {
-    expect(splitInject("plain answer")).toBeUndefined();
-    expect(splitInject("<inject>still streaming")).toBeUndefined();
-    expect(splitInject("stray </inject>")).toBeUndefined();
-    expect(splitInject("<inject>  \n </inject>")).toBeUndefined();
+  test("an empty block passes on the question word for word", () => {
+    expect(splitInject("<inject/> On it.", " Use tabs, not spaces ")).toEqual({
+      before: "",
+      prompt: "Use tabs, not spaces",
+      after: " On it.",
+    });
+    expect(splitInject("<inject>  \n </inject>", "Use tabs")?.prompt).toBe("Use tabs");
+    expect(splitInject("<inject />", "Use tabs")?.prompt).toBe("Use tabs");
+
+    // A blank question leaves nothing to pass on.
+    expect(splitInject("<inject/>", " \n ")).toBeUndefined();
+  });
+
+  test("an answer without a closed block has no steering prompt", () => {
+    expect(splitInject("plain answer", "why?")).toBeUndefined();
+    expect(splitInject("<inject>still streaming", "why?")).toBeUndefined();
+    expect(splitInject("stray </inject>", "why?")).toBeUndefined();
   });
 
   test("a leading slash or a skill token anywhere makes a prompt a command", () => {

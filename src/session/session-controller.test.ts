@@ -6823,6 +6823,29 @@ describe("side questions", () => {
     await sent;
   });
 
+  test("an empty steering block sends the question itself", async () => {
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({
+      type: "btw_record",
+      record: btwTopic({ question: "Use tabs, not spaces", answer: "<inject/>" }),
+    });
+    await controller.handleIntent({ kind: "setBtwOpenTopic", recordId: "topic-1" });
+
+    // The host resolves the prompt from its own copy of the topic.
+    const sent = controller.handleIntent({
+      kind: "sendBtwPrompt",
+      recordId: "topic-1",
+      turn: 0,
+      ...SHOWN,
+    });
+    await waitForCommand(transport, "prompt");
+    expect(writtenFrames(transport, "prompt")).toMatchObject([
+      { type: "prompt", message: "Use tabs, not spaces" },
+    ]);
+    await answerNextCommand(transport, "prompt", undefined);
+    await sent;
+  });
+
   test("a drafted prompt from a stale view, an unfinished turn or a command is not sent", async () => {
     const { controller, transport } = await connectedHarness();
     const open = async (answer: string, patch: Partial<BtwTopic> = {}) => {

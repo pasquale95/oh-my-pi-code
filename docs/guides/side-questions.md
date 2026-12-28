@@ -21,7 +21,7 @@ A side question uses the session's context without interrupting the main agent. 
 
 An answer can also draft a prompt for the main agent, for example when you ask for a change or a correction to the current task. To stop these drafts, turn off omp's `btw.inject` setting.
 
-- The prompt shows in a **Prompt for the agent** card under the latest answer.
+- The prompt shows in a **Prompt for the agent** card under the latest answer. When your question is itself an instruction, the prompt is your question word for word.
 - **Send to agent** closes the popup and sends the prompt like a typed message: at once when the agent is idle, queued while it works.
 - Nothing reaches the main agent until you click **Send to agent**.
 - A prompt that starts with `/` or names a `/skill:` shows without **Send to agent**, because omp would run it as a command.
