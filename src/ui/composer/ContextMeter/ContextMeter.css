@@ -54,9 +54,9 @@
   transition: width 300ms ease-out;
 }
 
-/* The composer's glow above the bar: in the colors of the bar over its filled part, and gray
-   after it. It reaches over the gap at both ends in the accent to meet the glow of the corners,
-   and fades like the composer's own shadow. */
+/* The composer's glow above the bar: in the colors of the bar over its filled part, and none over
+   the free part. In the gap at both ends it meets the glow of the corners in the accent, which
+   runs out before the line on the right. It fades like the composer's own shadow. */
 .omp-context-meter::before {
   content: "";
   position: absolute;
@@ -67,8 +67,10 @@
   padding-inline: var(--omp-s1);
   background:
     var(--omp-context-color) 0 0 / var(--omp-context-used) 100% no-repeat content-box,
-    linear-gradient(var(--omp-description-fg), var(--omp-description-fg)) content-box,
-    linear-gradient(var(--omp-accent-start), var(--omp-accent-start));
+    linear-gradient(var(--omp-accent-start), var(--omp-accent-start)) 0 0 / var(--omp-s1) 100%
+      no-repeat,
+    linear-gradient(to left, var(--omp-accent-start), transparent) 100% 0 / var(--omp-s1) 100%
+      no-repeat;
   mask-image: linear-gradient(
     to top,
     rgb(0 0 0 / 24%),
