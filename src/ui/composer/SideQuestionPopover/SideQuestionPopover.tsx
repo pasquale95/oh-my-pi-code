@@ -51,7 +51,7 @@ function ThreadTurn({
   // Only the latest finished answer offers its block; earlier blocks stay plain text, as in omp.
   const offersPrompt = onSendPrompt !== undefined && turn.status === "complete";
   const { user, assistant, inject } = useMemo(() => {
-    const inject = offersPrompt ? splitInject(turn.answer) : undefined;
+    const inject = offersPrompt ? splitInject(turn.answer, turn.question) : undefined;
     const shown = inject ? { ...turn, answer: inject.before + inject.after } : turn;
 
     return { ...turnMessages(shown), inject };

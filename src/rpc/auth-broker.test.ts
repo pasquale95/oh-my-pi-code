@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeLogger } from "../../test/fakes/logger";
@@ -46,12 +46,14 @@ function adapterFor(
   locate: (spec: CliSpec) => Promise<CliSpec> = async (spec) => spec,
   listeningTimeoutMs?: number,
 ): HostAuthBrokerAdapter {
+  // The shell reads the script as a plain file: macOS can hold back a new executable for seconds
+  // on its first run, which is longer than these tests wait.
   const spec: CliSpec = {
-    command: join(dir, "fake-omp.sh"),
-    args: ["entry.js"],
+    command: "/bin/sh",
+    args: [join(dir, "fake-omp.sh"), "entry.js"],
     cwd: dir,
     env: { DIR: dir, PORT: String(server.port), TOKEN: "good", ...env },
-    version: "19.8.14",
+    version: "19.8.15",
   };
   const locator: CliLocatorPort = { locate: async () => locate(spec) };
   const logger: LoggerPort = {
@@ -94,7 +96,6 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "omp-broker-"));
   writeFileSync(join(dir, "fake-omp.sh"), FAKE_OMP);
-  chmodSync(join(dir, "fake-omp.sh"), 0o755);
   requests = [];
   logs = [];
   server = Bun.serve({

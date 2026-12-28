@@ -21,6 +21,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Fixed
 
+- With omp 19.8.15, a side question that is itself an instruction for the agent shows **Send to agent** again; the button sends your question word for word.
 - In High Contrast Light themes, the walking π and the loading dots use the theme's own color instead of a pale cyan.
 
 ## [1.2.0] - 2026-12-26

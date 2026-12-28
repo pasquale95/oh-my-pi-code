@@ -6,6 +6,7 @@ import {
   MAX_RPC_REASSEMBLED_BYTES,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-frame";
 import { afterEach, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import {
   chmod,
   mkdir,
@@ -1091,7 +1092,7 @@ test("a container whose launch ends after dispose is removed at once", async () 
         request.signal.addEventListener("abort", () =>
           resolve({
             name: "omp-late",
-            spec: { command: "", args: [], cwd: repoA, env: {}, version: "19.8.14" },
+            spec: { command: "", args: [], cwd: repoA, env: {}, version: "19.8.15" },
             remove: async (afterPid) => {
               removals.push(afterPid);
             },
@@ -1210,7 +1211,7 @@ test("a tab switched to the container forgets its host session when omp keeps th
           args: [cli],
           cwd: request.workingFolder,
           env: { OMP_REPORTED_SESSION_FILE: outside },
-          version: "19.8.14",
+          version: "19.8.15",
         },
         remove: async () => {},
       }),
@@ -1657,7 +1658,7 @@ test("a CLI that cannot be spawned shows an error popup", async () => {
         args: [],
         cwd: request.workingFolder,
         env: {},
-        version: "19.8.14",
+        version: "19.8.15",
       },
       remove: async () => {},
     }),
@@ -1911,8 +1912,13 @@ test.each(["timeout", "tab close"] as const)(
     const home = await realTemporaryDirectory();
     const repo = join(home, "repo");
     const command = join(home, "runtime");
-    await writeFile(command, "#!/bin/sh\ntrap '' TERM\necho $$ > \"$0.pid\"\nexec sleep 30\n");
+    await writeFile(
+      command,
+      "#!/bin/sh\nif [ $# = 0 ]; then exit; fi\ntrap '' TERM\necho $$ > \"$0.pid\"\nexec sleep 30\n",
+    );
     await chmod(command, 0o755);
+    // macOS can hold back a new executable for seconds on its first run, so take that run here.
+    execFileSync(command);
     const launcher = new ProcessContainerLauncherAdapter(fakeLogger());
     const { runtime, container, notices } = await startRuntime(repo, [repo], undefined, false, {
       home,
