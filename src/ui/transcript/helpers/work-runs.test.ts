@@ -3,14 +3,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type { AssistantMessage, ToolResultMessage } from "../../../protocol/omp";
-import {
-  foldWaits,
-  formatWorkTime,
-  joinThoughts,
-  layoutWork,
-  messageWorkItems,
-  type WorkItem,
-} from "./work-runs";
+import { foldWaits, joinThoughts, layoutWork, messageWorkItems, type WorkItem } from "./work-runs";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -233,9 +226,7 @@ test("a run spans messages and lasts from its first call to its last result", ()
   // The finished turn is laid out and the second call's run is read.
   const { run } = layoutWork(items, false, NONE).get("two")!;
 
-  // One run covers both calls, and its time reads in seconds or minutes.
+  // One run covers both calls, from the first one to the answer.
   expect(run.id).toBe("one");
   expect(run.durationMs).toBe(8_200);
-  expect(formatWorkTime(run.durationMs!)).toBe("8.2s");
-  expect(formatWorkTime(72_000)).toBe("1m12s");
 });

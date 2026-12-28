@@ -5,8 +5,8 @@
  * Where omp prepares and runs auto-compaction, as percentages of the context window.
  */
 export interface CompactionMarks {
-  // Where omp starts to write the summary in the background.
-  readonly prepare: number;
+  // Where omp starts to write the summary in the background, absent when there is no room to start early.
+  readonly prepare?: number;
   // Where omp replaces the conversation with the summary.
   readonly compact: number;
 }
@@ -22,6 +22,9 @@ const LEAD_SHARE = 0.125;
 const MIN_LEAD = 8_192;
 const MAX_LEAD = 32_000;
 
+// How full the context is when it takes the warning color although no compaction is expected.
+const HOT_PERCENT = 80;
+
 /**
  * Estimates where omp compacts a conversation, with the formula omp uses when
  * its compaction settings are untouched.
@@ -31,7 +34,7 @@ const MAX_LEAD = 32_000;
  * reports them.
  *
  * @param contextWindow the size of the model's context window in tokens
- * @returns both positions, or undefined when the window is unknown
+ * @returns the positions, or undefined when the window is unknown
  */
 export function compactionMarks(contextWindow: number | undefined): CompactionMarks | undefined {
   if (!contextWindow || contextWindow <= 0) {
@@ -47,19 +50,20 @@ export function compactionMarks(contextWindow: number | undefined): CompactionMa
   const lead = Math.min(MAX_LEAD, Math.max(MIN_LEAD, Math.floor(threshold * LEAD_SHARE)));
 
   return {
-    prepare: (Math.max(0, threshold - lead) / contextWindow) * 100,
+    prepare: threshold > lead ? ((threshold - lead) / contextWindow) * 100 : undefined,
     compact: (threshold / contextWindow) * 100,
   };
 }
 
 /**
  * Tells whether the context is full enough to warn the user: from the point
- * where omp prepares a compaction, or from 80% when none is expected.
+ * where omp prepares a compaction, or runs it when it prepares none, or from a
+ * fixed share when none is expected.
  *
  * @param percent how full the context window is
  * @param marks where omp compacts, when it does so on its own
  * @returns true when the usage takes the warning color
  */
 export function isContextHot(percent: number, marks: CompactionMarks | undefined): boolean {
-  return percent >= (marks?.prepare ?? 80);
+  return percent >= (marks?.prepare ?? marks?.compact ?? HOT_PERCENT);
 }

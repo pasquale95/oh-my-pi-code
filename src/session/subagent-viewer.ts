@@ -184,7 +184,10 @@ export class SubagentViewer {
   #shownPath: readonly string[] = [];
   // Counts the session changes omp accepted, so a click from an earlier conversation is refused.
   #revision = 0;
+  // Transcript of the subagent on screen.
   #transcript = new TranscriptStore();
+  // One transcript per opened subagent, so each remembers its own background jobs.
+  #transcripts = new Map<string, TranscriptStore>();
   #available = false;
   #senders: Record<string, string> = {};
   // Identities of the messages already shown, so an event cannot add one twice.
@@ -385,6 +388,7 @@ export class SubagentViewer {
     this.#loadGeneration++;
     this.#heldEvents = undefined;
     this.#transcript = new TranscriptStore();
+    this.#transcripts.clear();
     this.#senders = {};
     this.#shownKeys.clear();
     this.#todoPhases = [];
@@ -565,6 +569,10 @@ export class SubagentViewer {
       return;
     }
 
+    // Go on with the transcript this subagent had when it was last on screen.
+    this.#transcript = this.#transcripts.get(level.id) ?? new TranscriptStore();
+    this.#transcripts.set(level.id, this.#transcript);
+
     // A finished subagent takes its background jobs with it.
     if (!isRunning) {
       this.#transcript.loseJobs();
@@ -683,15 +691,18 @@ export class SubagentViewer {
    */
   #apply(event: TranscriptEvent, publish: boolean): void {
     // A returned call reports only its background job, whose output its card keeps showing.
-    if (event.type === "tool_execution_update") {
+    if (
+      event.type === "tool_execution_update" &&
+      this.#transcript.isReturnedCall(event.toolCallId)
+    ) {
       const updated = this.#transcript.updateJob(event.toolCallId, event.partialResult);
-      if (updated) {
-        if (publish) {
-          this.emit({ kind: "subagentEntryReplaced", entry: updated });
-        }
-
-        return;
+      if (!updated) {
+        this.#transcript.apply(event);
+      } else if (publish) {
+        this.emit({ kind: "subagentEntryReplaced", entry: updated });
       }
+
+      return;
     }
 
     // Tool and preview events never duplicate a finished message.

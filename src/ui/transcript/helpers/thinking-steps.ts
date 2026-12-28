@@ -3,8 +3,8 @@
 
 // Lines that continue the paragraph before a blank line: lists, quotes, tables and indented text.
 const CONTINUATION = /^(?:\s|[-*+]\s|\d+[.)]\s|[|>])/;
-// A paragraph that is only a bold line or a heading, which titles what follows.
-const TITLE = /^(?:\*\*[^\n]+\*\*|#{1,6}\s[^\n]+)$/;
+// A paragraph that is only one bold phrase or a heading, which titles what follows.
+const TITLE = /^(?:\*\*(?:(?!\*\*)[^\n])+\*\*|#{1,6}\s[^\n]+)$/;
 
 /**
  * Splits reasoning into the steps drawn along its line: one per title with its body, or one per
@@ -18,7 +18,7 @@ export function thinkingSteps(text: string): string[] {
   const paragraphs: string[] = [];
   let lines: string[] = [];
   let fence: string | undefined;
-  for (const line of text.trim().split("\n")) {
+  for (const line of text.trim().split(/\r?\n/)) {
     const marker = /^\s*(```|~~~)/.exec(line)?.[1];
     if (marker && (fence === undefined || fence === marker)) {
       fence = fence === undefined ? marker : undefined;

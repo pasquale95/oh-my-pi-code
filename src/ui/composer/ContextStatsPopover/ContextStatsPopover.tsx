@@ -5,7 +5,8 @@ import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
-import { formatTokens, type ContextUsage } from "../ContextMeter/ContextMeter";
+import { formatTokens } from "../../helpers/format";
+import type { ContextUsage } from "../ContextMeter/ContextMeter";
 import { isContextHot, type CompactionMarks } from "../helpers/compaction-marks";
 
 /**
@@ -34,11 +35,10 @@ export function StatRow({
 
 /**
  * Shows live context-window usage above the totals of the conversation on
- * screen. The owning header control positions this popover below the header,
- * coordinates it with the session picker so only one is open, and supplies the
- * totals section: the session's or the subagent's. Focus enters the popover on
- * open, Escape closes it, and the header dismisses it when a pointer lands
- * outside its controls.
+ * screen. It opens above the composer. The dock keeps only one of its popovers
+ * open and dismisses this one when a pointer lands outside its controls; the
+ * owning control supplies the totals section: the session's or the subagent's.
+ * Focus enters the popover on open, and Escape closes it.
  *
  * @param props the popover inputs
  * @param props.usage the live context usage, when known

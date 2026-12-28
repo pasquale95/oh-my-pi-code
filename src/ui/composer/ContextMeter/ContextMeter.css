@@ -9,7 +9,9 @@
    easy to point at. */
 .omp-context-meter {
   --omp-context-line: var(--omp-input-border);
-  --omp-context-color: var(--omp-accent-gradient);
+  /* The colors of running work, which every theme can read on its background. */
+  --omp-context-color: linear-gradient(90deg, var(--omp-running-from), var(--omp-running-to));
+  --omp-context-gap: var(--omp-accent-start);
   container-type: inline-size;
   position: absolute;
   top: -4px;
@@ -56,7 +58,7 @@
 
 /* The composer's glow above the bar: in the colors of the bar over its filled part, and none over
    the free part. In the gap at both ends it meets the glow of the corners in the accent, which
-   runs out before the line on the right. It fades like the composer's own shadow. */
+   runs out before a part of the line without color. It fades like the composer's own shadow. */
 .omp-context-meter::before {
   content: "";
   position: absolute;
@@ -67,8 +69,8 @@
   padding-inline: var(--omp-s1);
   background:
     var(--omp-context-color) 0 0 / var(--omp-context-used) 100% no-repeat content-box,
-    linear-gradient(var(--omp-accent-start), var(--omp-accent-start)) 0 0 / var(--omp-s1) 100%
-      no-repeat,
+    linear-gradient(to right, var(--omp-accent-start), var(--omp-context-gap)) 0 0 / var(--omp-s1)
+      100% no-repeat,
     linear-gradient(to left, var(--omp-accent-start), transparent) 100% 0 / var(--omp-s1) 100%
       no-repeat;
   mask-image: linear-gradient(
@@ -91,8 +93,13 @@
   opacity: 1;
 }
 
+/* Without a filled part, the glow runs out on the left as it does on the right. */
+.omp-context-meter[data-empty="true"] {
+  --omp-context-gap: transparent;
+}
+
 /* High contrast has no glow. */
-.vscode-high-contrast .omp-context-meter::before {
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-context-meter::before {
   display: none;
 }
 
@@ -159,14 +166,15 @@
 }
 
 /* The composer keeps one line free above it for the figure. The activity row uses the
-   same line, so nothing moves when the agent starts or stops. */
+   same line, so nothing moves when the agent starts or stops. Its text ends before the marks of a
+   large window and before the figure. */
 .omp-composer:has(.omp-context-meter) {
   margin-top: calc(var(--omp-operation-line-height) + var(--omp-s1));
 }
 
 .omp-activity:has(+ .omp-composer .omp-context-meter) {
   margin-bottom: calc(-1 * var(--omp-operation-line-height));
-  padding-right: 100px;
+  padding-right: max(8em, 36%);
 }
 
 @media (prefers-reduced-motion: reduce) {

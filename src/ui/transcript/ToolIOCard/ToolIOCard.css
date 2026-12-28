@@ -69,32 +69,6 @@
   font-weight: normal;
 }
 
-/* A theme-colored wave marks running headings without animating their input or output. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
-  .omp-activity-label[data-running="true"],
-  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-label {
-    background-image: linear-gradient(
-      110deg,
-      currentColor 35%,
-      var(--omp-link-fg) 50%,
-      currentColor 65%
-    );
-    background-size: 300% 100%;
-    background-position: 100% 50%;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    /* Start on the text so brief calls do not finish before the wave arrives. */
-    animation: omp-tool-shimmer 2s linear -0.8s infinite;
-  }
-}
-
-@keyframes omp-tool-shimmer {
-  to {
-    background-position: 0% 50%;
-  }
-}
-
 /* Skill names use the same code font as tool input and output. */
 .omp-tool-skill-name,
 .omp-tool-input,

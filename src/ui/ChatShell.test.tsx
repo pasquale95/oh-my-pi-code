@@ -282,6 +282,36 @@ test("only a pane added to a tab on screen slides in, once, from the side it ope
   await waitFor(() => expect(slides()[2]).toBeUndefined());
 });
 
+test("leaving a tab while its panes move ends the motion, so nothing plays on return", async () => {
+  // Arrange: a split tab on screen beside a second tab.
+  const { stores } = recordingStores();
+  const withTabs = (root: Pane, focused: string, selectedTabId: string): Layout => ({
+    tabs: [
+      { id: "t", root, focusedConversationId: focused },
+      { id: "u", root: leaf("c"), focusedConversationId: "c" },
+    ],
+    selectedTabId,
+  });
+  const divided = split(leaf("a"), leaf("b"));
+  deliver(stores, withTabs(divided, "b", "t"), ["a", "b", "c"]);
+  const { container, rerender } = render(
+    <ChatShell layout={withTabs(divided, "b", "t")} stores={stores} />,
+  );
+  const panes = () => container.querySelectorAll(".omp-panes")[0]!.querySelectorAll(".omp-pane");
+  expect(panes()).toHaveLength(2);
+
+  // Act: a pane closes, and the reader leaves the tab before it is gone.
+  const closed = leaf("b");
+  rerender(<ChatShell layout={withTabs(closed, "b", "t")} stores={stores} />);
+  expect(panes()).toHaveLength(2);
+  rerender(<ChatShell layout={withTabs(closed, "b", "u")} stores={stores} />);
+
+  // Assert: the closed pane goes while the tab is hidden, and the return finds nothing in motion.
+  await waitFor(() => expect(panes()).toHaveLength(1), { timeout: 200 });
+  rerender(<ChatShell layout={withTabs(closed, "b", "t")} stores={stores} />);
+  expect(container.querySelector("[data-motion]")).toBeNull();
+});
+
 test("a tab marks only its focused pane, also when it is alone", () => {
   // A split tab with the second pane focused.
   const { stores } = recordingStores();

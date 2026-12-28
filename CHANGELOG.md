@@ -19,6 +19,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
 
+### Fixed
+
+- In High Contrast Light themes, the walking π and the loading dots use the theme's own color instead of a pale cyan.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added

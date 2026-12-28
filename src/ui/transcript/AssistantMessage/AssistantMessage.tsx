@@ -93,7 +93,11 @@ function AnswerPart({
           >
             <Icon name="copy" />
           </button>
-          {turnUsage ? <span className="omp-turn-usage">{turnUsage}</span> : null}
+          {turnUsage ? (
+            <span className="omp-turn-usage" title={turnUsage}>
+              {turnUsage}
+            </span>
+          ) : null}
           {answerTime ? (
             <time
               dateTime={new Date(timestamp).toISOString()}

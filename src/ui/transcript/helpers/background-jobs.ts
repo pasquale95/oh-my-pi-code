@@ -21,6 +21,10 @@ export interface WaitReport {
   readonly isOpen: boolean;
 }
 
+// omp documents none of what is read here: `details.async` on a call that started a job, and
+// `details.jobs`, `hasNewOutput`, `cancelled`, `interrupted`, `expired` and the text
+// "Nothing to wait for" on a wait. A wait counts as open by the rule omp's own terminal uses.
+
 /**
  * Reads the details omp attaches to a result or a live update.
  *

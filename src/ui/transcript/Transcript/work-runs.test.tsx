@@ -428,6 +428,18 @@ test("a card that holds keyboard focus folds only after focus leaves it", () => 
   expect(turn.step("b").hidden).toBe(true);
 });
 
+test("a card folds when its focused control left the page", () => {
+  // Focus sits on a control of the newest step, and the control goes away.
+  const turn = running(["a", "b"]);
+  const copy = turn.step("b").querySelector<HTMLButtonElement>(".omp-tool-copy")!;
+  act(() => copy.focus());
+  copy.remove();
+
+  // The next step folds the card, because nothing in it is in use any more.
+  turn.append(reply("c"));
+  expect(turn.card("b").open).toBe(false);
+});
+
 test("an edit card stays open while one of its files holds the keyboard focus", () => {
   // Focus sits on the row of the second file of the newest step.
   const edit = reply("edit");

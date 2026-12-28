@@ -12,6 +12,7 @@ test.each([
   { name: "keeps the reader's place", scrolledBy: -40, expected: 60 },
   { name: "returns to the first line when nobody scrolled", scrolledBy: 0, expected: 0 },
 ])("a window that stops following $name", ({ scrolledBy, expected }) => {
+  // A window that follows its newest line.
   const view = render(<ThinkingBody texts={TEXTS} isFollowing section="thinking" {...FOLDED} />);
   const viewport = view.container.querySelector<HTMLElement>(".omp-thinking-viewport")!;
 
@@ -23,6 +24,9 @@ test.each([
   });
   fireEvent.scroll(viewport);
 
+  // It stops following.
   view.rerender(<ThinkingBody texts={TEXTS} section="thinking" {...FOLDED} />);
+
+  // The window shows the expected line.
   expect(viewport.scrollTop).toBe(expected);
 });

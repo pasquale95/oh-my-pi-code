@@ -27,7 +27,7 @@
   z-index: 1;
   top: 0;
   left: 0;
-  width: 16px;
+  width: var(--omp-icon-column);
   height: var(--omp-operation-line-height);
   border-radius: var(--omp-r-sm);
 }
@@ -38,8 +38,4 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.omp-work-step:has(> .omp-thinking[open] > summary:hover) > .omp-operation-icon {
-  color: var(--omp-fg);
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import { formatDuration } from "@oh-my-pi/pi-utils/format";
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
-import { formatWorkTime } from "../helpers/work-runs";
 import { WalkingPi } from "../WalkingPi/WalkingPi";
 
 /**
@@ -20,7 +20,7 @@ export function WorkTime({ durationMs }: { durationMs?: number }): ReactNode {
       </span>
       {durationMs === undefined
         ? l10n.t("Worked")
-        : l10n.t("Worked for {0}", formatWorkTime(durationMs))}
+        : l10n.t("Worked for {0}", formatDuration(durationMs))}
     </div>
   );
 }

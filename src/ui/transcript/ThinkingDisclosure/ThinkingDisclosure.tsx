@@ -25,6 +25,7 @@ export function ThinkingDisclosure({
   return (
     <details className="omp-thinking" open={open}>
       <summary
+        title={open ? l10n.t("Collapse thinking") : l10n.t("Expand thinking")}
         onClick={(event) => {
           // The owner holds the state, so the browser must not change it as well.
           event.preventDefault();

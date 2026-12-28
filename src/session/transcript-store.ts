@@ -877,9 +877,13 @@ export class TranscriptStore {
       }
       this.#jobs.delete(toolCallId);
       const index = this.#resultIndex(toolCallId);
-      if (index >= 0) {
-        this.entries[index] = withLostJob(this.entries[index]!);
-        lost.push(this.entries[index]);
+      const entry = this.entries[index];
+
+      // A Task's row and one with a saved end stay as they are.
+      const updated = entry && withLostJob(entry);
+      if (updated && updated !== entry) {
+        this.entries[index] = updated;
+        lost.push(updated);
       }
     }
 

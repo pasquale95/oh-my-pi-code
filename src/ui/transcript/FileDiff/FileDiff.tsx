@@ -33,15 +33,19 @@ export function FileDiff({ file }: { file: EditedFile }): ReactNode {
     [file.rows, isLong, isExpanded, limit],
   );
 
-  // Color only lines that can be seen, so a long chat of closed cards opens fast. A theme change
-  // colors them again.
+  // Color the lines once they can be seen, so a long chat of closed cards opens fast. They keep
+  // their colors while the card closes, and a theme change colors them again.
   const isOpen = useContext(StepOpenContext);
+  const [wasOpened, setWasOpened] = useState(isOpen);
+  if (isOpen && !wasOpened) {
+    setWasOpened(true);
+  }
   const themeRevision = useSyntaxThemeRevision();
   const colors = useMemo(
-    () => (isOpen ? colorDiff(rows, file.path) : []),
-    [isOpen, rows, file.path, themeRevision],
+    () => (wasOpened ? colorDiff(rows, file.path) : []),
+    [wasOpened, rows, file.path, themeRevision],
   );
-  const digits = Math.max(0, ...rows.map((row) => row.line?.length ?? 0));
+  const digits = rows.reduce((most, row) => Math.max(most, row.line?.length ?? 0), 0);
 
   return (
     <div className="omp-file-diff">
@@ -56,7 +60,14 @@ export function FileDiff({ file }: { file: EditedFile }): ReactNode {
         </div>
       ))}
       {rows.length > 0 ? (
-        <div className="omp-diff" style={{ "--omp-diff-digits": digits } as CSSProperties}>
+        <div
+          className="omp-diff"
+          // The keyboard scrolls long lines once the diff has focus.
+          tabIndex={0}
+          role="group"
+          aria-label={file.label}
+          style={{ "--omp-diff-digits": digits } as CSSProperties}
+        >
           <div className="omp-diff-rows">
             {rows.map((row, index) => (
               <div key={index} className="omp-diff-row" data-kind={row.kind}>

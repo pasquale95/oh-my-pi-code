@@ -203,6 +203,7 @@ test("forking switches to the copied session", async () => {
 for (const { change, state, text } of [
   { change: "switch", state: "lost", text: "launch output" },
   { change: "new", state: "lost", text: "launch output" },
+  { change: "clear", state: "lost", text: "launch output" },
   { change: "cancelled switch", state: "running", text: "line 500" },
   { change: "fork", state: "running", text: "line 500" },
 ] as const) {
@@ -210,6 +211,8 @@ for (const { change, state, text } of [
     // Arrange: a background job reported output in the session on screen.
     const { lifecycle, transcript } = buildLifecycle({
       switch_session: { cancelled: change === "cancelled switch" },
+      clear_context: { droppedCount: 1 },
+      get_subagents: { subagents: [] },
     });
     const job = (output: string) => ({
       content: [{ type: "text", text: output }],
@@ -222,6 +225,8 @@ for (const { change, state, text } of [
       await lifecycle.forkSession();
     } else if (change === "new") {
       await lifecycle.newSession();
+    } else if (change === "clear") {
+      await lifecycle.clearContext();
     } else {
       await lifecycle.switchSession("/sessions/other.jsonl");
     }

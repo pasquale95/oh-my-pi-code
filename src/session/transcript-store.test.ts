@@ -1138,6 +1138,20 @@ describe("TranscriptStore background jobs", () => {
     ]);
   });
 
+  test("losing the process reports only the rows it changes", () => {
+    // Arrange: a Task goes by its workers, and the history already holds the end of a command.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.rehydrate([{ ...savedLaunch, ...frame("completed", "saved end") }]);
+    store.apply({
+      type: "message_end",
+      message: msg({ ...savedLaunch, toolCallId: "task1", toolName: "task" }),
+    });
+
+    // Act and assert: neither row changes, so none is reported.
+    expect(store.loseJobs()).toEqual([]);
+  });
+
   test("a late update never makes a returned call active again", () => {
     const store = new TranscriptStore();
     returnedJobCall(store);

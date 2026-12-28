@@ -31,6 +31,11 @@
   scrollbar-width: none;
 }
 
+.omp-diff:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: -1px;
+}
+
 .omp-diff-rows {
   width: max-content;
   min-width: 100%;

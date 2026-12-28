@@ -94,8 +94,8 @@ flowchart TD
     TAB --> P2[Pane]
     P1 --> HD[Header]
     P1 --> TR[Transcript, scrollable]
-    P1 --> DK[Dock: model, thinking, modes, plan, subagents, goal, loop, context]
-    P1 --> CP[Composer]
+    P1 --> DK[Dock: model, thinking, modes, plan, subagents, goal, loop]
+    P1 --> CP[Composer, with the context bar on its top edge]
 ```
 
 - The header and composer stay fixed around a scrollable transcript. Header buttons always act on their own pane's conversation.
@@ -130,7 +130,7 @@ The transcript is the session history plus the live stream, drawn as one column.
 - **Reminders and advice.** Reminders the CLI adds for the agent show as one generic collapsed card. Advisor advice shows as compact timeline events that start expanded at every severity, and the advisor's private reasoning and investigative tools never appear in the main timeline.
 - **Summaries.** A compaction, a handoff and a summary of a branch the conversation left each show as one closed card named after what happened. omp's empty markers for discarded turns are not shown.
 - **Skills.** A skill invocation stays visible as a user request but offers no branching, because omp stores it as a custom entry. It does not block later messages from being branchable.
-- **Todo and Task cards.** Each successful Todo snapshot preserves the phases and statuses returned by that call, so earlier entries stay unchanged as work progresses. Task rows show their own status; an older launch snapshot cannot reset running work to pending. A row the CLI has registered opens that agent's view; an unregistered assignment is listed but cannot be opened. Wait calls render as compact disclosures, and agent progress stays on the Task call that launched it.
+- **Todo and Task cards.** Each successful Todo snapshot preserves the phases and statuses returned by that call, so earlier entries stay unchanged as work progresses. Task rows show their own status; an older launch snapshot cannot reset running work to pending. A row the CLI has registered opens that agent's view; an unregistered assignment is listed but cannot be opened. Agent progress stays on the Task call that launched it.
 - **Edits.** An edit shows one section per file, because one call often changes several. A small edit starts with every diff open and a large one as a list of files, where a file that failed, fully or in part, starts open. The path opens the file at its first change. Until omp reports a file, the card lists the paths the call names. The old and the new lines are colored as separate texts, starting afresh after each gap, so a hunk that begins inside a long comment or string can show the wrong colors.
 - **Streaming tools.** A running tool's output shows as it arrives; the preview scrolls, follows the newest line while running and returns to the start when it finishes. A manual expand or collapse is kept for the tool, during and after execution.
 

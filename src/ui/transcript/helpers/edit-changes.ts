@@ -108,7 +108,7 @@ export function editedFiles(args: unknown, result: unknown, isSettled: boolean):
   }
 
   // The rest of the call's files are still to come.
-  const reported = new Set(files.map((file) => file.label));
+  const reported = new Set(files.flatMap((file) => [file.label, file.renamedFrom]));
   const pending = named
     .filter((path) => !reported.has(path))
     .map((path) => ({

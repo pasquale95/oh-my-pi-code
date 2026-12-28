@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { useState, type FocusEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent } from "react";
 
 /** Focus handlers for the element whose content is watched. */
 interface FocusWithinProps {
@@ -17,11 +17,21 @@ interface FocusWithinProps {
  */
 export function useFocusWithin(ignored?: string): [boolean, FocusWithinProps] {
   const [isInside, setInside] = useState(false);
+  const watched = useRef<HTMLElement>(null);
+
+  // A focused control that leaves the page reports no blur, so look again after every render.
+  useEffect(() => {
+    if (isInside && !watched.current?.contains(document.activeElement)) {
+      setInside(false);
+    }
+  });
 
   return [
     isInside,
     {
       onFocus: (event) => {
+        watched.current = event.currentTarget;
+
         // Only the element's own child counts, not a match deeper inside.
         const isIgnored =
           ignored !== undefined &&

@@ -23,6 +23,17 @@ test("the summary is prepared ahead of the compaction, within omp's limits", () 
   expect(compactionMarks(0)).toBeUndefined();
 });
 
+test("a window too small to prepare ahead warns only where omp compacts", () => {
+  for (const window of [8_000, 20_000]) {
+    // The summary would have to start before the conversation does.
+    const marks = compactionMarks(window)!;
+
+    // An empty window is not hot, and one at the compaction is.
+    expect(marks.prepare).toBeUndefined();
+    expect([isContextHot(0, marks), isContextHot(marks.compact, marks)]).toEqual([false, true]);
+  }
+});
+
 test("the warning starts at the first mark, or at 80% without auto-compaction", () => {
   // Marks of a window with auto-compaction.
   const marks = compactionMarks(1_000_000);

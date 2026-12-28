@@ -67,6 +67,10 @@ summary.omp-edit-file-row:focus-visible {
 }
 
 .omp-edit-path > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
   padding: 0;
   border: 0;
   background: none;

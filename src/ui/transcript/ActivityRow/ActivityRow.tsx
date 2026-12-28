@@ -20,7 +20,8 @@ const ACTIVITY_FIELDS = [
 
 /**
  * Finds when the agent began the run it is on: at the first message after the last reply that did
- * not stop for a tool.
+ * not stop for a tool. Of several prompts before the first reply only the last one counts, because
+ * the ones before it were given up.
  *
  * @param snapshot the rendered host snapshot
  * @returns the time in epoch milliseconds, or undefined while no run is under way
@@ -32,6 +33,7 @@ function selectRunStart(snapshot: HostSnapshot | undefined): number | undefined 
 
   // Walk back to the end of the run before, keeping the earliest message on the way.
   let start: number | undefined;
+  let isAfterPrompt = false;
   for (let index = snapshot.entries.length - 1; index >= 0; index--) {
     const entry = snapshot.entries[index]!;
     if (entry.type !== "message") {
@@ -41,8 +43,9 @@ function selectRunStart(snapshot: HostSnapshot | undefined): number | undefined 
     if (message.role === "assistant" && message.stopReason !== "toolUse") {
       break;
     }
-    if (message.role === "user" || message.role === "assistant") {
+    if (message.role === "assistant" || (message.role === "user" && !isAfterPrompt)) {
       start = message.timestamp;
+      isAfterPrompt = message.role === "user";
     }
   }
 

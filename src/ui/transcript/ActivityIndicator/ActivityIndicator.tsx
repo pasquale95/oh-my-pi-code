@@ -4,7 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import { useEffect, useState, type ReactNode } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
-import { formatDuration } from "../../composer/hooks/use-loop-limit";
+import { formatDuration } from "../../helpers/format";
 import { WalkingPi } from "../WalkingPi/WalkingPi";
 
 /**
@@ -81,7 +81,10 @@ function RunningTime({ startedAt }: { startedAt: number }): ReactNode {
     return () => clearInterval(timer);
   }, []);
 
-  return <span className="omp-activity-time">{formatDuration(now - startedAt)}</span>;
+  // Only whole seconds that passed count.
+  const seconds = Math.floor((now - startedAt) / 1000);
+
+  return <span className="omp-activity-time">{formatDuration(seconds * 1000)}</span>;
 }
 
 /**
@@ -116,6 +119,7 @@ export function ActivityIndicator({
       {/* The time stays out of the status, so a screen reader does not announce every second. */}
       <span
         className="omp-activity-label"
+        title={label}
         data-running={!isWaiting}
         role="status"
         aria-atomic="true"

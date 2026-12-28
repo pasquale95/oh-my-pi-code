@@ -286,6 +286,8 @@ export class SessionLifecycle {
       this.pendingRequests.leaveSession();
       this.transcript.discardStreamingMessage();
       this.transcript.clearModeMarks();
+      // omp cancels the background jobs of the conversation it clears.
+      this.transcript.forgetJobs();
       this.transcript.historyExpanded = false;
       this.emit({ kind: "streamingMessage", value: undefined });
       this.queue.interrupt();

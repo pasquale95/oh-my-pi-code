@@ -66,6 +66,20 @@ test("the time counts from the prompt through every tool call and steer, not fro
   expect(time()).toBeUndefined();
 });
 
+test("the time ignores an earlier prompt that never got a reply", () => {
+  // A prompt was given up an hour ago, and a new one is running with a steer after its first call.
+  const { time } = running([
+    message("user", 3600),
+    message("user", 125),
+    message("assistant", 100, "toolUse"),
+    message("user", 50),
+    message("user", 40),
+  ]);
+
+  // The time counts from the new prompt.
+  expect(time()).toMatch(/^2m[5-7]s$/);
+});
+
 test("a turn whose prompt has not arrived shows no time of the run before", () => {
   // A running turn whose own prompt is still missing.
   const { view, time } = running([message("user", 900), message("assistant", 800, "stop")]);

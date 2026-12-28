@@ -82,17 +82,24 @@ export function PaneLayout({
       const moves =
         (isClose || isOpen) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       setMotion(moves ? { kind: isClose ? "close" : "open", from: seenRoot } : undefined);
+      // A ratio from an unfinished drag no longer fits the new tree.
+      setOverride(undefined);
     }
   }
 
-  // End the motion by time, because a hidden tab never reports the end of a transition.
+  // End the motion by time, because a hidden tab never reports the end of a transition. Hiding the
+  // tab runs the cleanup, which ends the motion at once, so it neither lingers nor plays again.
   useEffect(() => {
     if (!motion) {
       return;
     }
-    const timer = setTimeout(() => setMotion(undefined), MOTION_MS + MOTION_MARGIN_MS);
+    const end = () => setMotion((current) => (current === motion ? undefined : current));
+    const timer = setTimeout(end, MOTION_MS + MOTION_MARGIN_MS);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      end();
+    };
   }, [motion]);
 
   // A closed pane stays drawn, on its way out, until the motion ends.

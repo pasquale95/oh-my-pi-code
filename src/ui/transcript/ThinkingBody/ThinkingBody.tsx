@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import {
   memo,
   useCallback,
@@ -74,6 +75,7 @@ export const ThinkingBody = memo(function ThinkingBody({
       const cap = parseFloat(getComputedStyle(viewport).getPropertyValue("--omp-thinking-cap"));
       const fits = viewport.scrollHeight <= cap + 1;
       setHiddenSide(fits ? undefined : "below");
+
       return;
     }
     const hidden = viewport.scrollHeight - viewport.clientHeight;
@@ -93,7 +95,8 @@ export const ThinkingBody = memo(function ThinkingBody({
     wasFollowing.current = isFollowing;
   }, [isFollowing]);
 
-  // Check again when the window resizes, or when its content does because text rendered late.
+  // Check again when the window resizes, or when its content does because text rendered late. A new
+  // preview size resizes nothing while the full text shows.
   useEffect(() => {
     measure();
     const viewport = viewportRef.current;
@@ -103,13 +106,21 @@ export const ThinkingBody = memo(function ThinkingBody({
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
     observer.observe(viewport.firstElementChild!);
+
     return () => observer.disconnect();
-  }, [texts, measure]);
+  }, [texts, measure, previewLines]);
+
+  // Only reasoning scrolls inside its window; other text is cut there.
+  const scrolls = isThought && !expanded && hiddenSide !== undefined;
 
   return (
     <div className="omp-thinking-body" data-thought={isThought || undefined}>
       <div
         className="omp-thinking-viewport"
+        // The keyboard scrolls a window that hides text once it has focus.
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? "group" : undefined}
+        aria-label={scrolls ? l10n.t("Thinking") : undefined}
         data-expanded={previewLines === null || expanded}
         data-follows={isFollowing || undefined}
         data-hides={expanded ? undefined : hiddenSide}

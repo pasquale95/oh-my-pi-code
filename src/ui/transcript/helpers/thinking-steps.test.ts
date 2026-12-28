@@ -21,6 +21,12 @@ test("titles own every paragraph up to the next title", () => {
   ]);
 });
 
+test("a sentence between two bold phrases is no title", () => {
+  // Each paragraph stays a step of its own.
+  const paragraphs = ["Intro.", "**First** do X, then **second**", "More."];
+  expect(thinkingSteps(paragraphs.join("\n\n"))).toEqual(paragraphs);
+});
+
 test("an unfinished code block and empty text stay one step", () => {
   // Neither input is split.
   expect(thinkingSteps("```ts\na\n\nb")).toEqual(["```ts\na\n\nb"]);

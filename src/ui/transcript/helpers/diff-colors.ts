@@ -5,7 +5,7 @@ import { highlightLines, isHighlightable, type HighlightedToken } from "../rende
 import type { DiffRow } from "./edit-changes";
 
 /**
- * Colors the code of a diff for the language of its file.
+ * Colors the code of a diff for the language of its file. A diff that cannot be colored stays plain.
  *
  * @param rows the diff's lines
  * @param path the file's path, which names the language
@@ -16,18 +16,27 @@ export function colorDiff(
   path: string,
 ): (readonly HighlightedToken[] | undefined)[] {
   const colors: (readonly HighlightedToken[] | undefined)[] = [];
-  const language = languageOf(path);
-  if (language === undefined) {
+  if (rows.length === 0) {
     return colors;
   }
 
-  // The lines on both sides of a gap do not follow each other, so each hunk is colored alone.
-  let start = 0;
-  for (let end = 0; end <= rows.length; end++) {
-    if (end === rows.length || rows[end]!.kind === "gap") {
-      colorHunk(rows, start, end, language, colors);
-      start = end + 1;
+  try {
+    const language = languageOf(path);
+    if (language === undefined) {
+      return colors;
     }
+
+    // The lines on both sides of a gap do not follow each other, so each hunk is colored alone.
+    let start = 0;
+    for (let end = 0; end <= rows.length; end++) {
+      if (end === rows.length || rows[end]!.kind === "gap") {
+        colorHunk(rows, start, end, language, colors);
+        start = end + 1;
+      }
+    }
+  } catch {
+    // Colors are decoration, so a failing highlighter must not take the diff with it.
+    return [];
   }
 
   return colors;
@@ -57,6 +66,9 @@ function colorHunk(
       if (rows[index]!.kind !== otherSide) {
         side.push(index);
       }
+    }
+    if (side.length === 0) {
+      continue;
     }
     const lines = highlightLines(side.map((index) => rows[index]!.text).join("\n"), language);
     side.forEach((index, at) => {

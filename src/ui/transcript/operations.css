@@ -27,9 +27,10 @@
   padding-bottom: var(--omp-s1);
 }
 
-/* Turn boundaries omit the trailing gap unless activity is reserving the next row. */
+/* Turn boundaries omit the trailing gap unless activity is reserving the next row. A message whose
+   steps all show elsewhere leaves an empty row, which does not count. */
 .omp-turn-flow > .omp-operation:last-child,
-.omp-turn-flow > .omp-message-row:last-child > .omp-operation:last-child {
+.omp-turn-flow > .omp-message-row:nth-last-child(1 of :not(:empty)) > .omp-operation:last-child {
   padding-bottom: var(--omp-trailing-operation-gap, 0px);
 }
 
@@ -94,6 +95,32 @@
   }
   to {
     clip-path: inset(0);
+  }
+}
+
+/* A theme-colored wave marks running headings without animating their input or output. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .omp-flow-card[data-omp-card-state="running"] .omp-operation-heading > .omp-tool-name,
+  .omp-activity-label[data-running="true"],
+  .omp-operation[data-operation="thinking"][data-omp-card-state="running"] .omp-thinking-label {
+    background-image: linear-gradient(
+      110deg,
+      currentColor 35%,
+      var(--omp-link-fg) 50%,
+      currentColor 65%
+    );
+    background-size: 300% 100%;
+    background-position: 100% 50%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    /* Start on the text so brief calls do not finish before the wave arrives. */
+    animation: omp-running-shimmer 2s linear -0.8s infinite;
+  }
+}
+
+@keyframes omp-running-shimmer {
+  to {
+    background-position: 0% 50%;
   }
 }
 

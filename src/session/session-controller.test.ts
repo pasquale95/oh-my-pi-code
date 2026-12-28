@@ -2247,7 +2247,11 @@ describe("SessionController — live transcript events", () => {
 
     // While the job runs its frames update the returned call's output.
     const deltas: HostDelta[] = [];
-    controller.onDelta((delta) => deltas.push(delta));
+    controller.onDelta((delta) => {
+      if (delta.kind === "entryReplaced" || delta.kind === "activeTools") {
+        deltas.push(delta);
+      }
+    });
     transport.emitFrame({
       type: "tool_execution_update",
       toolCallId: "tc1",
@@ -2255,6 +2259,8 @@ describe("SessionController — live transcript events", () => {
       args: {},
       partialResult: { content: [{ type: "text", text: "tick" }], details: running.details },
     });
+    // Job output is held for about one frame.
+    await Bun.sleep(25);
     expect(deltas).toMatchObject([
       { kind: "entryReplaced", entry: { message: { content: [{ text: "tick" }] } } },
     ]);
@@ -2270,6 +2276,7 @@ describe("SessionController — live transcript events", () => {
         details: { async: { state: "completed" } },
       },
     });
+    await Bun.sleep(25);
 
     expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced", "entryReplaced"]);
     const snapshot = controller.snapshot();

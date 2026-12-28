@@ -74,6 +74,17 @@
   margin-left: calc(-1 * var(--omp-icon-column));
   padding-left: var(--omp-icon-column);
   overflow: hidden auto;
+  /* A bar would lie under the expand control. */
+  scrollbar-width: none;
+}
+
+/* The window fades at its edges, so the outline goes around it. */
+.omp-thinking-viewport:focus-visible {
+  outline: none;
+}
+
+.omp-thinking-body[data-thought]:has(> .omp-thinking-viewport:focus-visible) {
+  outline: 1px solid var(--omp-focus-border);
 }
 
 .omp-thinking-body[data-thought] > .omp-thinking-viewport[data-expanded="true"] {

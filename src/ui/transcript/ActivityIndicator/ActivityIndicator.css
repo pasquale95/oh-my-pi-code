@@ -52,6 +52,11 @@
   white-space: nowrap;
 }
 
+/* The running dots follow the text, so a cut label needs no dots of its own. */
+.omp-activity-label[data-running="true"] {
+  text-overflow: clip;
+}
+
 .omp-activity-time {
   flex: 0 0 auto;
   margin-left: var(--omp-s2);

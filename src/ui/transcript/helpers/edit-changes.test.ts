@@ -132,6 +132,19 @@ describe("editedFiles", () => {
     }
   });
 
+  test("does not list a renamed file's old path as still to come", () => {
+    // The rename is done while the call's second file is still to come.
+    const call = { edits: [{ path: "src/a.ts" }, { path: "src/b.ts" }] };
+    const renamed = { path: "/work/src/a.ts", move: "/work/src/new.ts", diff: "" };
+
+    // Only the second file is pending.
+    const files = editedFiles(call, { details: { perFileResults: [renamed] } }, false);
+    expect(files.map((file) => [file.renamedFrom ?? file.label, file.isPending])).toEqual([
+      ["src/a.ts", false],
+      ["src/b.ts", true],
+    ]);
+  });
+
   test("does not blame one file when a call for several failed as a whole", () => {
     // A failure that names no file lists none.
     expect(editedFiles(args, { details: { diff: "", errorKind: "parse" } }, true)).toEqual([]);

@@ -5,6 +5,7 @@ import * as l10n from "@vscode/l10n";
 import type { CSSProperties, ReactNode } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
+import { formatTokens } from "../../helpers/format";
 import { isContextHot, type CompactionMarks } from "../helpers/compaction-marks";
 
 /**
@@ -44,9 +45,11 @@ export function ContextMeter({
   }
 
   // Each mark explains itself on hover, and the tooltip of the whole meter repeats both.
-  const prepares = marks
-    ? l10n.t("omp may prepare the compaction summary from about {0}%", Math.round(marks.prepare))
-    : undefined;
+  const prepare = marks?.prepare;
+  const prepares =
+    prepare === undefined
+      ? undefined
+      : l10n.t("omp may prepare the compaction summary from about {0}%", Math.round(prepare));
   const compacts = marks
     ? l10n.t("omp compacts the context at about {0}%", Math.round(marks.compact))
     : undefined;
@@ -61,7 +64,7 @@ export function ContextMeter({
         formatTokens(usage.contextWindow),
       )
     : l10n.t("{0}% of the context window used", percent);
-  const detail = marks ? `${used}\n${prepares}\n${compacts}` : used;
+  const detail = [used, prepares, compacts].filter((line) => line !== undefined).join("\n");
 
   // The spoken name starts with the visible figure, so it can be heard and said.
   const name = usage.contextWindow
@@ -73,6 +76,7 @@ export function ContextMeter({
       type="button"
       className="omp-context-meter"
       data-hot={isContextHot(clamped, marks)}
+      data-empty={clamped === 0}
       title={detail}
       aria-label={name}
       aria-haspopup="dialog"
@@ -83,25 +87,25 @@ export function ContextMeter({
       <span className="omp-context-track">
         <span className="omp-context-fill" />
       </span>
+      {prepare !== undefined ? (
+        <span
+          className="omp-context-mark"
+          data-kind="prepare"
+          title={prepares}
+          style={{ left: `${prepare}%` }}
+        >
+          <Icon name="sparkle" />
+        </span>
+      ) : null}
       {marks ? (
-        <>
-          <span
-            className="omp-context-mark"
-            data-kind="prepare"
-            title={prepares}
-            style={{ left: `${marks.prepare}%` }}
-          >
-            <Icon name="sparkle" />
-          </span>
-          <span
-            className="omp-context-mark"
-            data-kind="compact"
-            title={compacts}
-            style={{ left: `${marks.compact}%` }}
-          >
-            <Icon name="fold" />
-          </span>
-        </>
+        <span
+          className="omp-context-mark"
+          data-kind="compact"
+          title={compacts}
+          style={{ left: `${marks.compact}%` }}
+        >
+          <Icon name="fold" />
+        </span>
       ) : null}
       <span className="omp-context-figure">
         {`${percent}%`}
@@ -111,21 +115,4 @@ export function ContextMeter({
       </span>
     </button>
   );
-}
-
-/**
- * Formats a token count compactly (1.0M / 128K / 940).
- *
- * @param tokens the raw token count
- * @returns the short label
- */
-export function formatTokens(tokens: number): string {
-  if (tokens >= 1_000_000) {
-    return `${(tokens / 1_000_000).toFixed(1)}M`;
-  }
-  if (tokens >= 1_000) {
-    return `${Math.round(tokens / 1_000)}K`;
-  }
-
-  return String(tokens);
 }

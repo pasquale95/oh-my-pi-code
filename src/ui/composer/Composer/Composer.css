@@ -48,8 +48,8 @@
     -24px -24px,
     var(--omp-cut) var(--omp-cut-top),
     calc(100% - var(--omp-cut)) var(--omp-cut-top),
-    calc(100% - var(--omp-cut)) 1px,
-    var(--omp-cut) 1px,
+    calc(100% - var(--omp-cut)) 2px,
+    var(--omp-cut) 2px,
     var(--omp-cut) var(--omp-cut-top)
   );
 }
@@ -72,7 +72,8 @@
   --omp-composer-accent: var(--omp-focus-border);
 }
 
-.vscode-high-contrast .omp-composer:not([data-idle]):focus-within::before {
+:is(.vscode-high-contrast, .vscode-high-contrast-light)
+  .omp-composer:not([data-idle]):focus-within::before {
   box-shadow: none;
 }
 

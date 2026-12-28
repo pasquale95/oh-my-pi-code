@@ -3,12 +3,14 @@
 
 import type { ActiveToolSnapshot } from "../../../protocol/host-state";
 import type { ToolResultMessage, WireMessage } from "../../../protocol/omp";
-import { formatDuration } from "../../composer/hooks/use-loop-limit";
 import { startedJobs, waitReport, type WaitReport } from "./background-jobs";
 import { toolIcon } from "./tool-icons";
 
 // Steps a run shows before it holds the older ones back.
 const SHOWN_STEPS = 5;
+
+// Less time than this between two timestamps is a missing timestamp, not a measurement.
+const MIN_RUN_MS = 100;
 
 const NO_STEPS: ReadonlySet<string> = new Set();
 
@@ -237,7 +239,7 @@ export function foldWaits(items: readonly WorkItem[], pinned: ReadonlySet<string
         ? started !== undefined && jobs.every((id) => started.includes(id))
         : isOpen && (started !== undefined || isTogether);
     if (call && isOwn) {
-      shown[index] = { ...call, end: item.end };
+      shown[index] = { ...call, end: item.end ?? call.end };
       folded.add(item.key);
       if (item.end === undefined) {
         awaited.add(call.key);
@@ -346,8 +348,7 @@ function runDuration(steps: readonly WorkStepItem[], end: number | undefined): n
     end ?? start,
   );
 
-  // Less than a tenth of a second is a missing timestamp, not a measurement.
-  return last - start >= 100 ? last - start : undefined;
+  return last - start >= MIN_RUN_MS ? last - start : undefined;
 }
 
 /**
@@ -413,14 +414,4 @@ export function layoutWork(
   }
 
   return placements;
-}
-
-/**
- * Spells a run's time, with tenths below a minute.
- *
- * @param ms the time in milliseconds
- * @returns the time, such as "8.2s" or "1m12s"
- */
-export function formatWorkTime(ms: number): string {
-  return ms < 59_950 ? `${(ms / 1000).toFixed(1)}s` : formatDuration(ms);
 }
