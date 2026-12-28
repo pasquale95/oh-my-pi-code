@@ -856,6 +856,14 @@ export class TranscriptStore {
   }
 
   /**
+   * Forgets the background jobs of a session that was left. omp cancels them, and another session
+   * may reuse their tool-call ids.
+   */
+  forgetJobs(): void {
+    this.#jobs.clear();
+  }
+
+  /**
    * Gives up on the background jobs seen running, because the process that ran them is gone.
    *
    * @returns the rows that changed
