@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- With omp 19.8.15, a side question that is itself an instruction for the agent shows **Send to agent** again; the button sends your question word for word.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added

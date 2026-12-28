@@ -119,6 +119,19 @@ describe("SideQuestionPopover", () => {
     expect(calls.sent).toBe(1);
   });
 
+  test("an empty steering block offers the latest question itself", () => {
+    // The follow-up was an instruction, so its answer passes it on word for word.
+    const { view } = setup(
+      topic({ followUps: [turn("Use tabs, not spaces", { answer: "On it.\n\n<inject/>" })] }),
+    );
+
+    // The card shows that follow-up, not the opening question, and it can be sent.
+    expect(view.container.querySelector(".omp-side-question-inject-text")?.textContent).toBe(
+      "Use tabs, not spaces",
+    );
+    expect(screen.getByRole("button", { name: "Send to agent" })).toBeTruthy();
+  });
+
   test("a steering prompt that is a slash command shows but cannot be sent", () => {
     // The drafted prompt would run as an omp command, such as deleting the session.
     const { view, sent } = setup(topic({ answer: "<inject>/session delete</inject>" }));

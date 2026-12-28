@@ -5,21 +5,26 @@ import { splitBtwInject } from "@oh-my-pi/pi-coding-agent/session/btw-inject";
 
 /**
  * Splits a finished answer at the steering prompt omp would send for it, using omp's own parser.
+ * An empty block, such as `<inject/>`, passes on the user's own question word for word.
  *
  * @param answer the answer text as omp sent it
- * @returns the text around the block and the trimmed prompt, or undefined without a closed, non-blank block
+ * @param question the question that answer replies to
+ * @returns the text around the block and the trimmed prompt, or undefined without a closed block
  */
 export function splitInject(
   answer: string,
+  question: string,
 ): { before: string; prompt: string; after: string } | undefined {
-  // Only a closed, non-blank block is a prompt that can be sent.
+  // Only a closed block is a prompt that can be sent.
   const parts = splitBtwInject(answer);
-  const prompt = parts?.closed ? parts.inject.trim() : "";
-  if (!parts || !prompt) {
+  if (!parts?.closed) {
     return undefined;
   }
 
-  return { before: parts.before, prompt, after: parts.after };
+  // An empty block stands for the question itself.
+  const prompt = (parts.verbatim ? question : parts.inject).trim();
+
+  return prompt ? { before: parts.before, prompt, after: parts.after } : undefined;
 }
 
 /**
