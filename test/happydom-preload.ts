@@ -20,6 +20,13 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 // before this line, reintroducing the exact bug this file exists to avoid).
 GlobalRegistrator.register();
 
+// Browsers report a selection change in a later task. happy-dom reports it inside the call that
+// makes it, which the message box's editor rejects as an update within an update. Tests select
+// through the editor itself, so the report is dropped.
+const dispatchDocumentEvent = document.dispatchEvent.bind(document);
+document.dispatchEvent = (event) =>
+  event.type === "selectionchange" || dispatchDocumentEvent(event);
+
 // The package's main entry (`@testing-library/jest-dom`) calls a bare,
 // unimported `expect.extend(...)` assuming a Jest-style global `expect` —
 // bun:test does not install one. The `/matchers` entry point exports the

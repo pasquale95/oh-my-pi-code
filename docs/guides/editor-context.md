@@ -38,7 +38,7 @@ Use the editor shortcut to add the selected text or, if nothing is selected, the
 - In the message box, the same shortcut starts a new session instead.
 - You can also right-click selected text and choose **Add Selection to Chat**.
 - The Command Palette has **Add File or Selection to Chat**, **Add File to Chat** and **Add Selection to Chat**.
-- The message box shows an editable reference, such as `@src/app.ts` or `@src/app.ts:L10-L24` for a selection.
+- The message box shows the file's icon and name, with the lines for a selection, such as `app.ts:10-24`.
 
 ## Add a file another way
 

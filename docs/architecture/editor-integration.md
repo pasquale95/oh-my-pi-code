@@ -147,9 +147,9 @@ flowchart TD
 | Exact files | Every path the palette offers names an exact file. Labels are short, include the owning folder in multi-folder windows, and show absolute paths when two folders share a name |
 | The active file is a candidate | It is added only when the user attaches it, then as an opened-file tag at the end of the next prompt, which clears it. Slash commands skip it and leave it attached, unless they change the session. It is not added again when the draft already mentions the file |
 | Added while loading | Files and selections added while the chat loads appear in the draft when the composer is ready |
-| Chips need confirmation | A mention becomes a chip only after the host confirms the file exists. An excluded file can still be referenced explicitly, because search exclusions control suggestions, not existence. A missing file or a failed check leaves plain text |
+| References need confirmation | A mention shows as a file reference only after the host confirms the file exists. An excluded file can still be referenced explicitly, because search exclusions control suggestions, not existence. A missing file or a failed check leaves plain text |
 | omp's mention rules | A mention starts at the beginning of the text or after whitespace, an opening bracket or a quote, so email addresses stay text. Sentence-ending punctuation after a mention is not part of the path. A path omp would read differently, such as one containing `@`, is inserted in quotes. Markdown code blocks, inline code and a review prompt's diff keep their original content and create no attachment cards; that diff renders as a highlighted diff block |
-| Attachment cards | They use the same labels as suggestions. A card on a sent message shows the filename when no other card in that message shares it, and the full path otherwise. The prompt keeps the file reference |
+| Attachment cards | In the composer they use the same labels as suggestions. A sent message has a card only for an attached file its text does not mention. Cards and references in the text show the filename when no other file in that message shares it, and the full path otherwise. The prompt keeps the file reference |
 
 **File search.** The `@` palette searches workspace paths without regard to case. Typed characters must appear in order with gaps allowed, so `apts` matches `App.tsx` and `tsap` does not. Exact matches, prefixes, contiguous matches and smaller gaps rank higher, and equal quality prefers filename matches over directory-only matches. Each workspace folder's effective `files.exclude` and unconditional `search.exclude` settings apply, including directory exclusions, and the result-limit setting caps the list after ranking. Discovery starts when the palette opens; typing filters the loaded paths without another workspace search, and files created or removed meanwhile show up the next time it opens.
 
@@ -162,7 +162,7 @@ Local file references in the transcript open in the editor. This section covers 
 | `src/app.ts` | The file |
 | `src/app.ts#L55`, `src/app.ts#55` | The file at line 55 |
 | `src/app.ts#L55-L60` | The file at line 55, the start of the range |
-| `@src/app.ts:L55-L60` mention chip | The file at line 55 |
+| `@src/app.ts:L55-L60` mention, shown as `app.ts:55-60` | The file at line 55 |
 | `docs/diagram.png` | The file in the editor's image viewer |
 
 - The path is URL-decoded and resolved against the workspace the same way the open-file tool does.

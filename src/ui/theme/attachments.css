@@ -51,19 +51,6 @@
   margin-bottom: var(--omp-s1);
 }
 
-/* @-mention chip — composer overlay and transcript bubble share it.
-   Derives from the theme's link color rather than a literal blue. */
-.omp-mention {
-  background: color-mix(in srgb, var(--omp-link-fg) 22%, transparent);
-  color: var(--omp-link-fg);
-  border-radius: 3px;
-  padding: 0 2px;
-}
-
-.omp-message-row[data-role="user"] .omp-mention[data-mention] {
-  cursor: pointer;
-}
-
 /* Raw HTML shown as text, in a user message or as a reply's placeholder tag; keep its line breaks and indentation. */
 .omp-raw-html {
   white-space: pre-wrap;

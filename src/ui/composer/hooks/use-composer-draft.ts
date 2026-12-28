@@ -68,7 +68,7 @@ function withAttachedFiles(
  * The composer's draft state and the actions over it.
  */
 interface ComposerDraft {
-  // The draft's text, kept as the single source the textarea renders.
+  // The draft's text, kept as the single source the message box renders.
   readonly text: string;
   // Updates the draft's text.
   readonly setText: Dispatch<SetStateAction<string>>;
@@ -83,7 +83,7 @@ interface ComposerDraft {
   // Removes a pasted image by its position.
   readonly removeImage: (index: number) => void;
   // Routes a paste into an image attachment or normal text.
-  readonly onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  readonly onPaste: (event: ClipboardEvent<HTMLElement>) => void;
   // Sends the draft or returns the local picker the composer must open.
   readonly send: (steer?: boolean) => boolean | LocalPicker;
 }
@@ -200,7 +200,7 @@ export function useComposerDraft(
 
   // Read pasted images without inserting their clipboard filename.
   const onPaste = useCallback(
-    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    (event: ClipboardEvent<HTMLElement>) => {
       const file = Array.from(event.clipboardData?.items ?? [])
         .find((clipboardItem) => clipboardItem.type.startsWith("image/"))
         ?.getAsFile();

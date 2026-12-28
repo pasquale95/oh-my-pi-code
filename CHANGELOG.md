@@ -18,6 +18,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane and switching tabs are also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
+- Files, issues, pull requests, commands and skills now read as an icon and a short bold name inside your text, such as `app.ts:10-24` or `my-repo #64`, both while you type and in sent messages. Each kind has its own icon, and issues and pull requests have GitHub's green. Click an issue or pull request to open it on GitHub. In the message box, one Backspace removes a whole reference. Files you mention in the text no longer show a second time as a card above it.
 
 ### Fixed
 

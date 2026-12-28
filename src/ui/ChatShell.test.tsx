@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "bun:test";
 import { readySnapshot, settledSession } from "../../test/fixtures/host-state";
+import { draftOf, typeDraft } from "../../test/message-input";
 import type { Layout, Pane, WebviewIntent } from "../protocol/webview-messages";
 import { ChatShell } from "./ChatShell";
 import { ConversationStores } from "./state/conversation-stores";
@@ -128,21 +129,21 @@ test("splitting and collapsing a tab keeps each surviving conversation mounted w
   const alone = oneTab(leaf("a"), "a");
   deliver(stores, alone, ["a"]);
   const { container, rerender } = render(<ChatShell layout={alone} stores={stores} />);
-  const inputs = () => screen.getAllByLabelText<HTMLTextAreaElement>("Message");
+  const inputs = () => screen.getAllByLabelText("Message");
   const apps = () => [...container.querySelectorAll<HTMLElement>(".omp-app")];
-  fireEvent.change(inputs()[0]!, { target: { value: "draft a" } });
+  typeDraft(inputs()[0]!, "draft a");
   const appA = apps()[0]!;
 
   // Act: split it and type into the new pane.
   const divided = oneTab(split(leaf("a"), leaf("b")), "b");
   deliver(stores, divided, ["b"]);
   rerender(<ChatShell layout={divided} stores={stores} />);
-  fireEvent.change(inputs()[1]!, { target: { value: "draft b" } });
+  typeDraft(inputs()[1]!, "draft b");
 
   // Assert: both panes show, and the first kept its element and draft.
   expect(apps()).toHaveLength(2);
   expect(apps()[0]).toBe(appA);
-  expect(inputs().map((input) => input.value)).toEqual(["draft a", "draft b"]);
+  expect(inputs().map(draftOf)).toEqual(["draft a", "draft b"]);
   const appB = apps()[1]!;
 
   // Act: close the first pane.
@@ -178,7 +179,7 @@ test("splitting and collapsing a tab keeps each surviving conversation mounted w
   // Assert: once the slide ends, only the second pane is left, with its draft.
   await waitFor(() => expect(apps()).toHaveLength(1));
   expect(apps()[0]).toBe(appB);
-  expect(inputs().map((input) => input.value)).toEqual(["draft b"]);
+  expect(inputs().map(draftOf)).toEqual(["draft b"]);
 });
 
 test("a reply that arrived in a hidden tab shows at once, and the next one is typed", async () => {
@@ -342,7 +343,7 @@ test("a press in another pane moves focus out of the old composer and reports on
   deliver(stores, layout, ["a", "b"]);
   const { container, rerender } = render(<ChatShell layout={layout} stores={stores} />);
   const panes = () => [...container.querySelectorAll<HTMLElement>(".omp-pane")];
-  const firstInput = screen.getAllByLabelText<HTMLTextAreaElement>("Message")[0]!;
+  const firstInput = screen.getAllByLabelText("Message")[0]!;
 
   // Act: press the focused pane, then the other one twice.
   fireEvent.pointerDown(panes()[0]!);
@@ -393,7 +394,7 @@ test("focusing a control in an unfocused pane reports that pane once", () => {
   const layout = oneTab(split(leaf("a"), leaf("b")), "a");
   deliver(stores, layout, ["a", "b"]);
   render(<ChatShell layout={layout} stores={stores} />);
-  const secondInput = screen.getAllByLabelText<HTMLTextAreaElement>("Message")[1]!;
+  const secondInput = screen.getAllByLabelText("Message")[1]!;
 
   secondInput.focus();
   secondInput.blur();
@@ -410,7 +411,7 @@ test("a host focus change moves keyboard focus into the newly focused pane witho
   const layout = oneTab(tree, "a");
   deliver(stores, layout, ["a", "b"]);
   const { rerender } = render(<ChatShell layout={layout} stores={stores} />);
-  const inputs = () => screen.getAllByLabelText<HTMLTextAreaElement>("Message");
+  const inputs = () => screen.getAllByLabelText("Message");
   expect(document.activeElement).toBe(inputs()[0]!);
 
   // The host moves the tab's focus; an unrelated update afterwards leaves the control alone.

@@ -4,27 +4,13 @@
 import { insertNewlineContinueMarkupCommand, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
+import type { MessageEdit } from "./message-editor";
 
 // A draft that takes longer than this to parse gets a plain newline instead of a half-renumbered list.
 const PARSE_TIMEOUT_MS = 50;
 
 // An empty item ends the list instead of turning it into a loose list with blank lines.
 const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
-
-/**
- * One text edit that continues a markdown list, covering every change in a
- * single span so the browser records it as one undo step.
- */
-export interface ListContinuation {
-  // Start of the replaced span in the old text.
-  readonly from: number;
-  // End of the replaced span in the old text.
-  readonly to: number;
-  // Text that replaces the span.
-  readonly insert: string;
-  // Caret position in the new text.
-  readonly caret: number;
-}
 
 /**
  * Works out what a new line at the caret does to a markdown list: it adds the
@@ -36,13 +22,9 @@ export interface ListContinuation {
  * @param text the draft
  * @param start the selection start
  * @param end the selection end
- * @returns the edit, or undefined when a plain newline is right
+ * @returns the edit, covering every change in one span, or undefined when a plain newline is right
  */
-export function continueList(
-  text: string,
-  start: number,
-  end: number,
-): ListContinuation | undefined {
+export function continueList(text: string, start: number, end: number): MessageEdit | undefined {
   // Parse the whole draft, so a list far below the first screenful is seen and fully renumbered.
   const initial = EditorState.create({
     doc: text,

@@ -18,8 +18,9 @@ import type { IssueCatalog, ModelSummary } from "../../../protocol/webview-messa
 import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
 import { useHostSnapshot } from "../../state/use-host-snapshot";
-import { applyTrigger, detectTrigger, type ComposerTrigger } from "../helpers/detect-trigger";
+import { detectTrigger, type ComposerTrigger } from "../helpers/detect-trigger";
 import { searchFiles } from "../helpers/file-search";
+import type { MessageInputHandle } from "../helpers/message-editor";
 import {
   groupIssueOptions,
   groupModelOptions,
@@ -70,14 +71,14 @@ export interface CompletionPaletteState {
   readonly setCollapsedIssueGroups: Dispatch<SetStateAction<ReadonlySet<IssuePaletteGroup["id"]>>>;
   // Ref of the palette container, used to keep the selection scrolled in.
   readonly paletteRef: RefObject<HTMLDivElement | null>;
-  // Applies a text edit and re-detects the trigger at the new cursor.
-  readonly applyText: (nextText: string, cursor: number) => void;
+  // Applies a text edit and re-detects the trigger at the new cursor; none opens right after a finished reference.
+  readonly applyText: (nextText: string, cursor: number, isAfterReference?: boolean) => void;
   // Replaces the active trigger with the chosen option's text.
   readonly pickOption: (replacement: string) => void;
   // Picks a model, closing the trigger and switching without sending.
   readonly pickModel: (model: ModelSummary) => void;
   // Handles a palette key; returns whether the key was consumed.
-  readonly onPaletteKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+  readonly onPaletteKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
 }
 
 /** Models used while no model catalog has loaded. */
@@ -259,7 +260,7 @@ function paletteView(input: PaletteViewInput): PaletteView {
  * @param availableCommands slash commands available from the host
  * @param text current composer text
  * @param setText updates the composer text
- * @param textareaRef textarea that owns the palette and cursor
+ * @param inputRef message box that owns the palette and cursor
  * @param allowModelPicker whether `$` opens the model palette
  * @returns palette state and actions for the composer UI
  */
@@ -268,7 +269,7 @@ export function useCompletionPalette(
   availableCommands: readonly RpcAvailableSlashCommand[],
   text: string,
   setText: Dispatch<SetStateAction<string>>,
-  textareaRef: RefObject<HTMLTextAreaElement | null>,
+  inputRef: RefObject<MessageInputHandle | null>,
   allowModelPicker = true,
 ): CompletionPaletteState {
   const [trigger, setTrigger] = useState<ComposerTrigger>(undefined);
@@ -347,9 +348,9 @@ export function useCompletionPalette(
 
   // Applies an edit and re-detects the trigger at the resulting cursor.
   const applyText = useCallback(
-    (nextText: string, cursor: number) => {
+    (nextText: string, cursor: number, isAfterReference = false) => {
       setText(nextText);
-      const detected = detectTrigger(nextText, cursor);
+      const detected = isAfterReference ? undefined : detectTrigger(nextText, cursor);
 
       // The dismissal holds only for the same token of the same draft; any other edit clears it.
       const dismissed = dismissedRef.current;
@@ -367,30 +368,27 @@ export function useCompletionPalette(
         (detected?.kind === "argument" &&
           subcommandOptions(availableCommands, detected.command, detected.query).length === 0);
       setTrigger(isBlocked ? undefined : detected);
-      // React renders the new value asynchronously; restore the caret after paint.
-      requestAnimationFrame(() => {
-        textareaRef.current?.setSelectionRange(cursor, cursor);
-      });
     },
-    [setText, text, textareaRef, allowModelPicker, availableCommands],
+    [setText, text, allowModelPicker, availableCommands],
   );
 
-  // Replaces the active trigger with the chosen option's replacement text.
+  // Replaces the active trigger with the chosen option's replacement text and returns focus to the input.
   const pickOption = useCallback(
     (replacement: string) => {
       if (!trigger) {
         return;
       }
-      const result = applyTrigger(text, trigger, replacement);
-      setText(result.text);
-      setTrigger(undefined);
-      // The pick closes the palette; return focus and the caret to the input.
-      requestAnimationFrame(() => {
-        textareaRef.current?.focus();
-        textareaRef.current?.setSelectionRange(result.cursor, result.cursor);
+      inputRef.current?.edit({
+        from: trigger.start,
+        to: trigger.end,
+        insert: replacement,
+        caret: trigger.start + replacement.length,
       });
+      // The edit can look like a new search, such as a picked `/command`, so the palette closes after it.
+      setTrigger(undefined);
+      inputRef.current?.focus();
     },
-    [setText, text, textareaRef, trigger],
+    [inputRef, trigger],
   );
 
   // Removes the $ selector and switches the model without sending a prompt.
@@ -399,17 +397,10 @@ export function useCompletionPalette(
       if (!trigger) {
         return;
       }
-      const result = applyTrigger(text, trigger, "");
-      setText(result.text);
-      setTrigger(undefined);
+      pickOption("");
       store.sendIntent({ kind: "setModel", provider: model.provider, modelId: model.id });
-      // Same caret restoration as an option pick, after the selector text is gone.
-      requestAnimationFrame(() => {
-        textareaRef.current?.focus();
-        textareaRef.current?.setSelectionRange(result.cursor, result.cursor);
-      });
     },
-    [setText, store, text, textareaRef, trigger],
+    [pickOption, store, trigger],
   );
   const { slashGroups, modelGroups, issueGroups, activeOptions, paletteError, hasPaletteContent } =
     paletteView({
@@ -437,7 +428,7 @@ export function useCompletionPalette(
   }, [selectedClamped]);
 
   const onPaletteKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    (event: KeyboardEvent<HTMLElement>): boolean => {
       // Leave search mode before Escape can stop the current turn, so the token stays plain text.
       if (event.key === "Escape" && trigger) {
         event.preventDefault();

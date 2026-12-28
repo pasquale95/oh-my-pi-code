@@ -250,7 +250,7 @@ export function mentionPaletteOptions(
  *
  * @param catalog the loaded issue catalog
  * @param query the text typed after `#`
- * @returns non-empty groups whose rows insert the `owner/repo#number` reference
+ * @returns non-empty groups whose rows insert omp's `pr://` or `issue://` reference
  */
 export function groupIssueOptions(
   catalog: IssueCatalog,
@@ -283,7 +283,8 @@ export function groupIssueOptions(
     const options = ranked
       .filter((issue) => issue.isPullRequest === isPullRequest)
       .map((issue) => ({
-        value: `${catalog.repo}#${issue.number}`,
+        // omp reads these addresses itself, and they say which of the two they are.
+        value: `${isPullRequest ? "pr" : "issue"}://${catalog.repo}/${issue.number}`,
         // Drafts keep the default dimmed icon, like GitHub's grey draft badge.
         icon: issue.isDraft ? "git-pull-request-draft" : icon,
         isOpen: !issue.isDraft,

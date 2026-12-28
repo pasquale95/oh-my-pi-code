@@ -51,6 +51,15 @@ export async function loadFileIconManifest(manifestUri: string): Promise<void> {
 }
 
 /**
+ * Tells whether the icon theme is loaded, for views that keep drawn icons and must redraw them then.
+ *
+ * @returns true once the manifest resolved
+ */
+export function hasFileIcons(): boolean {
+  return manifest !== undefined;
+}
+
+/**
  * VSCode's material-icon-theme lookup: lowercase basename → fileNames rule
  * → longest-to-shortest extension-suffix rule (multi-dot keys like
  * `test.ts` exist) → the generic file icon. Pure so tests can inject a

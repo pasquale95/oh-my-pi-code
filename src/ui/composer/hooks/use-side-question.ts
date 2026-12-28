@@ -14,6 +14,7 @@ import type { BtwTopic } from "../../../protocol/omp";
 import { usePaneEvents } from "../../components/hooks/use-pane-events";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
+import type { MessageInputHandle } from "../helpers/message-editor";
 import { isAnyTopicRunning, isTopicRunning } from "../helpers/side-questions";
 
 const EMPTY_TOPICS: readonly BtwTopic[] = [];
@@ -64,14 +65,11 @@ function isInBoundary(target: EventTarget | null): boolean {
  * topic's boundary returns the composer to the main agent while the answer keeps running.
  *
  * @param store the host store holding the topics and receiving the intents
- * @param textareaRef the composer input, which keeps focus after a close
+ * @param inputRef the composer input, which keeps focus after a close
  * @returns the open topic's figures, the picker request the dock opens its picker on, and the
  * actions and Escape handler of the topic's boundary
  */
-export function useSideQuestion(
-  store: HostStore,
-  textareaRef: RefObject<HTMLTextAreaElement | null>,
-) {
+export function useSideQuestion(store: HostStore, inputRef: RefObject<MessageInputHandle | null>) {
   const selected = useHostSelector(store, selectSideQuestion);
   const { topicId } = selected;
   const isTopicMode = topicId !== undefined;
@@ -106,7 +104,7 @@ export function useSideQuestion(
    */
   const closeTopic = () => {
     store.sendIntent({ kind: "setBtwOpenTopic" });
-    textareaRef.current?.focus();
+    inputRef.current?.focus();
   };
 
   useEffect(() => {
@@ -154,7 +152,7 @@ export function useSideQuestion(
     pickerRequest,
     openPicker: () => setPickerRequest((request) => request + 1),
     closeTopic,
-    focusInput: () => textareaRef.current?.focus(),
+    focusInput: () => inputRef.current?.focus(),
     closeButtonRef,
     stopButtonRef,
     onBoundaryKeyDown,

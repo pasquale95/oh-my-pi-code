@@ -5,10 +5,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useRef, useState } from "react";
+import { draftOf, typeDraft } from "../../../../test/message-input";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
 import { configureWebviewL10n } from "../../l10n";
 import { HostStore } from "../../state/store";
 import { CompletionPalette } from "../CompletionPalette/CompletionPalette";
+import { MessageInput } from "../MessageInput/MessageInput";
+import type { MessageInputHandle } from "../helpers/message-editor";
 import { useCompletionPalette } from "./use-completion-palette";
 
 function fakeStore(
@@ -26,13 +29,19 @@ function fakeStore(
   const sentIntents: unknown[] = [];
   return {
     sentIntents,
-    sendIntent: (intent: unknown) => sentIntents.push(intent),
+    sendIntent: (intent: { kind: string }) => {
+      if (intent.kind !== "setChatInputFocus") {
+        sentIntents.push(intent);
+      }
+    },
     // The palette reads workspace roots through the host snapshot hook.
     getSnapshot: () => ({
       workingFolder: "/workspace",
       workspaceFolders,
     }),
     subscribe: () => () => {},
+    onFocusComposer: () => () => {},
+    validateMentionPaths: async () => [],
     requestMentions:
       overrides.requestMentions ??
       (() => ({ catalog: Promise.resolve({ paths: [], maxResults: 20 }), cancel: () => {} })),
@@ -52,23 +61,19 @@ function CompletionPaletteHarness({
   availableCommands?: readonly RpcAvailableSlashCommand[];
 }) {
   const [text, setText] = useState("");
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const palette = useCompletionPalette(store, availableCommands, text, setText, textareaRef);
+  const inputRef = useRef<MessageInputHandle>(null);
+  const palette = useCompletionPalette(store, availableCommands, text, setText, inputRef);
 
   return (
     <>
       <CompletionPalette palette={palette} />
-      <textarea
-        ref={textareaRef}
-        aria-label="Message"
-        value={text}
-        onChange={(event) =>
-          palette.applyText(
-            event.target.value,
-            event.target.selectionStart ?? event.target.value.length,
-          )
-        }
-        onKeyDown={(event) => palette.onPaletteKeyDown(event)}
+      <MessageInput
+        text={text}
+        inputRef={inputRef}
+        store={store}
+        onChange={palette.applyText}
+        onKeyDown={palette.onPaletteKeyDown}
+        onPaste={() => {}}
       />
     </>
   );
@@ -88,7 +93,7 @@ describe("useCompletionPalette", () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "/comp" } });
+    typeDraft(screen.getByRole("textbox"), "/comp");
 
     expect(screen.getByText("compact")).toBeTruthy();
     expect(screen.getByText("Summarize and clear context")).toBeTruthy();
@@ -108,7 +113,7 @@ describe("useCompletionPalette", () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "/caveman" } });
+    typeDraft(screen.getByRole("textbox"), "/caveman");
 
     expect(screen.getByText("skill:caveman")).toBeTruthy();
     expect(screen.queryByText("skill:brainstorming")).toBeNull();
@@ -126,7 +131,7 @@ describe("useCompletionPalette", () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "/" } });
+    typeDraft(screen.getByRole("textbox"), "/");
 
     const rows = screen.getAllByRole("option");
     expect(rows[0]?.querySelector(".codicon-terminal")).toBeTruthy();
@@ -146,8 +151,8 @@ describe("useCompletionPalette", () => {
       />,
     );
 
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "/");
     const skills = screen.getByRole("button", { name: "Skills" });
     fireEvent.click(skills);
     expect(skills.getAttribute("aria-expanded")).toBe("false");
@@ -155,7 +160,7 @@ describe("useCompletionPalette", () => {
     fireEvent.keyDown(textarea, { key: "ArrowDown" });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(textarea.value).toBe("/deploy");
+    expect(draftOf(textarea)).toBe("/deploy");
   });
 
   test("picking a slash command replaces its trigger and closes the palette", () => {
@@ -167,11 +172,11 @@ describe("useCompletionPalette", () => {
       />,
     );
 
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/comp" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "/comp");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(textarea.value).toBe("/compact");
+    expect(draftOf(textarea)).toBe("/compact");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
@@ -184,10 +189,10 @@ describe("useCompletionPalette", () => {
       }
     };
     render(<CompletionPaletteHarness store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     await act(async () => {
       store.handleMessage({
@@ -198,13 +203,13 @@ describe("useCompletionPalette", () => {
       });
     });
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@apts" } });
+      typeDraft(textarea, "@apts");
     });
 
     expect(screen.getByText("src/")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(textarea.value).toBe("@src/App.tsx ");
+    expect(draftOf(textarea)).toBe("@src/App.tsx ");
     expect(requests).toHaveLength(1);
   });
 
@@ -220,17 +225,17 @@ describe("useCompletionPalette", () => {
       }),
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@config" } });
+      typeDraft(textarea, "@config");
     });
 
     expect(screen.getAllByText("config.ts")).toHaveLength(2);
     expect(screen.getByText("repo-a/src/")).toBeTruthy();
     expect(screen.getByText("repo-b/src/")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("@/repo-a/src/config.ts ");
+    expect(draftOf(textarea)).toBe("@/repo-a/src/config.ts ");
   });
 
   test("quotes a mention path containing spaces so its full path stays one token", async () => {
@@ -246,16 +251,16 @@ describe("useCompletionPalette", () => {
       }),
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Pick the entry from the @ palette.
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@config" } });
+      typeDraft(textarea, "@config");
     });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     // The inserted mention is quoted so the space does not split the path.
-    expect(textarea.value).toBe('@"/Users/First Last/repo-b/src/config.ts" ');
+    expect(draftOf(textarea)).toBe('@"/Users/First Last/repo-b/src/config.ts" ');
   });
   test("cancels a mention catalog when the palette closes", async () => {
     const store = new HostStore();
@@ -269,8 +274,8 @@ describe("useCompletionPalette", () => {
     const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
-      fireEvent.change(textarea, { target: { value: "closed" } });
+      typeDraft(textarea, "@");
+      typeDraft(textarea, "closed");
     });
 
     expect(intents).toEqual([
@@ -291,14 +296,14 @@ describe("useCompletionPalette", () => {
     const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     const firstRequestId = requests[0]!.requestId;
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "closed" } });
+      typeDraft(textarea, "closed");
     });
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     await act(async () => {
       store.handleMessage({
@@ -351,16 +356,16 @@ describe("useCompletionPalette", () => {
       ],
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "$gpt-5.3" } });
+      typeDraft(textarea, "$gpt-5.3");
     });
     expect(screen.getByText("GPT-5.3")).toBeTruthy();
     expect(screen.queryByText("Claude Sonnet 5")).toBeNull();
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(store.sentIntents).toEqual([
       { kind: "setModel", provider: "openai", modelId: "gpt-5.3" },
     ]);
@@ -377,10 +382,10 @@ describe("useCompletionPalette", () => {
     });
     const store = fakeStore({ requestModels: async () => [model("alpha"), model("beta")] });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "$shared" } });
+      typeDraft(textarea, "$shared");
     });
     fireEvent.keyDown(textarea, { key: "ArrowDown" });
     fireEvent.keyDown(textarea, { key: "Enter" });
@@ -388,7 +393,7 @@ describe("useCompletionPalette", () => {
     expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "beta", modelId: "shared" }]);
   });
 
-  test("groups issues and pull requests, filters them and inserts an owner/repo reference", async () => {
+  test("groups issues and pull requests, filters them and inserts an address omp reads", async () => {
     const store = fakeStore({
       requestIssues: async () => ({
         repo: "owner/repo",
@@ -399,10 +404,10 @@ describe("useCompletionPalette", () => {
       }),
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "see #appro" } });
+      typeDraft(textarea, "see #appro");
     });
     expect(screen.getByRole("button", { name: "Pull requests" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Issues" })).toBeNull();
@@ -410,7 +415,7 @@ describe("useCompletionPalette", () => {
     expect(screen.queryByText("Add # palette")).toBeNull();
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(textarea.value).toBe("see owner/repo#90 ");
+    expect(draftOf(textarea)).toBe("see pr://owner/repo/90 ");
   });
 
   test("lists pull requests before issues and greys out drafts", async () => {
@@ -427,7 +432,7 @@ describe("useCompletionPalette", () => {
     render(<CompletionPaletteHarness store={store as never} />);
 
     await act(async () => {
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "#" } });
+      typeDraft(screen.getByRole("textbox"), "#");
     });
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
@@ -460,7 +465,7 @@ describe("useCompletionPalette", () => {
       render(<CompletionPaletteHarness store={store as never} />);
       const textarea = screen.getByRole("textbox");
       await act(async () => {
-        fireEvent.change(textarea, { target: { value: "#" } });
+        typeDraft(textarea, "#");
       });
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
       scrolled.length = 0;
@@ -486,7 +491,7 @@ describe("useCompletionPalette", () => {
     render(<CompletionPaletteHarness store={store as never} />);
 
     await act(async () => {
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "#" } });
+      typeDraft(screen.getByRole("textbox"), "#");
     });
 
     expect(screen.getByText("Sign in to GitHub.")).toBeTruthy();
@@ -503,10 +508,10 @@ describe("useCompletionPalette", () => {
       },
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "fix #12" } });
+      typeDraft(textarea, "fix #12");
     });
     expect(screen.getByText("Update deps")).toBeTruthy();
     expect(screen.queryByText("Login crash")).toBeNull();
@@ -519,7 +524,7 @@ describe("useCompletionPalette", () => {
       "Pull requests",
     ]);
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("fix owner/repo#12 ");
+    expect(draftOf(textarea)).toBe("fix issue://owner/repo/12 ");
   });
 
   test("keeps a row picked with the arrow keys when a later page adds rows above it", async () => {
@@ -537,10 +542,10 @@ describe("useCompletionPalette", () => {
       },
     });
     render(<CompletionPaletteHarness store={store as never} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "#12" } });
+      typeDraft(textarea, "#12");
     });
     fireEvent.keyDown(textarea, { key: "ArrowDown" });
     act(() => {
@@ -551,7 +556,7 @@ describe("useCompletionPalette", () => {
     });
 
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("owner/repo#124 ");
+    expect(draftOf(textarea)).toBe("issue://owner/repo/124 ");
   });
 
   test("filters a catalog that resolves after its mention query is typed", async () => {
@@ -566,10 +571,10 @@ describe("useCompletionPalette", () => {
     const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@app" } });
+      typeDraft(textarea, "@app");
     });
     await act(async () => {
       store.handleMessage({
@@ -596,14 +601,14 @@ describe("useCompletionPalette", () => {
     const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@old" } });
+      typeDraft(textarea, "@old");
     });
     expect(requests).toHaveLength(1);
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@old @" } });
+      typeDraft(textarea, "@old @");
     });
 
     expect(requests).toHaveLength(2);
@@ -633,7 +638,7 @@ describe("useCompletionPalette", () => {
     render(<CompletionPaletteHarness store={store as never} />);
 
     await act(async () => {
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "$opencode" } });
+      typeDraft(screen.getByRole("textbox"), "$opencode");
     });
 
     expect(screen.getByRole("button", { name: "OpenCode" })).toBeTruthy();
@@ -658,7 +663,7 @@ describe("useCompletionPalette", () => {
     const textarea = screen.getByRole("textbox");
     const type = async (value: string) => {
       await act(async () => {
-        fireEvent.change(textarea, { target: { value } });
+        typeDraft(textarea, value);
       });
     };
 
@@ -687,15 +692,15 @@ describe("useCompletionPalette", () => {
         ]}
       />,
     );
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Both names contain the query, but omp runs only the skill at this position.
-    fireEvent.change(textarea, { target: { value: "fix /c" } });
+    typeDraft(textarea, "fix /c");
     expect(screen.getByText("skill:caveman")).toBeTruthy();
     expect(screen.queryByText("compact")).toBeNull();
 
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("fix /skill:caveman");
+    expect(draftOf(textarea)).toBe("fix /skill:caveman");
   });
 
   test("lists a command's argument hint and, after the command, its subcommands", () => {
@@ -715,26 +720,26 @@ describe("useCompletionPalette", () => {
         ]}
       />,
     );
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // The command row shows the shape of its arguments.
-    fireEvent.change(textarea, { target: { value: "/jo" } });
+    typeDraft(textarea, "/jo");
     expect(screen.getByText("[full|kill <id>|kill all]")).toBeTruthy();
 
     // The space after the command opens its subcommands, filtered as the argument is typed.
-    fireEvent.change(textarea, { target: { value: "/jobs " } });
+    typeDraft(textarea, "/jobs ");
     expect(screen.getAllByRole("option")).toHaveLength(2);
-    fireEvent.change(textarea, { target: { value: "/jobs k" } });
+    typeDraft(textarea, "/jobs k");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     expect(screen.getByText("<id>|all")).toBeTruthy();
 
     // Picking completes the subcommand and leaves the caret ready for its value.
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("/jobs kill ");
+    expect(draftOf(textarea)).toBe("/jobs kill ");
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // An argument that matches no subcommand is free text, so Enter stays free to send.
-    fireEvent.change(textarea, { target: { value: "/jobs soon" } });
+    typeDraft(textarea, "/jobs soon");
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
@@ -773,12 +778,12 @@ describe("useCompletionPalette translations", () => {
     );
     const textarea = screen.getByRole("textbox");
 
-    fireEvent.change(textarea, { target: { value: "/" } });
+    typeDraft(textarea, "/");
     expect(screen.getByRole("button", { name: "Comandi Oh My Pi" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Competenze" })).toBeTruthy();
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "#" } });
+      typeDraft(textarea, "#");
     });
     expect(screen.getByRole("button", { name: "Richieste di pull" })).toBeTruthy();
   });
@@ -799,7 +804,7 @@ describe("useCompletionPalette translations", () => {
     render(<CompletionPaletteHarness store={store as never} />);
 
     await act(async () => {
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "#" } });
+      typeDraft(screen.getByRole("textbox"), "#");
     });
 
     // Both headers render, and collapsing the first leaves the second one's row visible.

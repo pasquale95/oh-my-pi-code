@@ -94,7 +94,7 @@ export const PaneLeaf = memo(function PaneLeaf({
   // A folded composer shows the start of a long draft, not the middle of a scrolled one. The
   // styles keep it whole while a popover is open or omp records, so watch when it really folds.
   useLayoutEffect(() => {
-    const input = root.current?.querySelector(".omp-composer-input");
+    const input = root.current?.querySelector(".omp-input-wrap .cm-scroller");
     if (!isFolded || !input || typeof ResizeObserver === "undefined") {
       return;
     }

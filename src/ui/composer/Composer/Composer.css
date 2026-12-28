@@ -155,18 +155,23 @@
 
 /* The composer folds and opens with the timing of the panes, so a split reads as one movement. */
 @media (prefers-reduced-motion: no-preference) {
-  .omp-pane :is(.omp-input-wrap, .omp-composer-input, .omp-active-file-row) {
+  .omp-pane :is(.omp-input-wrap, .cm-scroller, .omp-active-file-row) {
     transition-property: height, min-height, max-height, margin, padding, border-width, visibility;
     transition-duration: var(--omp-pane-motion);
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-/* The draft sets its height on the element, so only an important rule can fold it. */
+/* The box is as tall as its draft, so the motion runs between that height and one line. */
+.omp-pane .omp-input-wrap .cm-scroller {
+  interpolate-size: allow-keywords;
+}
+
 .omp-pane[data-folded="true"]
   .omp-composer:not([data-dictating], :has(.omp-popover))
-  .omp-composer-input {
-  height: 1.5em !important;
+  .omp-input-wrap
+  .cm-scroller {
+  height: 1.5em;
   min-height: 1.5em;
   /* A long draft is taller than the box shows, so the cap must move too, or the motion stalls. */
   max-height: 1.5em;

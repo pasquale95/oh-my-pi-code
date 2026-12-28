@@ -188,7 +188,7 @@
   background: var(--omp-code-bg);
 }
 
-.omp-message-body a {
+.omp-message-body a:not(.omp-mention) {
   color: var(--omp-link-fg);
 }
 

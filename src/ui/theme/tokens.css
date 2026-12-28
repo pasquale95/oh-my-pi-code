@@ -73,6 +73,11 @@
   --omp-syntax-function: var(--vscode-symbolIcon-functionForeground, var(--omp-fg));
   --omp-syntax-type: var(--vscode-symbolIcon-classForeground, var(--omp-fg));
   --omp-syntax-variable: var(--vscode-symbolIcon-variableForeground, var(--omp-fg));
+  /* Icon colors that tell apart what a message refers to. */
+  --omp-ref-skill: var(--vscode-charts-purple);
+  --omp-ref-command: var(--vscode-charts-blue);
+  /* The green GitHub itself gives issue and pull request icons, on a dark and a light page. */
+  --omp-github-green: #3fb950;
   --omp-shadow: var(--vscode-widget-shadow, rgb(0 0 0 / 36%));
 
   /* Radius encodes hierarchy: the dock is a surface, bubbles are speech,
@@ -99,6 +104,10 @@
 /* Cyan fades into light backgrounds, and high contrast themes bring their own accent. */
 .vscode-light {
   --omp-running-to: var(--omp-focus-border);
+}
+
+:is(.vscode-light, .vscode-high-contrast-light) {
+  --omp-github-green: #1a7f37;
 }
 
 :is(.vscode-high-contrast, .vscode-high-contrast-light) {

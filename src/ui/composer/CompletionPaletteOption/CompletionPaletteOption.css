@@ -60,5 +60,5 @@
 
 /* Open issues and pull requests show GitHub's green open state; drafts stay dimmed. */
 .omp-palette-item[data-open="true"] .codicon {
-  color: var(--omp-ok-fg);
+  color: var(--omp-github-green);
 }
