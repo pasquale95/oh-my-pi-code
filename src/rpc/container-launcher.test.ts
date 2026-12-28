@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,6 +62,8 @@ beforeEach(() => {
   chmodSync(join(dir, "runtime.sh"), 0o755);
   writeFileSync(join(dir, "run.out"), "omp/19.8.15\n");
   writeFileSync(join(dir, "create.out"), "cid123\n");
+  // macOS can hold back a new executable for seconds on its first run, so take that run here.
+  execFileSync(join(dir, "runtime.sh"));
 });
 
 afterEach(() => {

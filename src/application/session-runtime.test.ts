@@ -6,6 +6,7 @@ import {
   MAX_RPC_REASSEMBLED_BYTES,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-frame";
 import { afterEach, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import {
   chmod,
   mkdir,
@@ -1911,8 +1912,13 @@ test.each(["timeout", "tab close"] as const)(
     const home = await realTemporaryDirectory();
     const repo = join(home, "repo");
     const command = join(home, "runtime");
-    await writeFile(command, "#!/bin/sh\ntrap '' TERM\necho $$ > \"$0.pid\"\nexec sleep 30\n");
+    await writeFile(
+      command,
+      "#!/bin/sh\nif [ $# = 0 ]; then exit; fi\ntrap '' TERM\necho $$ > \"$0.pid\"\nexec sleep 30\n",
+    );
     await chmod(command, 0o755);
+    // macOS can hold back a new executable for seconds on its first run, so take that run here.
+    execFileSync(command);
     const launcher = new ProcessContainerLauncherAdapter(fakeLogger());
     const { runtime, container, notices } = await startRuntime(repo, [repo], undefined, false, {
       home,
