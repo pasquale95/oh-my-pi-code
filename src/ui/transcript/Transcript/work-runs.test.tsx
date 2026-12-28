@@ -83,6 +83,48 @@ test("the newest step shows whole, folds when the next arrives, and the answer e
   expect(time()?.previousElementSibling).toBe(turn.step("c"));
 });
 
+test("calls that run at the same time all stay open, and each folds when it ends", () => {
+  // Three calls run together.
+  const store = new HostStore();
+  const tool = (id: string) => ({ toolCallId: id, name: "bash", args: {} });
+  store.handleMessage({
+    kind: "snapshot",
+    state: readySnapshot({
+      isStreaming: true,
+      entries: ["a", "b", "c"].map((id) => reply(id)),
+      activeTools: ["a", "b", "c"].map(tool),
+    }),
+  });
+  const { container } = render(
+    <Transcript store={store} density="comfortable" collapseThinking={false} />,
+  );
+  const open = () =>
+    ["a", "b", "c"].map(
+      (id) =>
+        container.querySelector(`[data-tool-call-id="${id}"]`)!.querySelector("details")!.open,
+    );
+
+  // Every card is open.
+  expect(open()).toEqual([true, true, true]);
+
+  // The last and the first call end, one after the other.
+  const stillRunning = (...ids: string[]) =>
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: { kind: "activeTools", value: ids.map(tool) },
+      }),
+    );
+  stillRunning("a", "b");
+
+  // The newest step stays open although it ended.
+  expect(open()).toEqual([true, true, true]);
+  stillRunning("b");
+
+  // An older step folds as it ends, and the running one stays open.
+  expect(open()).toEqual([false, true, true]);
+});
+
 test("a card the reader opened survives being held and shown again", () => {
   // The reader opens the older of two steps.
   const turn = running(["a", "b"]);

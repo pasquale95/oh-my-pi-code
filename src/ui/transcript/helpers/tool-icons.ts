@@ -26,7 +26,7 @@ const TOOL_ICONS: ReadonlyMap<string, string> = new Map([
   ["ask", "question"],
   ["todo", "checklist"],
   ["task", "organization"],
-  ["wait", "watch"],
+  ["wait", "clockface"],
   ["checkpoint", "flag"],
   ["rewind", "history"],
   ["context_notes", "notebook"],

@@ -51,16 +51,41 @@ describe("layoutWork", () => {
     });
   });
 
-  test("holds a queued step but never a running one, which stays a line", () => {
-    // Both "a" and "b" lack a result; omp only runs "a".
-    const items = steps("a", "b", "c", "d", "e", "f", "g", "h");
+  test("holds a queued step but never a running one, which is a line only in the background", () => {
+    // "a" and "b" run, "b" in the background; the others are queued.
+    const background: WorkItem = { kind: "step", key: "b", icon: "terminal", jobs: ["j1"] };
+    const items = [...steps("a"), background, ...steps("c", "d", "e", "f", "g", "h", "i")];
 
-    // The run is laid out while "a" is the running step.
+    // The run is laid out, live and with an answer after it.
+    const isRunning = new Set(["a", "b"]);
+    for (const work of [items, [...items, { kind: "break" } as const]]) {
+      const placements = layoutWork(work, true, NONE, isRunning);
+
+      // Only queued steps are held, and only the call in the foreground is whole.
+      expect(placements.get("a")).toMatchObject({ isHeld: false, isWhole: true });
+      expect(placements.get("b")).toMatchObject({ isHeld: false, isWhole: false });
+      expect(placements.get("c")!.isHeld).toBe(true);
+    }
+  });
+
+  test("a background command whose call is not loaded is a line too", () => {
+    // Only the result is known, because the history starts after the call.
+    const result = {
+      role: "toolResult",
+      toolCallId: "a",
+      toolName: "bash",
+      content: [],
+      details: { async: { state: "running", jobId: "j1", type: "bash" } },
+      isError: false,
+      timestamp: 1,
+    } as ToolResultMessage;
+    const items = [...messageWorkItems("row", result, new Map()), ...steps("b")];
+
+    // It is laid out while its job runs.
     const placements = layoutWork(items, true, NONE, new Set(["a"]));
 
-    // Only the queued step is held.
+    // It stays in sight as a line.
     expect(placements.get("a")).toMatchObject({ isHeld: false, isWhole: false });
-    expect(placements.get("b")!.isHeld).toBe(true);
   });
 
   test("shows only the newest step of a live run whole, and none once an answer follows", () => {
@@ -93,7 +118,7 @@ describe("foldWaits", () => {
   const wait = (key: string, jobs: string[], isOpen = false, end?: number): WorkItem => ({
     kind: "step",
     key,
-    icon: "watch",
+    icon: "clockface",
     wait: { jobs, isOpen },
     start: 2,
     end,
@@ -139,7 +164,7 @@ describe("foldWaits", () => {
 
   test("a wait for other jobs, after an answer, or that failed keeps its own step", () => {
     // A failed wait reports no jobs.
-    const failed: WorkItem = { kind: "step", key: "w", icon: "watch", end: 9 };
+    const failed: WorkItem = { kind: "step", key: "w", icon: "clockface", end: 9 };
 
     // In each case the wait stays a step of its own.
     expect(keys(foldWaits([command, wait("w", ["j1", "j2"])], NONE).items)).toEqual(["run", "w"]);

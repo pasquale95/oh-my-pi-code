@@ -117,6 +117,7 @@ export function messageWorkItems(
         kind: "step",
         key: message.toolCallId,
         icon: toolIcon(message.toolName, undefined),
+        jobs: startedJobs(message),
         end: message.timestamp,
       },
     ];
@@ -354,9 +355,10 @@ function runDuration(steps: readonly WorkStepItem[], end: number | undefined): n
 /**
  * Groups a turn's steps into runs and decides how each step shows: the newest step of the live run
  * whole, the last few as lines, and the older ones held behind a counter. A pinned step waits for
- * the user or for its subagents, so it always shows whole. A running step may fold to a line, but is
- * never held, even when an answer or a notice already ended its run. Thoughts that follow each other
- * are one step.
+ * the user or for its subagents, so it always shows whole. A running step shows whole too, and is
+ * never held, even when an answer or a notice already ended its run. One that went to the background
+ * may fold to a line, because it can run for the whole session. Thoughts that follow each other are
+ * one step.
  *
  * @param items the turn's items
  * @param isActive whether the turn is still running
@@ -392,7 +394,8 @@ export function layoutWork(
         isFirst: index === 0,
         isLast,
         isHeld: held.has(step),
-        isWhole: pinned.has(step.key) || (isLive && isLast),
+        isWhole:
+          pinned.has(step.key) || (isLive && isLast) || (running.has(step.key) && !step.jobs),
       });
     });
   };
