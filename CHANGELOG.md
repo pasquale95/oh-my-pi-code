@@ -4,9 +4,25 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The agent's steps now read as short lines, each with its tool's icon, the same one as its button in the dock, that changes color while the tool runs and turns green when it succeeds. A line such as **Worked for 8.2s** closes them once the agent answers. Click a line or its icon, which stands out as you point at it, to open or close the step. The newest step shows its whole card until the next one arrives, and longer runs hold their older steps behind a counter you can open.
+- What the agent is doing, such as working, compacting or waiting for your approval, now shows on a line above the message box with the running time, so it stays in view while you scroll.
+- Thinking reads as plain text along a line, with a dot for each new thought. Thoughts in a row form one block that scrolls and fades where it hides text; its icon closes it and opens it again in full. New thoughts, replies and side answers are typed out one after the other, from the first letter and at an even pace.
+- A command in the background shows its output live and stays marked as running until it ends, also after the agent answered, instead of turning green at once. Waiting for it no longer adds a step: a wait shows only when it is for something else, named after the job, or as a list of jobs with their state above the full result.
+- A tool's input and output now show up to five lines instead of one and scroll up and down inside the card, with a fade where text is hidden. To change the sizes, use **Tool input preview lines** and **Tool output preview lines** in the settings.
+- Edits have their own card, with a section for each changed file: its path, the lines added and removed, and the changes with line numbers and the colors of your editor theme. An edit of more than three files starts as a list you open file by file, and a click on a path opens the file at the change ([#50](https://github.com/pasquale95/oh-my-pi-code/issues/50)).
+- The advisor and the thinking menu use the same icons in the dock as in the chat, and **Fast** has a rocket, so it no longer looks like skills.
+- The top edge of the message box is now a bar that fills with the context, instead of a ring in the dock. The filled part and the glow above it are in color, and the free part is gray. The percentage and, where it fits, the size of the context window stand above it and open the details. Two marks show about where omp may prepare and runs automatic compaction, and the bar turns to the warning color from the first one.
+- Point at the answer that ends a turn to see how long the turn took, the tokens it used and what it cost.
+- A new pane slides in from the side it opens on, and a closed one slides back out, while the other panes grow or shrink with it. Resizing a pane and switching tabs are also smoother in long chats ([#51](https://github.com/pasquale95/oh-my-pi-code/issues/51)).
+- The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
+- In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
+
 ### Fixed
 
 - With omp 19.8.15, a side question that is itself an instruction for the agent shows **Send to agent** again; the button sends your question word for word.
+- In High Contrast Light themes, the walking π and the loading dots use the theme's own color instead of a pale cyan.
 
 ## [1.2.0] - 2026-12-26
 

@@ -7,8 +7,8 @@ import type { ConversationMessage } from "../protocol/webview-messages";
 
 /**
  * Deltas whose newest value replaces every older one. The CLI can send them
- * once per token, so they are held and sent at most once per frame. A
- * side-question topic is held per topic id, so one topic never replaces another.
+ * once per token, so they are held and sent at most once per frame. Side-question
+ * topics and replaced entries are held per id, so one never replaces another.
  */
 const COALESCED_DELTA_KINDS: Partial<Record<HostDelta["kind"], true>> = {
   streamingMessage: true,
@@ -16,15 +16,47 @@ const COALESCED_DELTA_KINDS: Partial<Record<HostDelta["kind"], true>> = {
   subagentStreamingMessage: true,
   subagentActiveTools: true,
   btwTopic: true,
+  // A background job replaces its row with every piece of output.
+  entryReplaced: true,
+  subagentEntryReplaced: true,
   // An extension can set its status or a widget on every text update.
   statusLine: true,
   widgets: true,
 };
 
 /**
+ * Held deltas that outlive the conversation's unfinished work: extension statuses and widgets do
+ * not belong to it, and a replaced entry can be the last word of a job that ended.
+ */
+const KEPT_DELTA_KINDS: Partial<Record<HostDelta["kind"], true>> = {
+  statusLine: true,
+  widgets: true,
+  entryReplaced: true,
+  subagentEntryReplaced: true,
+};
+
+/**
  * How long a coalesced delta waits before it is sent: about one screen frame.
  */
 const DELTA_FLUSH_MS = 16;
+
+/**
+ * Names the slot a held delta waits in, where only a newer value of the same thing replaces it.
+ *
+ * @param delta the delta to hold
+ * @returns its kind, with the topic or entry id when it concerns only one of them
+ */
+function heldKey(delta: HostDelta): string {
+  switch (delta.kind) {
+    case "btwTopic":
+      return `${delta.kind}:${delta.value.id}`;
+    case "entryReplaced":
+    case "subagentEntryReplaced":
+      return `${delta.kind}:${delta.entry.id}`;
+    default:
+      return delta.kind;
+  }
+}
 
 /**
  * Fans a state delta out to every attached webview listener. Per-token deltas
@@ -38,7 +70,7 @@ export class StatePublisher {
   #deltaListeners = new Set<(delta: HostDelta) => void>();
   #outboundListeners = new Set<(message: ConversationMessage) => void>();
   /**
-   * Newest per-token delta of each coalesced kind (and topic id), waiting for the next frame.
+   * Newest per-token delta of each coalesced kind (and topic or entry id), waiting for the next frame.
    */
   #heldDeltas = new Map<string, HostDelta>();
   #flushTimer: NodeJS.Timeout | undefined;
@@ -52,10 +84,7 @@ export class StatePublisher {
    */
   emit(delta: HostDelta): void {
     if (COALESCED_DELTA_KINDS[delta.kind]) {
-      this.#heldDeltas.set(
-        delta.kind === "btwTopic" ? `btwTopic:${delta.value.id}` : delta.kind,
-        delta,
-      );
+      this.#heldDeltas.set(heldKey(delta), delta);
       this.#flushTimer ??= setTimeout(() => this.flush(), DELTA_FLUSH_MS);
       return;
     }
@@ -80,12 +109,12 @@ export class StatePublisher {
   }
 
   /**
-   * Drops the held deltas of the conversation being left without notifying listeners.
-   * Extension statuses and widgets do not belong to it, so theirs still go out with the next flush.
+   * Drops the held deltas of the conversation's unfinished work without notifying listeners.
+   * The kept kinds still go out with the next flush.
    */
   discardHeld(): void {
     for (const [key, delta] of this.#heldDeltas) {
-      if (delta.kind !== "statusLine" && delta.kind !== "widgets") {
+      if (!KEPT_DELTA_KINDS[delta.kind]) {
         this.#heldDeltas.delete(key);
       }
     }

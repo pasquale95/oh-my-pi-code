@@ -608,13 +608,13 @@
         },
         "omp.transcript.toolInputPreviewLines": {
           "type": "number",
-          "default": 1,
+          "default": 5,
           "description": "%setting.omp.transcript.toolInputPreviewLines.description%",
           "scope": "application"
         },
         "omp.transcript.toolOutputPreviewLines": {
           "type": "number",
-          "default": 1,
+          "default": 5,
           "description": "%setting.omp.transcript.toolOutputPreviewLines.description%",
           "scope": "application"
         }

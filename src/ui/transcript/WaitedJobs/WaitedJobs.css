@@ -1,0 +1,16 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The jobs open the card, above its input and output. */
+.omp-waited-jobs {
+  padding: var(--omp-s2) var(--omp-s3);
+  border-bottom: 1px solid var(--omp-border);
+  font-size: var(--omp-tool-font-size);
+  line-height: 1.5;
+}
+
+.omp-waited-jobs + .omp-tool-input {
+  border-radius: 0;
+}

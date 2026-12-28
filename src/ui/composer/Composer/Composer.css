@@ -9,100 +9,184 @@
    live inside a single bordered surface so the sidebar reads as two zones
    (scrollback / dock) instead of four. */
 .omp-composer {
+  --omp-composer-accent: var(--omp-accent-start);
   flex: 0 0 auto;
   position: relative;
   margin: 0 var(--omp-s2) var(--omp-s2);
   padding: var(--omp-s2);
   display: flex;
   flex-direction: column;
-  background: var(--omp-bg);
-  border: 1px solid var(--omp-input-border);
   border-radius: var(--omp-r-dock);
   background: var(--omp-input-bg);
+}
+
+/* The outline and its glow are a layer of their own, so their top can be cut
+   off without cutting the popovers that open above the composer. */
+.omp-composer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--omp-input-border);
+  border-radius: inherit;
+  pointer-events: none;
   transition: box-shadow 150ms ease-out;
 }
 
-/* Focus draws a sharp accent ring with a faded halo around it, so the dock
+/* The context bar replaces the straight part of the top edge, so that part of the
+   line is cut out, up to a small gap on both sides of the bar, with the glow above it, which
+   the bar draws in its own colors. The first four points go 24px around the composer to
+   keep the rest of the glow; the others are the cut. */
+.omp-composer:has(.omp-context-meter)::before {
+  --omp-cut: calc(var(--omp-r-dock) + var(--omp-s1));
+  --omp-cut-top: -24px;
+  clip-path: polygon(
+    evenodd,
+    -24px -24px,
+    calc(100% + 24px) -24px,
+    calc(100% + 24px) calc(100% + 24px),
+    -24px calc(100% + 24px),
+    -24px -24px,
+    var(--omp-cut) var(--omp-cut-top),
+    calc(100% - var(--omp-cut)) var(--omp-cut-top),
+    calc(100% - var(--omp-cut)) 2px,
+    var(--omp-cut) 2px,
+    var(--omp-cut) var(--omp-cut-top)
+  );
+}
+
+/* The halo of a recording moves with the voice, so it stays in one piece. */
+.omp-composer[data-dictating]:has(.omp-context-meter)::before {
+  --omp-cut-top: 0px;
+}
+
+/* Focus draws the outline in the accent with a faded halo around it, so the dock
    glows. A finished subagent takes no input, so focusing it is not highlighted. */
-.omp-composer:not([data-idle]):focus-within {
-  border-color: transparent;
-  box-shadow:
-    0 0 0 1px var(--omp-accent-start),
-    0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
+.omp-composer:not([data-idle]):focus-within::before {
+  border-color: var(--omp-composer-accent);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
 }
 
 /* High contrast keeps a real border in the theme's focus color, because forced
    colors drop every shadow and a halo blurs the outline these themes rely on. */
-.vscode-high-contrast .omp-composer:not([data-idle]):focus-within {
-  border-color: var(--omp-focus-border);
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer {
+  --omp-composer-accent: var(--omp-focus-border);
+}
+
+:is(.vscode-high-contrast, .vscode-high-contrast-light)
+  .omp-composer:not([data-idle]):focus-within::before {
   box-shadow: none;
 }
 
 @media (forced-colors: active) {
-  .omp-composer:not([data-idle]):focus-within {
+  .omp-composer:not([data-idle]):focus-within::before {
     border-color: Highlight;
   }
 }
 
 /* While omp records a dictation, the halo breathes, so the user sees the microphone is open. */
-.omp-composer[data-dictating] {
-  border-color: transparent;
+.omp-composer[data-dictating]::before {
+  border-color: var(--omp-composer-accent);
   animation: omp-dictation-breathe 1.6s ease-in-out infinite;
 }
 
 @keyframes omp-dictation-breathe {
   0%,
   100% {
-    box-shadow:
-      0 0 0 1px var(--omp-accent-start),
-      0 0 4px 0 color-mix(in srgb, var(--omp-accent-start) 30%, transparent);
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--omp-accent-start) 30%, transparent);
   }
   50% {
-    box-shadow:
-      0 0 0 1px var(--omp-accent-start),
-      0 0 14px 3px color-mix(in srgb, var(--omp-accent-start) 55%, transparent);
+    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--omp-accent-start) 55%, transparent);
   }
 }
 
 /* Once omp reports loudness, the halo follows it instead of breathing. */
-.omp-composer[data-dictating][style*="--omp-dictation-level"] {
+.omp-composer[data-dictating][style*="--omp-dictation-level"]::before {
   animation: none;
-  box-shadow:
-    0 0 0 1px var(--omp-accent-start),
-    0 0 calc(4px + 14px * var(--omp-dictation-level)) calc(3px * var(--omp-dictation-level))
-      color-mix(
-        in srgb,
-        var(--omp-accent-start) calc(30% + 25% * var(--omp-dictation-level)),
-        transparent
-      );
+  box-shadow: 0 0 calc(4px + 14px * var(--omp-dictation-level))
+    calc(3px * var(--omp-dictation-level))
+    color-mix(
+      in srgb,
+      var(--omp-accent-start) calc(30% + 25% * var(--omp-dictation-level)),
+      transparent
+    );
   transition: box-shadow 100ms linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .omp-composer {
+  .omp-composer::before {
     transition: none;
   }
 
   /* Without motion the halo stays lit instead of breathing or following the level. */
-  .omp-composer[data-dictating],
-  .omp-composer[data-dictating][style*="--omp-dictation-level"] {
+  .omp-composer[data-dictating]::before,
+  .omp-composer[data-dictating][style*="--omp-dictation-level"]::before {
     animation: none;
     transition: none;
-    box-shadow:
-      0 0 0 1px var(--omp-accent-start),
-      0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
+    box-shadow: 0 0 8px 1px color-mix(in srgb, var(--omp-accent-start) 40%, transparent);
   }
 }
 
 /* High contrast and forced colors drop shadows, so a recording keeps a solid border instead. It comes last so it wins over the reduced-motion halo. */
-:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating] {
-  border-color: var(--omp-focus-border);
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-composer[data-dictating]::before {
   animation: none;
   box-shadow: none;
 }
 
 @media (forced-colors: active) {
-  .omp-composer[data-dictating] {
+  .omp-composer[data-dictating]::before {
     border-color: Highlight;
   }
+}
+
+/* ── Folded composer ──────────────────────────────────────────────────── */
+
+/* In a pane that is not the focused one, the input folds to one line, so the transcript gets
+   the room. The dock row stays, because it tells which model runs in the pane, and so does what
+   waits to be sent: the start of the draft, the attachments and the queue. A recording or an
+   open popover keeps the composer whole. */
+
+/* Without attachments, the row holds only the active file it suggests. Its size is fixed,
+   because a transition needs a length at both ends. */
+.omp-active-file-row:has(> .omp-active-file--candidate:first-child) {
+  box-sizing: content-box;
+  height: 28px;
+  min-height: 0;
+}
+
+/* The composer folds and opens with the timing of the panes, so a split reads as one movement. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-pane :is(.omp-input-wrap, .omp-composer-input, .omp-active-file-row) {
+    transition-property: height, min-height, max-height, margin, padding, border-width, visibility;
+    transition-duration: var(--omp-pane-motion);
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* The draft sets its height on the element, so only an important rule can fold it. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-composer-input {
+  height: 1.5em !important;
+  min-height: 1.5em;
+  /* A long draft is taller than the box shows, so the cap must move too, or the motion stalls. */
+  max-height: 1.5em;
+  overflow: hidden;
+}
+
+/* The folded line keeps the same space below it as the composer's padding leaves above it. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-input-wrap {
+  margin-bottom: var(--omp-s2);
+}
+
+/* Hidden, not only cut, so the Tab key skips its button. */
+.omp-pane[data-folded="true"]
+  .omp-composer:not([data-dictating], :has(.omp-popover))
+  .omp-active-file-row:has(> .omp-active-file--candidate:first-child) {
+  height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  border-width: 0;
+  visibility: hidden;
 }

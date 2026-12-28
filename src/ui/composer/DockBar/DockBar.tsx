@@ -53,8 +53,8 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * Escape, a pointerdown outside it and its pill, or focus leaving. The host's
  * QuickPick commands stay registered for the command palette; the pills
  * no longer delegate to them. The rate is a readout, so it is quiet text.
- * The context ring sits beside the modes: it is a gauge that opens the
- * context statistics of the conversation on screen. While the conversation on
+ * The context meter belongs to the row but shows on the composer's top edge, and
+ * opens the context statistics of the conversation on screen. While the conversation on
  * screen has an open task, its Todo button follows the thinking control; once it
  * has spawned a direct worker, the subagents button follows too. Skills in its
  * context get their own button before the Todo one, and a goal and a loop in the main

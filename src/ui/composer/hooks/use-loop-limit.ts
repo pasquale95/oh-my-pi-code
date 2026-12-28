@@ -4,32 +4,12 @@
 import * as l10n from "@vscode/l10n";
 import { useEffect, useState } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
+import { formatDuration } from "../../helpers/format";
 
 /**
  * A loop that is on, as omp reports it in the session state.
  */
 export type Loop = NonNullable<RpcSessionState["loop"]>;
-
-/**
- * Shortens a duration to its two largest units.
- *
- * @param ms the duration in milliseconds; a negative one reads as zero
- * @returns the duration, such as `1h5m`, `2h`, `1m30s` or `45s`
- */
-export function formatDuration(ms: number): string {
-  // A passed deadline reads as zero until omp ends the loop.
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(seconds / 60);
-  if (minutes >= 60) {
-    return `${Math.floor(minutes / 60)}h${minutes % 60 ? `${minutes % 60}m` : ""}`;
-  }
-
-  if (minutes > 0) {
-    return `${minutes}m${seconds % 60 ? `${seconds % 60}s` : ""}`;
-  }
-
-  return `${seconds}s`;
-}
 
 /**
  * Describes how much of a loop is left, and keeps a time limit counting down.

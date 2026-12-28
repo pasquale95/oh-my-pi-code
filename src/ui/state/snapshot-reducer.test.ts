@@ -103,6 +103,28 @@ describe("applyDelta", () => {
   });
 });
 
+test("a replaced subagent entry changes only that row of the open view", () => {
+  // The view shows two rows.
+  const row = (id: string, text: string) =>
+    ({ type: "message", id, message: { role: "user", content: text } }) as unknown as SessionEntry;
+  const view = {
+    path: ["Explore"],
+    available: true,
+    entries: [row("a", "old"), row("b", "keep")],
+    activeTools: [],
+    senders: {},
+  };
+  const previous = readySnapshot({ subagentView: view });
+
+  // One of them gets new content.
+  const next = applyDelta(previous, { kind: "subagentEntryReplaced", entry: row("a", "new") });
+
+  // The other keeps its identity, and the main transcript is untouched.
+  expect(next.subagentView?.entries).toEqual([row("a", "new"), row("b", "keep")]);
+  expect(next.subagentView?.entries[1]).toBe(view.entries[1]!);
+  expect(next.entries).toBe(previous.entries);
+});
+
 describe("applyDelta entryReplaced", () => {
   test("swaps only the entry with that id, without mutating the old snapshot", () => {
     const row = (id: string, text: string): SessionEntry => ({

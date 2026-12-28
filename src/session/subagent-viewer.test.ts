@@ -284,6 +284,143 @@ test("joins a running subagent: events from the load apply after the file and a 
   expect(view.activeTools.map((tool) => tool.toolCallId)).toEqual(["call-1"]);
 });
 
+test("a returned background call keeps showing its job's output and its failure", async () => {
+  // A running subagent whose command went to the background before its view opened.
+  const frame = (state: string, text: string) => ({
+    content: [{ type: "text", text }],
+    details: { async: { state } },
+  });
+  const started = {
+    type: "message",
+    id: "r1",
+    message: {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "bash",
+      ...frame("running", "Started"),
+      isError: false,
+      timestamp: 20,
+    },
+  };
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment, started]);
+  const { viewer, deltas } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "running" },
+  ]);
+  await viewer.open("Explore", [], 0);
+  deltas.length = 0;
+
+  // Its job reports output, then fails.
+  for (const partialResult of [frame("running", "tick"), frame("failed", "boom")]) {
+    viewer.handle(
+      forwarded("Explore", {
+        type: "tool_execution_update",
+        toolCallId: "call-1",
+        toolName: "bash",
+        args: {},
+        partialResult,
+      }),
+    );
+  }
+
+  // Both frames replace the call's result in place, and the call never becomes active again.
+  expect(deltas).toMatchObject([
+    {
+      kind: "subagentEntryReplaced",
+      entry: { id: "r1", message: { content: [{ text: "tick" }] } },
+    },
+    { kind: "subagentEntryReplaced", entry: { id: "r1", message: { isError: true } } },
+  ]);
+  expect(viewer.snapshot()).toMatchObject({ activeTools: [], entries: [{}, { id: "r1" }] });
+});
+
+test("a parent's running job survives a visit to its finished child", async () => {
+  // Arrange: a running parent with a command in the background, and a child that has finished.
+  const frame = (text: string) => ({
+    content: [{ type: "text", text }],
+    details: { async: { state: "running" } },
+  });
+  const launch = {
+    type: "message",
+    id: "r1",
+    message: {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "bash",
+      ...frame("launch"),
+      isError: false,
+      timestamp: 20,
+    },
+  };
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment, launch]);
+  await writeTranscript(join(folder, "session", "Explore", "Explore.Deep.jsonl"), [
+    { ...assignment, id: "n1" },
+  ]);
+  const { viewer } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "running" },
+    { id: "Explore.Deep", index: 0, agent: "scout", status: "completed" },
+  ]);
+  await viewer.open("Explore", [], 0);
+  viewer.handle(
+    forwarded("Explore", {
+      type: "tool_execution_update",
+      toolCallId: "call-1",
+      toolName: "bash",
+      args: {},
+      partialResult: frame("line 500"),
+    }),
+  );
+
+  // Act: the child opens, and the reader goes back.
+  await viewer.open("Explore.Deep", ["Explore"], 0);
+  await viewer.close(false, ["Explore", "Explore.Deep"], 0);
+
+  // Assert: the job still runs, with its latest output.
+  expect(viewer.snapshot()?.entries.at(-1)).toMatchObject({
+    message: { content: [{ text: "line 500" }], details: { async: { state: "running" } } },
+  });
+});
+
+test("output from before a call returned never replaces its launch result", async () => {
+  // Arrange: a running subagent calls a command that reports a job before it returns.
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);
+  const { viewer, deltas } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "running" },
+  ]);
+  await viewer.open("Explore", [], 0);
+  const call = { toolCallId: "call-1", toolName: "bash" };
+  const frame = (state: string, text: string) => ({
+    content: [{ type: "text", text }],
+    details: { async: { state } },
+  });
+  const update = (partialResult: object) =>
+    viewer.handle(
+      forwarded("Explore", { type: "tool_execution_update", ...call, args: {}, partialResult }),
+    );
+  viewer.handle(forwarded("Explore", { type: "tool_execution_start", ...call, args: {} }));
+  update(frame("running", "early"));
+
+  // Act: the call returns with its launch result.
+  const launch = frame("running", "launch");
+  viewer.handle(forwarded("Explore", { type: "tool_execution_end", ...call, result: launch }));
+  viewer.handle(
+    forwarded("Explore", {
+      type: "message_end",
+      message: { role: "toolResult", ...call, ...launch, isError: false, timestamp: 20 },
+    }),
+  );
+
+  // Assert: the row shows what the call returned.
+  expect(viewer.snapshot()?.entries.at(-1)).toMatchObject({
+    message: { content: [{ text: "launch" }] },
+  });
+
+  // A running frame that arrives after the job's end changes nothing, so nothing is published.
+  update(frame("completed", "done"));
+  deltas.length = 0;
+  update(frame("running", "late"));
+  expect(deltas).toEqual([]);
+});
+
 test("messages waiting for a running subagent show until it takes them, and its end drops them", async () => {
   // The queue omp reported while the file was read rides on the view the load publishes.
   await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);

@@ -200,6 +200,53 @@ test("forking switches to the copied session", async () => {
   expect(lifecycle.connectionState).toBe("ready");
 });
 
+for (const { change, state, text } of [
+  { change: "switch", state: "lost", text: "launch output" },
+  { change: "new", state: "lost", text: "launch output" },
+  { change: "clear", state: "lost", text: "launch output" },
+  { change: "cancelled switch", state: "running", text: "line 500" },
+  { change: "fork", state: "running", text: "line 500" },
+] as const) {
+  test(`after a ${change}, a call with a known id shows its job as ${state}`, async () => {
+    // Arrange: a background job reported output in the session on screen.
+    const { lifecycle, transcript } = buildLifecycle({
+      switch_session: { cancelled: change === "cancelled switch" },
+      clear_context: { droppedCount: 1 },
+      get_subagents: { subagents: [] },
+    });
+    const job = (output: string) => ({
+      content: [{ type: "text", text: output }],
+      details: { async: { state: "running" } },
+    });
+    transcript.updateJob("tc1", job("line 500"));
+
+    // Act: the session changes, and the history on screen holds a call with the same id.
+    if (change === "fork") {
+      await lifecycle.forkSession();
+    } else if (change === "new") {
+      await lifecycle.newSession();
+    } else if (change === "clear") {
+      await lifecycle.clearContext();
+    } else {
+      await lifecycle.switchSession("/sessions/other.jsonl");
+    }
+    transcript.rehydrate([
+      {
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        ...job("launch output"),
+        timestamp: 1,
+      },
+    ]);
+
+    // Assert: only a session that keeps its jobs shows the remembered output.
+    expect(transcript.entries).toMatchObject([
+      { message: { content: [{ text }], details: { async: { state } } } },
+    ]);
+  });
+}
+
 test("a cancelled fork leaves the session untouched", async () => {
   const { lifecycle } = buildLifecycle({ fork: { cancelled: true } });
 

@@ -71,6 +71,29 @@ describe("toolCardState", () => {
     expect(toolCardStatus(state, "task")).toBe("Interrupted");
   });
 
+  test("a command in the background runs until its job ends, and never looks finished before", () => {
+    // Reads the card state of a tool whose job is in the given state.
+    const state = (job: string, executionState: "pending" | "interrupted", name = "bash") =>
+      toolCardState(
+        name,
+        { content: [], details: { async: { state: job } } },
+        false,
+        false,
+        false,
+        [],
+        executionState,
+      );
+
+    // The card follows the job, during the turn and after it.
+    expect(state("running", "pending")).toBe("running");
+    expect(state("running", "interrupted")).toBe("running");
+    expect(state("completed", "interrupted")).toBe("success");
+
+    // Nobody knows how a lost job ended, and a Task goes by its workers.
+    expect(state("lost", "interrupted")).toBe("pending");
+    expect(state("running", "pending", "task")).toBe("success");
+  });
+
   test("waits only while an approval has no final result", () => {
     // An approval becomes non-blocking as soon as the result is persisted.
     expect(isAwaitingApproval("approval", undefined)).toBe(true);

@@ -8,6 +8,7 @@ Learn how to open the chat, send a message, and change direction while the agent
 
 - [Send a message](#send-a-message)
 - [While the agent is working](#while-the-agent-is-working)
+- [Follow the agent's work](#follow-the-agents-work)
 
 ## Send a message
 
@@ -92,3 +93,19 @@ Queue a follow-up, send it to the agent right away, or stop the current turn.
 - During a [loop](loops.md#send-a-message-while-it-runs) or a [goal](goals.md#send-a-message-while-it-runs), a message you send to the running agent does not stop the current turn.
 - Queued messages appear above the message box. If one times out, it is not retried automatically.
 - If a search list is open, ++esc++ closes the list first.
+
+## Follow the agent's work
+
+The chat groups what the agent does between two answers, so the conversation stays readable and the details stay one click away.
+
+<!-- RECORDING: agent-work.mp4 | a running turn: steps folding into lines, opening the counter, opening one step -->
+
+- The line above the message box says what the agent is doing right now and for how long, wherever you scroll. It also tells you when omp waits for your approval, compacts the context or waits for an advisor.
+- Once the agent answers, a line such as **Worked for 1m12s** under the steps shows how long they took.
+- Each step is one line with its tool's icon. Click a line or its icon to see the tool's input and output. Long input and output scroll inside the card, and a button at the top right shows them in full. An icon that moves between two colors means the step is running, a green icon means it succeeded, a red one means it failed, and a yellow one means it waits for you.
+- An edit shows each file it changed, with the lines added and removed. With up to three files the changes show right away; with more you get a list, and a click on a file shows its changes. Click a path to open the file in the editor.
+- A command that goes to the background keeps its step running, and its output keeps arriving, until the command ends. While the agent waits for the command it just started, that step stays open. A wait for something else is a step named after the job, or a list when there are several.
+- The newest step shows its whole card until the next one arrives. Steps that wait for your approval or answer, and running subagents, always stay open.
+- A long run shows its last steps and a counter such as **+14** for the older ones. A step that is still running never goes behind the counter. Click the counter to show them all, and again to fold them.
+- Point at the answer that ends a turn to see what the whole turn took: its time, tokens and cost. Tokens read from the cache are not counted, as in the omp terminal.
+- Thinking shows next to its own icon, with a dot for each new thought. A long block fades where it hides text: scroll inside it, or use the button at its top right to see it all. Click the icon to close it, and again to open it in full.

@@ -8,6 +8,7 @@ import type { SessionEntry } from "../../../protocol/omp";
 import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 
 /**
  * Marks the point where omp replaced history with a summary, after a
@@ -35,7 +36,7 @@ export function CompactionEvent({
   }
   const summary = contentToText(entry.content).trim();
 
-  // Keep the rail's dot and the notice disclosure, closed so the card stays one quiet line.
+  // Keep the notice disclosure closed so the card stays one quiet line.
   return (
     <div
       className="omp-message-row"
@@ -43,7 +44,7 @@ export function CompactionEvent({
       onClick={(event) => handleMarkdownLink(event, onOpenFile)}
     >
       <div className="omp-operation" data-omp-card-state="neutral">
-        <span className="omp-operation-dot" role="img" aria-label={title} />
+        <OperationIcon icon="fold" label={title} />
         {summary ? (
           <details className="omp-tool-details">
             <summary className="omp-operation-heading">

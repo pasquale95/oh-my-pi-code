@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { SubagentSnapshot } from "../../../protocol/host-state";
 import type { ModelCatalog } from "../../composer/hooks/use-model-name";
 import { subagentName } from "../../helpers/subagent-name";
+import { StepDetails } from "../StepDetails/StepDetails";
 import { TaskWorkerRow } from "../TaskWorkerRow/TaskWorkerRow";
 
 type TaskArguments = Record<string, unknown>;
@@ -61,12 +62,15 @@ export function TaskCard({
 
   return (
     <div className="omp-task-snapshot">
-      <details className="omp-tool-details" open>
-        <summary className="omp-operation-heading">
-          <span className="omp-tool-name">Task</span>
-          <span className="omp-tool-intent">{typeof input.i === "string" ? input.i : ""}</span>
-          <span className="omp-thinking-chev" aria-hidden />
-        </summary>
+      <StepDetails
+        summary={
+          <>
+            <span className="omp-tool-name">Task</span>
+            <span className="omp-tool-intent">{typeof input.i === "string" ? input.i : ""}</span>
+            <span className="omp-thinking-chev" aria-hidden />
+          </>
+        }
+      >
         <div className="omp-tool-io omp-todo-phases omp-subagents">
           {rows.length === 0 ? (
             <span className="omp-operation-status">
@@ -106,7 +110,7 @@ export function TaskCard({
             );
           })}
         </div>
-      </details>
+      </StepDetails>
     </div>
   );
 }

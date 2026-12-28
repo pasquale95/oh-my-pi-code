@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PaneScopeContext } from "../../components/hooks/use-pane-events";
 import { ConversationView, type WebviewSettings } from "../../ConversationView";
 import type { HostStore } from "../../state/store";
-import type { PaneRect } from "../helpers/pane-geometry";
-
-// Ratios add up with float error, so a pane this close to the far side touches it.
-const EDGE = 0.999;
+import type { PaneRect, PaneSide } from "../helpers/pane-geometry";
 
 /**
  * Moves keyboard focus into a pane that just became its tab's focused pane. The
@@ -35,7 +32,9 @@ function focusInsidePane(root: HTMLElement | null): void {
  * split structure around it does, so the conversation inside is never remounted by
  * a split, a close or a resize: its draft and disclosures survive. It positions
  * itself by percentage, scopes page-wide listeners to itself, and reports a
- * deliberate click or focus to the host, once until the host answers.
+ * deliberate click or focus to the host, once until the host answers. A pane without
+ * the focus is folded, and stays so while a press that focuses it lasts. A closed pane
+ * takes no input while it slides out.
  *
  * @param store the conversation's host store
  * @param settings display settings applied to the view
@@ -43,6 +42,8 @@ function focusInsidePane(root: HTMLElement | null): void {
  * @param rect the pane's place as fractions of the tab's pane area
  * @param focusedId the conversation the host holds as the tab's focused pane
  * @param canClose whether the tab holds more than one pane
+ * @param slidesFrom the side a new pane slides in from, while it does
+ * @param slidesTo the side a closed pane slides out to, absent for an open pane
  * @returns the positioned pane with its conversation view
  */
 export const PaneLeaf = memo(function PaneLeaf({
@@ -52,6 +53,8 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect,
   focusedId,
   canClose,
+  slidesFrom,
+  slidesTo,
 }: {
   store: HostStore;
   settings: WebviewSettings;
@@ -59,12 +62,17 @@ export const PaneLeaf = memo(function PaneLeaf({
   rect: PaneRect;
   focusedId: string;
   canClose: boolean;
+  slidesFrom?: PaneSide;
+  slidesTo?: PaneSide;
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const focused = focusedId === conversationId;
   const wasFocused = useRef(false);
   // Set when this pane asked for focus itself, so the host's answer does not move focus again.
   const hasReported = useRef(false);
+  // Set from the press on an unfocused pane until its release.
+  const [isHeld, setHeld] = useState(false);
+  const isFolded = !focused || isHeld;
   const scope = useMemo(() => ({ root, focused, canClose }), [focused, canClose]);
   // The same element between renders, so geometry changes never render the conversation.
   const view = useMemo(
@@ -83,6 +91,48 @@ export const PaneLeaf = memo(function PaneLeaf({
     }
   }, [focused, focusedId]);
 
+  // A folded composer shows the start of a long draft, not the middle of a scrolled one. The
+  // styles keep it whole while a popover is open or omp records, so watch when it really folds.
+  useLayoutEffect(() => {
+    const input = root.current?.querySelector(".omp-composer-input");
+    if (!isFolded || !input || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      // Only the folded box hides its overflow.
+      if (getComputedStyle(input).overflowY === "hidden") {
+        input.scrollTop = 0;
+      }
+    });
+    observer.observe(input);
+
+    return () => observer.disconnect();
+  }, [isFolded]);
+
+  // Keep a pressed pane folded until the pointer is released, so what is pressed does not move away
+  // before the click lands.
+  useEffect(() => {
+    if (!isHeld) {
+      return;
+    }
+    const press = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      // The click follows the release, so the pane opens only after it.
+      timer = setTimeout(() => setHeld(false));
+    };
+
+    // A native menu opened by the press takes the release with it, but blurs the window.
+    for (const event of ["pointerup", "pointercancel", "blur"]) {
+      window.addEventListener(event, release, { signal: press.signal });
+    }
+
+    return () => {
+      press.abort();
+      clearTimeout(timer);
+    };
+  }, [isHeld]);
+
   // A press or focus inside an unfocused pane asks the host to focus it.
   const report = () => {
     if (!focused && !hasReported.current) {
@@ -96,23 +146,21 @@ export const PaneLeaf = memo(function PaneLeaf({
       ref={root}
       className="omp-pane"
       tabIndex={-1}
-      data-focused={focused && canClose}
+      data-focused={focused}
+      data-folded={isFolded}
+      data-slides-from={slidesFrom}
+      data-slides-to={slidesTo}
+      inert={slidesTo !== undefined}
       style={{
         left: `${rect.x * 100}%`,
         top: `${rect.y * 100}%`,
-        // Round the frame only where the pane meets a rounded corner of VS Code's view.
-        ["--omp-pane-corners" as string]: [
-          rect.x === 0 && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y === 0,
-          rect.x + rect.w > EDGE && rect.y + rect.h > EDGE,
-          rect.x === 0 && rect.y + rect.h > EDGE,
-        ]
-          .map((isOuter) => (isOuter ? "var(--omp-view-radius)" : "0"))
-          .join(" "),
         width: `${rect.w * 100}%`,
         height: `${rect.h * 100}%`,
       }}
       onPointerDownCapture={() => {
+        if (!focused) {
+          setHeld(true);
+        }
         // A click on transcript text must not leave keyboard input in another pane.
         if (!root.current?.contains(document.activeElement)) {
           root.current?.focus({ preventScroll: true });

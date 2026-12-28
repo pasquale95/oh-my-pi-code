@@ -74,7 +74,7 @@ export function toolIntent(args: unknown, name: string): string {
  * @param args the original read arguments
  * @returns the skill name, including an empty name for a root skill URI, or undefined
  */
-function skillNameFromArgs(args: unknown): string | undefined {
+export function skillNameFromArgs(args: unknown): string | undefined {
   if (
     typeof args !== "object" ||
     args === null ||

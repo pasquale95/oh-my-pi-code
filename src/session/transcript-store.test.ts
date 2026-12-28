@@ -69,6 +69,27 @@ test("a /btw prompt sent to the main agent renders as a user message", () => {
   ]);
 });
 
+test("a reply keeps the moment omp finished it, live and rebuilt", () => {
+  // A reply that omp marked as finished.
+  const reply = { role: "assistant", content: [], timestamp: 1000, completedAt: 4000 };
+  const store = new TranscriptStore();
+
+  // It arrives live.
+  store.apply({ type: "message_end", message: msg(reply) });
+
+  // The stored entry keeps the finish time.
+  expect(store.entries).toMatchObject([{ message: { completedAt: 4000 } }]);
+
+  // A value of another type is dropped instead of reaching the view.
+  store.rehydrate([reply, { ...reply, completedAt: "later" }]);
+
+  // Only the valid finish time survives the rebuild.
+  expect(store.entries.map((entry) => entry.type === "message" && entry.message)).toEqual([
+    expect.objectContaining({ completedAt: 4000 }),
+    expect.not.objectContaining({ completedAt: expect.anything() }),
+  ]);
+});
+
 describe("TranscriptStore skills", () => {
   const skillRead = (path: string, text: string, isError = false) => ({
     role: "toolResult",
@@ -957,7 +978,7 @@ describe("TranscriptStore background jobs", () => {
     returnedJobCall(store);
     const id = store.entries[0]!.id;
 
-    const entry = store.settleJob("tc1", frame("completed", "12 pass"));
+    const entry = store.updateJob("tc1", frame("completed", "12 pass"));
 
     expect(entry).toMatchObject({
       id,
@@ -973,26 +994,162 @@ describe("TranscriptStore background jobs", () => {
   test("a failed job is an error and a cancelled one keeps its output without being one", () => {
     const failed = new TranscriptStore();
     returnedJobCall(failed);
-    expect(failed.settleJob("tc1", frame("failed", "boom"))?.message).toMatchObject({
+    expect(failed.updateJob("tc1", frame("failed", "boom"))?.message).toMatchObject({
       isError: true,
     });
 
     const cancelled = new TranscriptStore();
     returnedJobCall(cancelled);
-    expect(cancelled.settleJob("tc1", frame("cancelled", "partial"))?.message).toMatchObject({
+    expect(cancelled.updateJob("tc1", frame("cancelled", "partial"))?.message).toMatchObject({
       content: [{ text: "partial" }],
       isError: false,
     });
   });
 
-  test("a frame of a job that still runs, or of an unknown call, changes nothing", () => {
+  test("a running job's output shows until the job ends, and a late frame never reopens it", () => {
     const store = new TranscriptStore();
     returnedJobCall(store);
-    const before = store.entries[0];
 
-    expect(store.settleJob("tc1", frame("running", "tick"))).toBeUndefined();
-    expect(store.settleJob("other", frame("completed", "x"))).toBeUndefined();
-    expect(store.entries[0]).toBe(before!);
+    // While the job runs, its latest output shows on the result.
+    expect(store.updateJob("tc1", frame("running", "tick"))?.message).toMatchObject({
+      content: [{ text: "tick" }],
+      isError: false,
+    });
+
+    // The job ends.
+    const ended = store.updateJob("tc1", frame("completed", "done"));
+
+    // A late frame and a frame of an unknown call change nothing.
+    expect(store.updateJob("tc1", frame("running", "late"))).toBeUndefined();
+    expect(store.updateJob("other", frame("completed", "x"))).toBeUndefined();
+    expect(store.entries).toEqual([ended!]);
+  });
+
+  test("a saved job counts as running only when this process ran it", () => {
+    // One job runs here; the history also holds one from a process that is gone, and a Task.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    const saved = (toolCallId: string, toolName = "bash") => ({
+      role: "toolResult",
+      toolCallId,
+      toolName,
+      ...running,
+      timestamp: 1,
+    });
+
+    // The history is read again.
+    store.rehydrate([saved("tc1"), saved("old"), saved("task", "task")]);
+
+    // Only the old job is lost; a Task goes by its workers.
+    const states = () =>
+      store.entries.map(
+        (entry) =>
+          entry.type === "message" &&
+          entry.message.role === "toolResult" &&
+          (entry.message.details as typeof running.details).async.state,
+      );
+    expect(states()).toEqual(["running", "lost", "running"]);
+
+    // A frame of the old job proves that it runs after all.
+    store.updateJob("old", frame("running", "tick"));
+    expect(states()).toEqual(["running", "running", "running"]);
+  });
+
+  /** The row omp saved when the job started, before any later output. */
+  const savedLaunch = {
+    role: "toolResult",
+    toolCallId: "tc1",
+    toolName: "bash",
+    ...running,
+    timestamp: 1,
+  };
+
+  for (const isHidden of [false, true]) {
+    for (const [state, text] of [
+      ["running", "line 500"],
+      ["completed", "12 pass"],
+    ] as const) {
+      test(`a rebuild keeps the output of a ${state} job reported while its row is ${isHidden ? "hidden" : "shown"}`, () => {
+        // Arrange: a returned call, whose row a compaction may hide.
+        const store = new TranscriptStore();
+        returnedJobCall(store);
+        if (isHidden) {
+          store.rehydrate([]);
+        }
+
+        // Act: the job reports, then the history, which holds only the launch output, is read again.
+        store.updateJob("tc1", frame(state, text));
+        store.rehydrate([savedLaunch]);
+
+        // Assert: the row shows what the job reported last.
+        expect(store.entries).toMatchObject([
+          { message: { content: [{ text }], details: { async: { state } } } },
+        ]);
+      });
+    }
+  }
+
+  test("a late running frame does not reopen a job that ended while its row was hidden", () => {
+    // Arrange: the job ends while its row is hidden.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.rehydrate([]);
+    store.updateJob("tc1", frame("completed", "12 pass"));
+
+    // Act: an older frame arrives late, then the row shows again.
+    store.updateJob("tc1", frame("running", "late"));
+    store.rehydrate([savedLaunch]);
+
+    // Assert: the end wins.
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
+  test("a saved final result wins over the output seen while the job ran", () => {
+    // Arrange: the last frame seen here is a running one.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.updateJob("tc1", frame("running", "line 500"));
+
+    // Act: the history already holds the end.
+    store.rehydrate([{ ...savedLaunch, ...frame("completed", "saved end") }]);
+
+    // Assert: the saved end shows.
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "saved end" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
+  test("losing the process marks only the jobs that still ran", () => {
+    // Arrange: a job ended here, and omp saved only its launch.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.updateJob("tc1", frame("completed", "12 pass"));
+
+    // Act: the process goes away and the history is read again.
+    const lost = store.loseJobs();
+    store.rehydrate([savedLaunch]);
+
+    // Assert: the ended job is untouched.
+    expect(lost).toEqual([]);
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
+  test("losing the process reports only the rows it changes", () => {
+    // Arrange: a Task goes by its workers, and the history already holds the end of a command.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.rehydrate([{ ...savedLaunch, ...frame("completed", "saved end") }]);
+    store.apply({
+      type: "message_end",
+      message: msg({ ...savedLaunch, toolCallId: "task1", toolName: "task" }),
+    });
+
+    // Act and assert: neither row changes, so none is reported.
+    expect(store.loseJobs()).toEqual([]);
   });
 
   test("a late update never makes a returned call active again", () => {

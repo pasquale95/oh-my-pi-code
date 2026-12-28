@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import type { WireMessage } from "../../../protocol/omp";
 import { MessageRow } from "./MessageRow";
@@ -146,7 +146,8 @@ describe("MessageRow Markdown links", () => {
 });
 
 describe("MessageRow thinking lifecycle", () => {
-  test("only offers disclosure when streamed or completed thinking has readable text", () => {
+  test("only offers disclosure when streamed or completed thinking has readable text", async () => {
+    // A streaming reply whose thought has no text yet.
     const message = {
       role: "assistant",
       content: [{ type: "thinking", thinking: "" }],
@@ -169,7 +170,7 @@ describe("MessageRow thinking lifecycle", () => {
     // Empty upstream reasoning still reports activity, without promising hidden text.
     expect(container.querySelector("details")).toBeNull();
 
-    // Readable deltas become expandable as soon as they arrive.
+    // Readable deltas become expandable as soon as their first letters are typed.
     const readable = {
       ...message,
       content: [{ type: "thinking" as const, thinking: "**Reasoning**" }],
@@ -177,10 +178,19 @@ describe("MessageRow thinking lifecycle", () => {
     rerender(
       <MessageRow message={readable} toolResults={new Map()} collapseThinking isStreaming />,
     );
+
+    // The thought can be opened.
+    await waitFor(() => expect(container.querySelector("summary")).not.toBeNull());
     fireEvent.click(container.querySelector("summary")!);
+
+    // It opens and shows its text.
     expect(container.querySelector("details")?.open).toBe(true);
-    expect(container.querySelector(".omp-thinking-body strong")?.textContent).toBe("Reasoning");
+    await waitFor(() =>
+      expect(container.querySelector(".omp-thinking-body strong")?.textContent).toBe("Reasoning"),
+    );
     rerender(<MessageRow message={readable} toolResults={new Map()} collapseThinking />);
+
+    // The finished reply keeps the text.
     expect(container.querySelector(".omp-thinking-body strong")?.textContent).toBe("Reasoning");
 
     // Completed empty or whitespace-only blocks retain an activity label, not an empty panel.
@@ -195,6 +205,8 @@ describe("MessageRow thinking lifecycle", () => {
           collapseThinking
         />,
       );
+
+      // No disclosure is offered, and the row is neutral.
       expect(container.querySelector("details")).toBeNull();
       expect(
         container.querySelector('[data-operation="thinking"]')?.getAttribute("data-omp-card-state"),

@@ -115,8 +115,8 @@ describe("ConversationView", () => {
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
-      toolOutputPreviewLines: 1,
-      toolInputPreviewLines: 1,
+      toolOutputPreviewLines: 5,
+      toolInputPreviewLines: 5,
       showStatusLine: true,
       showTips: true,
       showDictation: false,
@@ -1071,8 +1071,8 @@ describe("ConversationView", () => {
       collapseThinking: true,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
-      toolOutputPreviewLines: 1,
-      toolInputPreviewLines: 1,
+      toolOutputPreviewLines: 5,
+      toolInputPreviewLines: 5,
       showStatusLine: true,
       showTips: true,
       showDictation: false,
@@ -1194,7 +1194,7 @@ describe("ConversationView", () => {
     }
   });
 
-  test("text-only streaming updates leave composer and header inputs untouched", () => {
+  test("text-only streaming updates leave composer and header inputs untouched", async () => {
     // Stable session accessors reveal visits without replacing real components.
     let modelReads = 0;
     let contextReads = 0;
@@ -1232,6 +1232,8 @@ describe("ConversationView", () => {
     render(<ConversationView store={store} />);
     const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+
+    // Both accessors have been read by the first render.
     expect(modelReads).toBeGreaterThan(0);
     expect(contextReads).toBeGreaterThan(0);
     const readsBefore = { model: modelReads, context: contextReads };
@@ -1249,8 +1251,8 @@ describe("ConversationView", () => {
       );
     }
 
-    // The transcript advances without visiting the controls or losing their draft.
-    expect(screen.getByText("A live response completed")).toBeTruthy();
+    // The transcript types the reply out without visiting the controls or losing their draft.
+    expect(await screen.findByText("A live response completed")).toBeTruthy();
     expect(textarea.value).toBe("Keep this draft");
     expect(modelReads).toBe(readsBefore.model);
     expect(contextReads).toBe(readsBefore.context);
@@ -1844,7 +1846,7 @@ test("shows a failure when loading context stats rejects", async () => {
   expect(screen.getByText("Couldn’t load stats.")).toBeTruthy();
 });
 
-test("puts context usage in the dock and opens its stats", () => {
+test("shows context usage on the composer's top edge and opens its stats", () => {
   // Render a session with context usage.
   const store = new HostStore();
   const { container } = render(<ConversationView store={store} />);
@@ -1861,10 +1863,16 @@ test("puts context usage in the dock and opens its stats", () => {
     });
   });
 
-  const ring = container.querySelector(".omp-dock-bar .omp-context-ring");
-  expect(ring).toBeTruthy();
+  // The bar fills to the reported share, and the figure names it with the window size.
+  const meter = container.querySelector<HTMLElement>(".omp-context-meter");
+  expect(meter?.style.getPropertyValue("--omp-context-used")).toBe("25%");
+  const figure = screen.getByRole("button", { name: /tokens used/i });
+  expect(figure.textContent).toBe("25% / 200K");
 
-  fireEvent.click(screen.getByRole("button", { name: /tokens used/i }));
+  // The reader opens the figure.
+  fireEvent.click(figure);
+
+  // The stats dialog shows.
   expect(screen.getByRole("dialog", { name: "Context usage" })).toBeTruthy();
 });
 

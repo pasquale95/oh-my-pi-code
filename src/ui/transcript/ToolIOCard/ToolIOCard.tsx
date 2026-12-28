@@ -8,6 +8,7 @@ import { ImageOverlay } from "../../components/ImageOverlay/ImageOverlay";
 import { ExpandCollapseButton } from "../ExpandCollapseButton/ExpandCollapseButton";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
 import { useNativeToolView } from "../hooks/use-native-tool-view";
+import { StepDetails } from "../StepDetails/StepDetails";
 
 /**
  * Renders the expandable card body shared by every tool that has no
@@ -23,6 +24,7 @@ import { useNativeToolView } from "../hooks/use-native-tool-view";
  * @param hidden whether approval is hiding the disclosure and native host
  * @param displayName the tool's visible heading
  * @param intent the heading's supporting text or specialized label
+ * @param lead what the card shows above the input, when the tool has more to say
  * @param defaultOpen whether the disclosure starts expanded
  * @param markdownOutput whether output is rendered as Markdown without an IN section
  * @param onOpenInput opens the complete input in the editor
@@ -38,6 +40,7 @@ export function ToolIOCard({
   hidden,
   displayName,
   intent,
+  lead,
   defaultOpen,
   markdownOutput = false,
   onOpenInput,
@@ -51,6 +54,7 @@ export function ToolIOCard({
   hidden: boolean;
   displayName: string;
   intent: ReactNode;
+  lead?: ReactNode;
   defaultOpen: boolean;
   markdownOutput?: boolean;
   onOpenInput?: () => void;
@@ -61,6 +65,7 @@ export function ToolIOCard({
   const inputCollapses = preferences.inputPreviewLines !== null;
   const outputCollapses = !markdownOutput && preferences.outputPreviewLines !== null;
   const inputPreviewLines = preferences.inputPreviewLines ?? 1;
+  const outputPreviewLines = preferences.outputPreviewLines ?? 1;
   const {
     hostRef,
     inputMainRef,
@@ -81,36 +86,47 @@ export function ToolIOCard({
     running,
     markdownOutput,
     inputPreviewLines,
-    outputPreviewLines: preferences.outputPreviewLines ?? 1,
+    outputPreviewLines,
   });
 
   // The reader's choice wins; untouched output follows the auto-expand preference while running.
   const outputOpen = outputExpanded ?? (preferences.autoExpandOutput && running);
+  const inputScrolls = inputCollapses && !inputExpanded && inputHasMore;
   let outputSize = "preview";
   if (!outputCollapses || outputExpanded === true) {
     outputSize = "full";
   } else if (outputOpen) {
     outputSize = "auto";
   }
+  const outputScrolls = outputSize !== "full" && hiddenLines > 0;
 
   return (
-    <details className="omp-tool-details" open={defaultOpen} hidden={hidden}>
-      <summary className="omp-operation-heading">
-        <span className="omp-tool-name">{displayName}</span>
-        <span className="omp-tool-intent">{intent}</span>
-        <span className="omp-tool-metadata" ref={metadataRef} hidden />
-        <span className="omp-thinking-chev" aria-hidden />
-      </summary>
+    <StepDetails
+      defaultOpen={defaultOpen}
+      hidden={hidden}
+      summary={
+        <>
+          <span className="omp-tool-name">{displayName}</span>
+          <span className="omp-tool-intent">{intent}</span>
+          <span className="omp-tool-metadata" ref={metadataRef} hidden />
+          <span className="omp-thinking-chev" aria-hidden />
+        </>
+      }
+    >
       <div className="omp-tool-io">
+        {lead}
         <div className="omp-tool-input" hidden={markdownOutput}>
           <span className="omp-tool-label">{l10n.t("IN")}</span>
-          <div className="omp-tool-summary">
-            <div
-              className="omp-tool-summary-main"
-              data-expanded={!inputCollapses || inputExpanded}
-              style={{ "--omp-tool-input-preview-lines": inputPreviewLines } as CSSProperties}
-              ref={inputMainRef}
-            />
+          <div
+            className="omp-tool-summary"
+            // The keyboard scrolls a preview that hides text once it has focus.
+            tabIndex={inputScrolls ? 0 : undefined}
+            role={inputScrolls ? "group" : undefined}
+            aria-label={inputScrolls ? l10n.t("IN") : undefined}
+            data-expanded={!inputCollapses || inputExpanded}
+            style={{ "--omp-tool-preview-lines": inputPreviewLines } as CSSProperties}
+          >
+            <div className="omp-tool-summary-main" ref={inputMainRef} />
           </div>
           <div className="omp-card-actions">
             <button
@@ -152,7 +168,11 @@ export function ToolIOCard({
           <div className="omp-tool-output-content">
             <div
               className="omp-tool-output-viewport"
+              tabIndex={outputScrolls ? 0 : undefined}
+              role={outputScrolls ? "group" : undefined}
+              aria-label={outputScrolls ? l10n.t("OUT") : undefined}
               data-size={outputSize}
+              style={{ "--omp-tool-preview-lines": outputPreviewLines } as CSSProperties}
               ref={hostRef}
               hidden={hidden}
             />
@@ -186,6 +206,6 @@ export function ToolIOCard({
           onClose={() => setImagePreview(undefined)}
         />
       ) : null}
-    </details>
+    </StepDetails>
   );
 }

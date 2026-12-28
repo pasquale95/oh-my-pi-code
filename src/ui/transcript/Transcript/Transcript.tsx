@@ -6,7 +6,6 @@ import { memo, useCallback, useMemo, type MouseEvent, type ReactNode } from "rea
 import { OmpMark } from "../../components/Icon/Icon";
 import { isMacPlatform } from "../../helpers/platform";
 import type { HostStore } from "../../state/store";
-import { ActivityIndicator, activityLabel } from "../ActivityIndicator/ActivityIndicator";
 import { ApprovalList } from "../ApprovalList/ApprovalList";
 import { EarlierHistory } from "../EarlierHistory/EarlierHistory";
 import {
@@ -14,11 +13,15 @@ import {
   TranscriptPreferencesContext,
   type TranscriptPreferences,
 } from "../helpers/transcript-preferences";
+import { TypingContext } from "../helpers/work-context";
 import { useTranscriptRows } from "../hooks/use-transcript-rows";
 import { useTranscriptScroll } from "../hooks/use-transcript-scroll";
 import { useTranscriptState } from "../hooks/use-transcript-state";
 import { useTranscriptTools } from "../hooks/use-transcript-tools";
+import { useTypingState } from "../hooks/use-typing-state";
 import { TipCarousel } from "../TipCarousel/TipCarousel";
+import { WorkFlow } from "../WorkFlow/WorkFlow";
+
 /**
  * Shows the resting chat surface before a conversation starts.
  *
@@ -106,6 +109,8 @@ export const Transcript = memo(function Transcript({
     sendRevision,
   );
 
+  const typing = useTypingState(transcriptRevision);
+
   // Showing or hiding earlier history keeps the reader where they are.
   const earlierHistory = snapshot.earlierHistory;
   const expanded = earlierHistory?.expanded;
@@ -132,33 +137,36 @@ export const Transcript = memo(function Transcript({
   );
 
   // Shown history ends at the split, so the control sits there; a hidden one stays at the top.
-  const { history, lastTurn, tail, earlierPlaced } = useTranscriptRows({
-    store,
-    snapshot,
-    transcriptRevision,
-    tools,
-    collapseThinking,
-    attentionToolCallIds,
-    onOpenFile,
-    onOpenToolOutput,
-    catalog: store,
-    onBranchMessage,
-    branchDisabled:
-      snapshot.isStreaming ||
-      (snapshot.connectionState !== "ready" && snapshot.connectionState !== "streaming"),
-    fileIconsRevision,
-    earlierSplit:
-      earlierHistory?.expanded && earlierHistory.beforeEntryId
-        ? { beforeEntryId: earlierHistory.beforeEntryId, node: earlierNode }
-        : undefined,
-  });
+  const { history, lastTurn, tail, items, pinned, running, isTurnActive, earlierPlaced } =
+    useTranscriptRows({
+      store,
+      snapshot,
+      transcriptRevision,
+      tools,
+      collapseThinking,
+      attentionToolCallIds,
+      onOpenFile,
+      onOpenToolOutput,
+      catalog: store,
+      onBranchMessage,
+      branchDisabled:
+        snapshot.isStreaming ||
+        (snapshot.connectionState !== "ready" && snapshot.connectionState !== "streaming"),
+      fileIconsRevision,
+      earlierSplit:
+        earlierHistory?.expanded && earlierHistory.beforeEntryId
+          ? { beforeEntryId: earlierHistory.beforeEntryId, node: earlierNode }
+          : undefined,
+    });
 
   // Live and completed operations share one keyed child list so finalization preserves state.
   const lastTurnElement =
     lastTurn.prompt || lastTurn.rows.length || tail.length ? (
       <div className="omp-turn" key={lastTurn.id}>
         {lastTurn.prompt}
-        <div className="omp-turn-flow">{[...lastTurn.rows, ...tail]}</div>
+        <WorkFlow items={items} pinned={pinned} running={running} isActive={isTurnActive}>
+          {[...lastTurn.rows, ...tail]}
+        </WorkFlow>
       </div>
     ) : null;
 
@@ -199,18 +207,15 @@ export const Transcript = memo(function Transcript({
         ) : isEmpty ? (
           <EmptyState store={store} showTips={showTips} />
         ) : (
-          <div
-            className="omp-transcript-content"
-            ref={contentRef}
-            data-activity={activityLabel(snapshot) ? "" : undefined}
-          >
+          <div className="omp-transcript-content" ref={contentRef}>
             {earlierHistory && !(earlierHistory.expanded && earlierPlaced) ? earlierNode : null}
-            {[...history, lastTurn.earlierBefore ? earlierNode : null, lastTurnElement]}
+            <TypingContext value={typing}>
+              {[...history, lastTurn.earlierBefore ? earlierNode : null, lastTurnElement]}
+            </TypingContext>
           </div>
         )}
         <ApprovalList approvals={tools.unattachedApprovals} store={store} />
       </TranscriptPreferencesContext>
-      <ActivityIndicator snapshot={snapshot} />
     </div>
   );
 });

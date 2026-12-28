@@ -9,7 +9,7 @@
   flex: 1;
   min-height: 0;
   --omp-turn-gap: var(--omp-s3);
-  --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
+  --omp-step-gap: 2px;
   overflow-y: auto;
   overflow-wrap: anywhere;
   /* Keep bottom-following rows in place when activity ends. */
@@ -22,6 +22,7 @@
 .omp-transcript.omp-density-compact {
   --omp-operation-gap: var(--omp-s3);
   --omp-turn-gap: var(--omp-s2);
+  --omp-step-gap: 0px;
   padding-top: var(--omp-s2);
 }
 
@@ -33,10 +34,20 @@
   min-width: 0;
 }
 
-/* Turn boundaries leave breathing room without breaking an assistant rail. */
+/* Turn boundaries leave breathing room. */
 .omp-turn {
   flex: 0 0 auto;
   min-width: 0;
+}
+
+/* The browser skips the layout of finished turns that are off screen, so a long transcript stays
+   smooth while its pane changes width. It takes a guessed height for a turn it has not drawn yet
+   and the real one afterwards. The last turn is always laid out, because its end is followed. */
+.omp-transcript-content > .omp-turn:not(:last-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 500px;
+  /* Such a turn clips what sticks out of it, so leave room for focus outlines. */
+  overflow-clip-margin: var(--omp-s1);
 }
 
 .omp-turn-flow {

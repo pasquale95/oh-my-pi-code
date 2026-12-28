@@ -2245,9 +2245,13 @@ describe("SessionController — live transcript events", () => {
       },
     });
 
-    // While the job runs its frames change nothing on screen, so no delta is published.
+    // While the job runs its frames update the returned call's output.
     const deltas: HostDelta[] = [];
-    controller.onDelta((delta) => deltas.push(delta));
+    controller.onDelta((delta) => {
+      if (delta.kind === "entryReplaced" || delta.kind === "activeTools") {
+        deltas.push(delta);
+      }
+    });
     transport.emitFrame({
       type: "tool_execution_update",
       toolCallId: "tc1",
@@ -2255,7 +2259,11 @@ describe("SessionController — live transcript events", () => {
       args: {},
       partialResult: { content: [{ type: "text", text: "tick" }], details: running.details },
     });
-    expect(deltas).toEqual([]);
+    // Job output is held for about one frame.
+    await Bun.sleep(25);
+    expect(deltas).toMatchObject([
+      { kind: "entryReplaced", entry: { message: { content: [{ text: "tick" }] } } },
+    ]);
 
     // The job finishes after the call returned: the frame replaces the row and never revives the call.
     transport.emitFrame({
@@ -2268,14 +2276,49 @@ describe("SessionController — live transcript events", () => {
         details: { async: { state: "completed" } },
       },
     });
+    await Bun.sleep(25);
 
-    expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced"]);
+    expect(deltas.map((delta) => delta.kind)).toEqual(["entryReplaced", "entryReplaced"]);
     const snapshot = controller.snapshot();
     expect(snapshot.activeTools).toHaveLength(0);
     expect(snapshot.entries).toHaveLength(1);
     expect(snapshot.entries[0]).toMatchObject({
       message: { role: "toolResult", content: [{ text: "12 pass" }], isError: false },
     });
+  });
+
+  test("a background job is lost with the omp process that ran it", async () => {
+    // A command returns while its job runs on.
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({
+      type: "message_end",
+      message: {
+        role: "toolResult",
+        toolCallId: "tc1",
+        toolName: "bash",
+        content: [{ type: "text", text: "compiling" }],
+        details: { async: { state: "running" } },
+        timestamp: 1,
+      },
+    });
+    const deltas: HostDelta[] = [];
+    controller.onDelta((delta) => deltas.push(delta));
+
+    // omp exits before the job ends.
+    transport.emitExit(1);
+
+    // The row keeps its output and no longer claims to run.
+    expect(deltas).toContainEqual(
+      expect.objectContaining({
+        kind: "entryReplaced",
+        entry: expect.objectContaining({
+          message: expect.objectContaining({
+            content: [{ type: "text", text: "compiling" }],
+            details: { async: { state: "lost" } },
+          }),
+        }),
+      }),
+    );
   });
 
   test("a job that settles while omp holds the call's result back still shows its final output", async () => {

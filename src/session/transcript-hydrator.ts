@@ -160,13 +160,38 @@ export function toDisplayMessage(entry: Record<string, unknown>): unknown {
 }
 
 /**
+ * Collects the last frames that finished background jobs saved. A job that ends after its call
+ * returned saves its frame in a later entry.
+ *
+ * @param entries the session's entries in order
+ * @returns the frames by the id of the call that started each job
+ */
+export function savedJobFrames(
+  entries: readonly Record<string, unknown>[],
+): ReadonlyMap<string, unknown> {
+  const frames = new Map<string, unknown>();
+  for (const entry of entries) {
+    if (
+      entry.type === "custom" &&
+      entry.customType === "job_result" &&
+      isRecord(entry.data) &&
+      typeof entry.data.toolCallId === "string"
+    ) {
+      frames.set(entry.data.toolCallId, entry.data.result);
+    }
+  }
+
+  return frames;
+}
+
+/**
  * Gives a call's result row the final frame its background job saved, when it has one.
  *
  * @param message a displayable message
  * @param jobFrames the saved last frames of finished jobs, by the id of the call that started them
  * @returns the message with the job's final result, or the message unchanged
  */
-function withJobResult(message: unknown, jobFrames: ReadonlyMap<string, unknown>): unknown {
+export function withJobResult(message: unknown, jobFrames: ReadonlyMap<string, unknown>): unknown {
   // Only a result row of a call whose job saved a settled frame changes.
   if (
     !isRecord(message) ||
@@ -275,18 +300,7 @@ export class TranscriptHydrator {
     const path = selectActivePath(entries, leafId);
     const { visible, earlier } = selectVisiblePath(path, collapse);
 
-    // A background job that finished after its call returned saved its last frame in a later entry.
-    const jobFrames = new Map<string, unknown>();
-    for (const entry of path) {
-      if (
-        entry.type === "custom" &&
-        entry.customType === "job_result" &&
-        isRecord(entry.data) &&
-        typeof entry.data.toolCallId === "string"
-      ) {
-        jobFrames.set(entry.data.toolCallId, entry.data.result);
-      }
-    }
+    const jobFrames = savedJobFrames(path);
 
     // Only entries the adapter can render become rows; the path decides which ones exist.
     const history: RehydratedEntry[] = [];

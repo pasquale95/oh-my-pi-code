@@ -13,10 +13,7 @@ const TRANSCRIPT_FIELDS = [
   "activeTools",
   "subagents",
   "pendingApprovals",
-  "pendingAsk",
-  "pendingGenericRequests",
   "isStreaming",
-  "advisorWait",
   "connectionState",
   "sessionState",
   "earlierHistory",
@@ -24,7 +21,7 @@ const TRANSCRIPT_FIELDS = [
 ] as const;
 
 /**
- * Host fields used by transcript rows, scrolling, approvals, and activity presentation.
+ * Host fields used by transcript rows, scrolling and approvals.
  */
 export type TranscriptSnapshot = Pick<HostSnapshot, (typeof TRANSCRIPT_FIELDS)[number]>;
 
@@ -34,7 +31,6 @@ const EMPTY_SNAPSHOT: TranscriptSnapshot = {
   activeTools: [],
   subagents: [],
   pendingApprovals: [],
-  pendingGenericRequests: [],
   isStreaming: false,
   connectionState: "starting",
 };

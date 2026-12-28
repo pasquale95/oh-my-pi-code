@@ -628,6 +628,12 @@ export type HostDelta<Form extends PendingForm = PendingForm> =
       senders: Readonly<Record<string, string>>;
     }
   | {
+      // Replaces one entry of the subagent view in place, matched by its id.
+      kind: "subagentEntryReplaced";
+      // The entry's new content.
+      entry: SessionEntry;
+    }
+  | {
       // Changes the message the open subagent is streaming.
       kind: "subagentStreamingMessage";
       // Current message, or undefined when streaming ended.

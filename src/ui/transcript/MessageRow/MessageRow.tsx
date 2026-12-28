@@ -17,6 +17,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * agent's reply, a developer notice, or a tool result left standing
  * alone. The row is the transcript's unit of "one thing said or done".
  *
+ * @param rowKey the row's mounted key, which names its thoughts in the turn's layout
  * @param message the message to render
  * @param toolResults tool results correlated by toolCallId
  * @param toolApprovals pending approval controls keyed by call id
@@ -27,6 +28,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * @param isStreaming whether this message is currently receiving content
  * @param timestamp the entry's ISO timestamp, when the caller has one —
  * streaming messages do not, and the meta row simply omits the time
+ * @param turnUsage what the run this reply ends took, absent on other messages
  * @param onOpenFile opens a file reference in the editor
  * @param onOpenToolOutput opens a tool input or output snapshot in the editor
  * @param catalog names the models of Task workers
@@ -38,6 +40,7 @@ import { UserMessage } from "../UserMessage/UserMessage";
  * @returns the rendered message row
  */
 export const MessageRow = memo(function MessageRow({
+  rowKey = "",
   message,
   toolResults,
   toolApprovals,
@@ -47,6 +50,7 @@ export const MessageRow = memo(function MessageRow({
   isTurnActive = false,
   isStreaming = false,
   timestamp,
+  turnUsage,
   onOpenFile,
   onOpenToolOutput,
   catalog,
@@ -55,6 +59,7 @@ export const MessageRow = memo(function MessageRow({
   sender,
   store,
 }: {
+  rowKey?: string;
   message: WireMessage;
   toolResults: ReadonlyMap<string, ToolResultMessage>;
   toolApprovals?: ReadonlyMap<string, ReactNode>;
@@ -64,6 +69,7 @@ export const MessageRow = memo(function MessageRow({
   isTurnActive?: boolean;
   isStreaming?: boolean;
   timestamp?: string;
+  turnUsage?: string;
   onOpenFile?: (path: string, line?: number) => void;
   onOpenToolOutput?: (toolCallId: string, section: "input" | "output") => void;
   catalog?: ModelCatalog;
@@ -91,6 +97,7 @@ export const MessageRow = memo(function MessageRow({
     case "assistant":
       return (
         <AssistantMessage
+          rowKey={rowKey}
           message={message}
           toolResults={toolResults}
           toolApprovals={toolApprovals}
@@ -99,6 +106,7 @@ export const MessageRow = memo(function MessageRow({
           activeTools={activeTools}
           isTurnActive={isTurnActive}
           isStreaming={isStreaming}
+          turnUsage={turnUsage}
           onOpenFile={onOpenFile}
           onOpenToolOutput={onOpenToolOutput}
           catalog={catalog}
@@ -123,6 +131,7 @@ export const MessageRow = memo(function MessageRow({
             isError={message.isError}
             subagents={subagents}
             approval={toolApprovals?.get(message.toolCallId)}
+            onOpenFile={onOpenFile}
             onOpenToolOutput={onOpenToolOutput}
             catalog={catalog}
           />

@@ -187,7 +187,7 @@ describe("ToolCard", () => {
 
   test("an errored result carries isError on the result object the views read", () => {
     StubToolView.assignments = [];
-    render(<ToolCard toolCallId="t4" name="edit" args={ARGS} result={CONTENT} isError />);
+    render(<ToolCard toolCallId="t4" name="write" args={ARGS} result={CONTENT} isError />);
 
     expect(StubToolView.assignments.at(-1)?.result).toMatchObject({ isError: true });
   });
