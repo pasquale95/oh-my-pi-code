@@ -1055,6 +1055,89 @@ describe("TranscriptStore background jobs", () => {
     expect(states()).toEqual(["running", "running", "running"]);
   });
 
+  /** The row omp saved when the job started, before any later output. */
+  const savedLaunch = {
+    role: "toolResult",
+    toolCallId: "tc1",
+    toolName: "bash",
+    ...running,
+    timestamp: 1,
+  };
+
+  for (const isHidden of [false, true]) {
+    for (const [state, text] of [
+      ["running", "line 500"],
+      ["completed", "12 pass"],
+    ] as const) {
+      test(`a rebuild keeps the output of a ${state} job reported while its row is ${isHidden ? "hidden" : "shown"}`, () => {
+        // Arrange: a returned call, whose row a compaction may hide.
+        const store = new TranscriptStore();
+        returnedJobCall(store);
+        if (isHidden) {
+          store.rehydrate([]);
+        }
+
+        // Act: the job reports, then the history, which holds only the launch output, is read again.
+        store.updateJob("tc1", frame(state, text));
+        store.rehydrate([savedLaunch]);
+
+        // Assert: the row shows what the job reported last.
+        expect(store.entries).toMatchObject([
+          { message: { content: [{ text }], details: { async: { state } } } },
+        ]);
+      });
+    }
+  }
+
+  test("a late running frame does not reopen a job that ended while its row was hidden", () => {
+    // Arrange: the job ends while its row is hidden.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.rehydrate([]);
+    store.updateJob("tc1", frame("completed", "12 pass"));
+
+    // Act: an older frame arrives late, then the row shows again.
+    store.updateJob("tc1", frame("running", "late"));
+    store.rehydrate([savedLaunch]);
+
+    // Assert: the end wins.
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
+  test("a saved final result wins over the output seen while the job ran", () => {
+    // Arrange: the last frame seen here is a running one.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.updateJob("tc1", frame("running", "line 500"));
+
+    // Act: the history already holds the end.
+    store.rehydrate([{ ...savedLaunch, ...frame("completed", "saved end") }]);
+
+    // Assert: the saved end shows.
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "saved end" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
+  test("losing the process marks only the jobs that still ran", () => {
+    // Arrange: a job ended here, and omp saved only its launch.
+    const store = new TranscriptStore();
+    returnedJobCall(store);
+    store.updateJob("tc1", frame("completed", "12 pass"));
+
+    // Act: the process goes away and the history is read again.
+    const lost = store.loseJobs();
+    store.rehydrate([savedLaunch]);
+
+    // Assert: the ended job is untouched.
+    expect(lost).toEqual([]);
+    expect(store.entries).toMatchObject([
+      { message: { content: [{ text: "12 pass" }], details: { async: { state: "completed" } } } },
+    ]);
+  });
+
   test("a late update never makes a returned call active again", () => {
     const store = new TranscriptStore();
     returnedJobCall(store);

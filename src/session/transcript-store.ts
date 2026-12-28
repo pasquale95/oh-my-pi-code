@@ -528,10 +528,12 @@ export class TranscriptStore {
   readonly #returnedCalls = new Set<string>();
 
   /**
-   * Calls whose background job this omp process was seen running, keyed by toolCallId. Any other
-   * running job in the history belongs to a process that is gone.
+   * Latest result of each background job this omp process was seen running, keyed by toolCallId,
+   * also while a compaction hides its row. omp saves only the launch output until a job ends, and
+   * not always how it ended, so a rebuild takes the newer result from here. Any other running job
+   * in the history belongs to a process that is gone.
    */
-  readonly #liveJobs = new Set<string>();
+  readonly #jobs = new Map<string, { result: JobResult; isSettled: boolean }>();
 
   /**
    * Skills in the model's context, keyed by name, holding the latest loaded content.
@@ -616,12 +618,14 @@ export class TranscriptStore {
         continue;
       }
 
-      // A saved job nobody saw running here can no longer report its end.
-      const isLive =
-        restored.type === "message" &&
-        restored.message.role === "toolResult" &&
-        this.#liveJobs.has(restored.message.toolCallId);
-      const entry = isLive ? restored : withLostJob(restored);
+      // A job saved as running takes the latest result seen here; one nobody saw running is lost.
+      let entry = restored;
+      if (restored.type === "message" && hasRunningJob(restored.message)) {
+        const job = this.#jobs.get(restored.message.toolCallId);
+        entry = job
+          ? ({ ...restored, message: { ...restored.message, ...job.result } } as MessageEntry)
+          : withLostJob(restored);
+      }
 
       // The mode dividers behind this row come back with it, once even when rows share a time.
       this.entries.push(entry);
@@ -858,14 +862,18 @@ export class TranscriptStore {
    */
   loseJobs(): readonly SessionEntry[] {
     const lost: SessionEntry[] = [];
-    for (const toolCallId of this.#liveJobs) {
+    for (const [toolCallId, job] of this.#jobs) {
+      // A job that ended keeps its result.
+      if (job.isSettled) {
+        continue;
+      }
+      this.#jobs.delete(toolCallId);
       const index = this.#resultIndex(toolCallId);
       if (index >= 0) {
         this.entries[index] = withLostJob(this.entries[index]!);
         lost.push(this.entries[index]);
       }
     }
-    this.#liveJobs.clear();
 
     return lost;
   }
@@ -881,20 +889,29 @@ export class TranscriptStore {
 
   /**
    * Shows the output of a background job on the call that started it and returned: what
-   * arrived so far while the job runs, and its final result once it ends.
+   * arrived so far while the job runs, and its final result once it ends. A call without a
+   * row keeps the output until its row shows.
    *
    * @param toolCallId the call that started the job
    * @param frame the job's latest frame
    * @returns the replaced result entry, or undefined when the frame changes nothing on screen
    */
   updateJob(toolCallId: string, frame: unknown): MessageEntry | undefined {
+    // A late running frame never reopens an ended job, not even one whose row is hidden.
     const job = readJobFrame(frame);
-    const index = job ? this.#resultIndex(toolCallId) : -1;
-    if (!job || index < 0) {
+    if (!job || (!job.isSettled && this.#jobs.get(toolCallId)?.isSettled)) {
       return undefined;
     }
 
-    // A late running frame never reopens an ended job, and a Task shows its workers instead of output.
+    // Without a row there is nothing to redraw yet.
+    const index = this.#resultIndex(toolCallId);
+    if (index < 0) {
+      this.#jobs.set(toolCallId, job);
+
+      return undefined;
+    }
+
+    // The row can hold a saved end not seen here, and a Task shows its workers instead of output.
     const previous = this.entries[index] as MessageEntry;
     if (
       !job.isSettled &&
@@ -910,11 +927,7 @@ export class TranscriptStore {
       message: { ...previous.message, ...job.result } as WireMessage,
     };
     this.entries[index] = entry;
-    if (job.isSettled) {
-      this.#liveJobs.delete(toolCallId);
-    } else {
-      this.#liveJobs.add(toolCallId);
-    }
+    this.#jobs.set(toolCallId, job);
 
     return entry;
   }
@@ -1013,8 +1026,14 @@ export class TranscriptStore {
           if (settled) {
             Object.assign(entry.message, settled);
           }
+
+          // A running job may have reported since the launch; from here on its result is kept.
           if (hasRunningJob(entry.message)) {
-            this.#liveJobs.add(entry.message.toolCallId);
+            Object.assign(entry.message, this.#jobs.get(entry.message.toolCallId)?.result);
+          }
+          const job = readJobFrame(entry.message);
+          if (job) {
+            this.#jobs.set(entry.message.toolCallId, job);
           }
         }
         const before = this.entries.length;
