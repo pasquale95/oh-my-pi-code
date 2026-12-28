@@ -20,7 +20,9 @@ const TOKEN = "s3cret-token";
 // `run` with the `run.out` text and exit code from `run.code`, and `create` with `create.out`.
 // A `run.sleep` file makes `run` hang; a `create.sleep` file makes `create` take a moment. `rm`
 // answers with the `rm.err` text and exit code from `rm.code`, and `ps` with `ps.out`, `ps.err` and `ps.code`.
+// Without arguments it does nothing.
 const FAKE_RUNTIME = (dir: string) => `#!/bin/sh
+if [ $# = 0 ]; then exit; fi
 DIR='${dir}'
 printf '%s\\n' "$@" > "$DIR/argv.$1"
 env > "$DIR/env.$1"

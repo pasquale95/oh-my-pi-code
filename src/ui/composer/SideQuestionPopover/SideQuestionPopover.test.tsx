@@ -76,7 +76,8 @@ describe("SideQuestionPopover", () => {
     // An earlier answer carries a steering block and mentions the tag in code.
     const { view } = setup(
       topic({
-        answer: "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`",
+        answer:
+          "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`\n\n<inject/>\nThen *check*.",
         followUps: [turn("and then?")],
       }),
     );
@@ -86,6 +87,8 @@ describe("SideQuestionPopover", () => {
     const answer = view.container.querySelector('[data-role="assistant"]');
     expect(answer?.querySelector("inject")).toBeNull();
     expect(answer?.textContent).toContain("<inject>run the tests</inject>");
+    expect(answer?.textContent).toContain("<inject/>\nThen check.");
+    expect(answer?.querySelector("em")?.textContent).toBe("check");
     expect(answer?.textContent).not.toContain("\\");
     expect(answer?.querySelector("code")?.textContent).toBe("<inject>");
   });

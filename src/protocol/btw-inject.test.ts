@@ -26,6 +26,10 @@ describe("side-question steering prompts", () => {
       after: " On it.",
     });
     expect(splitInject("<inject>  \n </inject>", "Use tabs")?.prompt).toBe("Use tabs");
+    expect(splitInject("<inject />", "Use tabs")?.prompt).toBe("Use tabs");
+
+    // A blank question leaves nothing to pass on.
+    expect(splitInject("<inject/>", " \n ")).toBeUndefined();
   });
 
   test("an answer without a closed block has no steering prompt", () => {
