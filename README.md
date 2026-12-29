@@ -74,7 +74,7 @@ When `omp` asks before it runs a tool, or asks you a question, the request shows
 Send the selection or the current file, mention files with `@` and GitHub issues with `#`, and review the edits in the chat. [Editor context](https://pasquale95.github.io/oh-my-pi-code/guides/editor-context/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/editor-context.gif" alt="Selected lines in the editor sent to the chat, and the answer with a diagram" width="880">
+  <img src="./docs/assets/gifs/editor-context.gif" alt="Selected lines in the editor sent to the chat with a test file, and the agent fixing the bug" width="880">
 </p>
 
 ## Run several agents side by side
