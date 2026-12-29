@@ -286,6 +286,8 @@ export class SessionLifecycle {
       this.pendingRequests.leaveSession();
       this.transcript.discardStreamingMessage();
       this.transcript.clearModeMarks();
+      // omp cancels the background jobs of the conversation it clears.
+      this.transcript.forgetJobs();
       this.transcript.historyExpanded = false;
       this.emit({ kind: "streamingMessage", value: undefined });
       this.queue.interrupt();
@@ -424,6 +426,11 @@ export class SessionLifecycle {
       // The reset sends held updates, so the old widgets must be out of them by then.
       this.router.dropWidgets(leavingWidgets);
       this.#resetLeavingSession();
+
+      // omp cancels the background jobs of a session it leaves; a fork keeps them running.
+      if (command.type !== "fork") {
+        this.transcript.forgetJobs();
+      }
       if (command.type === "new_session") {
         await this.#restoreWorkspaceDirectories();
       }
@@ -701,6 +708,11 @@ export class SessionLifecycle {
     this.btw.interrupt();
     if (entries.length > 0) {
       this.emit({ kind: "entriesAppended", entries });
+    }
+
+    // Background jobs end with the process that ran them.
+    for (const entry of this.transcript.loseJobs()) {
+      this.emit({ kind: "entryReplaced", entry });
     }
 
     // Cancel held dialogs only while the CLI is live; never replay local prompts.

@@ -19,6 +19,8 @@ const safelist = {
     /^h[1-6]$/,
     "ol",
     "blockquote",
+    // Markup produced by CodeMirror.
+    /^cm-/,
     // Theme classes VS Code puts on the webview body.
     /^vscode-(light|dark|high-contrast(-light)?)$/,
   ],

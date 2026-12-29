@@ -24,7 +24,7 @@ function userMessage(content: string): Extract<WireMessage, { role: "user" }> {
 }
 
 describe("UserMessage", () => {
-  test("renders an ide_selection tag as an inline chip plus code", async () => {
+  test("renders an ide_selection tag as an inline file plus code", async () => {
     const { container } = render(
       <UserMessage
         store={store}
@@ -38,8 +38,8 @@ describe("UserMessage", () => {
       expect(container.querySelector('[data-mention="README.md"]')).not.toBeNull(),
     );
     // Mentions keep their open-file hook; the raw tag is neither an element nor text.
-    expect(container.querySelector('[data-mention="sample.ts#2"]')?.textContent).toBe(
-      "@sample.ts:L2-L2",
+    expect(container.querySelector('[data-mention="sample.ts:L2-L2"]')?.textContent).toBe(
+      "sample.ts:2",
     );
     expect(container.querySelector('[data-mention="README.md"]')).not.toBeNull();
     expect(container.textContent).toContain("console.log(greeting);");
@@ -80,35 +80,34 @@ describe("UserMessage", () => {
     }
   });
 
-  test("labels attachments by filename unless another card in the message shares it", async () => {
-    // Same-named and distinct roots collide on `.gitignore`; the repeated config is one file.
+  test("labels attachments by filename unless another file in the message shares it", async () => {
+    // Same-named files in distinct roots collide on `.gitignore`.
     const opened: string[] = [];
     const { container } = render(
       <UserMessage
         store={store}
         message={userMessage(
-          "@/work/client/.gitignore @/personal/client/.gitignore @/repo-b/.gitignore @/work/client/src/config.ts:L2-L4 <ide_opened_file>/work/client/src/config.ts</ide_opened_file>",
+          "@/work/client/.gitignore <ide_opened_file>/personal/client/.gitignore</ide_opened_file> <ide_opened_file>/work/client/src/config.ts</ide_opened_file>",
         )}
         onOpenFile={(path) => {
           opened.push(path);
         }}
       />,
     );
-    await waitFor(() => expect(container.querySelectorAll(".omp-attach-card")).toHaveLength(4));
+    await waitFor(() => expect(container.querySelectorAll(".omp-attach-card")).toHaveLength(2));
 
-    // Collisions show the referenced path; the unique filename stays short.
+    // Collisions show the full path, in the text too; the unique filename stays short.
+    expect(container.querySelector(".omp-mention")?.textContent).toBe("/work/client/.gitignore");
     const cards = [...container.querySelectorAll(".omp-attach-card")];
     expect(cards.map((card) => card.querySelector(".omp-attach-card-name")?.textContent)).toEqual([
-      "/work/client/.gitignore",
       "/personal/client/.gitignore",
-      "/repo-b/.gitignore",
       "config.ts",
     ]);
-    expect(cards[3]?.getAttribute("title")).toBe("/work/client/src/config.ts");
+    expect(cards[1]?.getAttribute("title")).toBe("/work/client/src/config.ts");
 
     // Labels do not change where a card navigates.
+    fireEvent.click(cards[0]!);
     fireEvent.click(cards[1]!);
-    fireEvent.click(cards[3]!);
     expect(opened).toEqual(["/personal/client/.gitignore", "/work/client/src/config.ts"]);
   });
 
@@ -119,21 +118,19 @@ describe("UserMessage", () => {
     expect(container.querySelector("[data-mention]")).toBeNull();
   });
 
-  test("renders one attached-file card per referenced file", async () => {
+  test("shows mentioned files only in the text, without a card", async () => {
     const { container } = render(
       <UserMessage
         store={store}
         message={userMessage("compare @docs/readme.md:L2-L5 with @docs/readme.md and @src/app.ts")}
       />,
     );
-    await waitFor(() => expect(container.querySelectorAll(".omp-attach-card")).toHaveLength(2));
+    await waitFor(() => expect(container.querySelectorAll(".omp-mention")).toHaveLength(3));
 
-    const cards = container.querySelectorAll(".omp-message-body .omp-attach-card");
-    expect(cards.length).toBe(2);
-    expect(cards[0]?.getAttribute("title")).toBe("docs/readme.md");
-    expect(cards[0]?.textContent).toContain("readme.md");
-    expect(cards[1]?.getAttribute("title")).toBe("src/app.ts");
-    expect(cards[1]?.querySelector("img.omp-file-icon, .codicon-file")).toBeTruthy();
+    const files = [...container.querySelectorAll(".omp-mention")];
+    expect(files.map((file) => file.textContent)).toEqual(["readme.md:2-5", "readme.md", "app.ts"]);
+    expect(files[2]?.querySelector("img.omp-file-icon, .codicon-file")).toBeTruthy();
+    expect(container.querySelector(".omp-attach-card")).toBeNull();
   });
 
   test("omits the attached-files row when no files are referenced", () => {
@@ -163,10 +160,10 @@ describe("UserMessage", () => {
     expect(opened).toEqual(["src/app.ts"]);
   });
 
-  test("parses quoted mentions with spaces for attachment cards and click navigation", async () => {
+  test("opens a quoted mention with spaces at its line, by click and by keyboard", async () => {
     // Render a message containing a quoted selection mention with spaces in the folder name.
     const opened: Array<{ path: string; line?: number }> = [];
-    const { container } = render(
+    render(
       <UserMessage
         store={store}
         message={userMessage('check @"/Users/First Last/repo-b/src/app.ts:L4-L8" please')}
@@ -175,22 +172,17 @@ describe("UserMessage", () => {
         }}
       />,
     );
-    await waitFor(() => expect(container.querySelector(".omp-attach-card")).not.toBeNull());
+    const file = await screen.findByRole("link", { name: "app.ts:4-8" });
 
-    // Both the attachment card and the inline mention chip resolve the full unquoted path.
-    const card = container.querySelector(".omp-attach-card");
-    const chip = container.querySelector(".omp-mention");
-    expect(card?.getAttribute("title")).toBe("/Users/First Last/repo-b/src/app.ts");
-    expect(card?.querySelector(".omp-attach-card-name")?.textContent).toBe("app.ts");
-    fireEvent.click(card!);
-    fireEvent.click(chip!);
-    expect(opened).toEqual([
-      { path: "/Users/First Last/repo-b/src/app.ts", line: undefined },
-      { path: "/Users/First Last/repo-b/src/app.ts", line: 4 },
-    ]);
+    // Tab reaches the file, and Enter does what a click does.
+    expect(file.tabIndex).toBe(0);
+    fireEvent.click(file);
+    fireEvent.keyDown(file, { key: "Enter" });
+    const target = { path: "/Users/First Last/repo-b/src/app.ts", line: 4 };
+    expect(opened).toEqual([target, target]);
   });
 
-  test("highlights only a command omp offers, and none in a subagent's transcript", () => {
+  test("shows only a command omp offers, and none in a subagent's transcript", () => {
     // A main-session store that offers one skill.
     const commandStore = new HostStore();
     commandStore.validateMentionPaths = confirmFiles;
@@ -202,9 +194,10 @@ describe("UserMessage", () => {
       <UserMessage store={commandStore} message={userMessage("/skill:caveman be brief")} />,
     );
 
-    // The offered skill is highlighted, without becoming a clickable file chip.
+    // The offered skill shows its name and icon, without opening anything.
     const highlight = container.querySelector(".omp-mention");
-    expect(highlight?.textContent).toBe("/skill:caveman");
+    expect(highlight?.textContent).toBe("caveman");
+    expect(highlight?.querySelector(".codicon-zap")).not.toBeNull();
     expect(highlight?.hasAttribute("data-mention")).toBe(false);
 
     // An unknown command stays text.
@@ -213,7 +206,7 @@ describe("UserMessage", () => {
 
     // Text sent to a subagent never ran as a command.
     rerender(<UserMessage store={commandStore} message={userMessage("/skill:caveman be brief")} />);
-    expect(container.querySelector(".omp-mention")?.textContent).toBe("/skill:caveman");
+    expect(container.querySelector(".omp-mention")?.textContent).toBe("caveman");
     act(() =>
       commandStore.handleMessage({
         kind: "snapshot",

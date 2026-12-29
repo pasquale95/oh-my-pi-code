@@ -4,7 +4,7 @@
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import type { SubagentSnapshot } from "../../../protocol/host-state";
-import { formatTokens } from "../ContextRing/ContextRing";
+import { formatTokens } from "../../helpers/format";
 import { StatRow } from "../ContextStatsPopover/ContextStatsPopover";
 
 /**

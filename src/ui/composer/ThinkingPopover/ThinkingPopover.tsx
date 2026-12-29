@@ -174,7 +174,7 @@ export function ThinkingPopover({
     >
       <div className="omp-control-header">
         <h2 className="omp-control-title">
-          <Icon name="lightbulb" />
+          <Icon name="thinking" />
           {l10n.t("Thinking effort")}
         </h2>
         <label className="omp-thinking-auto-toggle">

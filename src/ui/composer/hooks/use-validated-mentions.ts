@@ -12,11 +12,11 @@ const subscribeNothing = (): (() => void) => () => {};
 const NO_PATHS: ReadonlySet<string> = new Set();
 
 /**
- * Confirms eligible references without showing stale results after an edit or conversation replacement.
+ * Confirms eligible references without showing stale results after a conversation replacement.
  *
  * @param text the Markdown draft or user message
  * @param store the conversation host connection, absent for standalone rendering
- * @returns file paths confirmed for the current input
+ * @returns the confirmed file paths among those the text refers to
  */
 export function useValidatedMentions(text: string, store?: HostStore): ReadonlySet<string> {
   // Workspace and session replacements invalidate confirmations without subscribing to live text.
@@ -32,7 +32,6 @@ export function useValidatedMentions(text: string, store?: HostStore): ReadonlyS
   // Only the referenced paths matter, so typing prose neither re-checks nor hides chips.
   const key = useMemo(() => candidateMentionPaths(text).join("\0"), [text]);
   const [result, setResult] = useState<{
-    key: string;
     store: HostStore;
     paths: ReadonlySet<string>;
     context: string;
@@ -47,12 +46,12 @@ export function useValidatedMentions(text: string, store?: HostStore): ReadonlyS
     void store.validateMentionPaths(key.split("\0")).then(
       (confirmed) => {
         if (active) {
-          setResult({ key, store, context, paths: new Set(confirmed) });
+          setResult({ store, context, paths: new Set(confirmed) });
         }
       },
       () => {
         if (active) {
-          setResult({ key, store, context, paths: NO_PATHS });
+          setResult({ store, context, paths: NO_PATHS });
         }
       },
     );
@@ -62,8 +61,13 @@ export function useValidatedMentions(text: string, store?: HostStore): ReadonlyS
     };
   }, [key, store, context]);
 
-  // Do not retain chips for even one render after the validated input changes.
-  return result?.key === key && result.store === store && result.context === context
-    ? result.paths
-    : NO_PATHS;
+  // Files stay confirmed while another reference is checked, so typing one never redraws the others.
+  // One that left the text is dropped at once.
+  return useMemo(
+    () =>
+      result && result.store === store && result.context === context
+        ? new Set(key.split("\0").filter((path) => result.paths.has(path)))
+        : NO_PATHS,
+    [result, store, context, key],
+  );
 }

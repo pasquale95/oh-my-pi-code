@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { describe, expect, test } from "bun:test";
+import type { Reference } from "../../composer/helpers/references";
 import { candidateMentionPaths, userMessageHtml } from "./user-message";
 
 /**
@@ -42,7 +43,7 @@ describe("user context transformations", () => {
     // Source code must not become executable markup or extra file chips.
     expect(container.querySelector("code")?.textContent).toBe(source);
     expect(container.querySelector("img")).toBeNull();
-    expect(chips(container)).toEqual(["source.ts#2"]);
+    expect(chips(container)).toEqual(["source.ts:L2-L4"]);
   });
 
   test("renders an editor tag without a chip until its file is confirmed", async () => {
@@ -53,13 +54,13 @@ describe("user context transformations", () => {
     expect(userMessageHtml(source).__html).toContain("@source.ts:L2-L4");
   });
 
-  test("removes opened-file carriers while retaining deduplicated attachments", async () => {
+  test("removes opened-file carriers and lists only attachments the text does not mention", async () => {
     const { attachedFilePaths, userMessageHtml } = await import("./user-message");
     const source =
-      "explain <ide_opened_file>src/app.ts</ide_opened_file> and @src/app.ts:L2-L4 with @README.md";
-    const confirmed = new Set(["src/app.ts", "README.md"]);
+      "explain <ide_opened_file>src/app.ts</ide_opened_file> and <ide_opened_file>b.ts</ide_opened_file> <ide_opened_file>b.ts</ide_opened_file> @src/app.ts:L2-L4 with @README.md";
+    const confirmed = new Set(["src/app.ts", "b.ts", "README.md"]);
 
-    expect(attachedFilePaths(source, confirmed)).toEqual(["src/app.ts", "README.md"]);
+    expect(attachedFilePaths(source, confirmed)).toEqual(["b.ts"]);
     expect(attachedFilePaths(source)).toEqual([]);
     expect(userMessageHtml(source, confirmed).__html).not.toContain("ide_opened_file");
   });
@@ -77,7 +78,7 @@ describe("user context transformations", () => {
 });
 
 describe("mentions in Markdown", () => {
-  test("renders only confirmed prose mentions as chips and keeps the original text", async () => {
+  test("renders only confirmed prose mentions as files, named without their sigil", async () => {
     const { userMessageHtml } = await import("./user-message");
     const source = "see @README.md and @missing.ts";
 
@@ -86,7 +87,8 @@ describe("mentions in Markdown", () => {
 
     const container = parse(userMessageHtml(source, new Set(["README.md"])).__html);
     expect(chips(container)).toEqual(["README.md"]);
-    expect(container.textContent?.trim()).toBe(source);
+    expect(container.textContent?.trim()).toBe("see README.md and @missing.ts");
+    expect(container.querySelector(".omp-mention")?.getAttribute("title")).toBe("@README.md");
   });
 
   test("keeps the line suffix in the navigation reference but checks the bare path", async () => {
@@ -100,15 +102,11 @@ describe("mentions in Markdown", () => {
   });
 
   test("supports quoted paths with spaces and several workspace roots", async () => {
-    const { attachedFilePaths, userMessageHtml } = await import("./user-message");
+    const { userMessageHtml } = await import("./user-message");
     const source = '@"/repo-a/My Dir/a.ts" @/repo-b/src/b.ts';
     const confirmed = new Set(["/repo-a/My Dir/a.ts", "/repo-b/src/b.ts"]);
 
     expect(chips(parse(userMessageHtml(source, confirmed).__html))).toEqual([
-      "/repo-a/My Dir/a.ts",
-      "/repo-b/src/b.ts",
-    ]);
-    expect(attachedFilePaths(source, confirmed)).toEqual([
       "/repo-a/My Dir/a.ts",
       "/repo-b/src/b.ts",
     ]);
@@ -205,37 +203,66 @@ describe("mentions in Markdown", () => {
   });
 });
 
-describe("command and issue highlights", () => {
+describe("commands and issues", () => {
   /**
-   * Lists the text of every non-clickable highlight in a rendered message.
+   * Lists the written text behind every reference in a rendered message that is not a file.
    *
    * @param html the rendered message HTML
-   * @returns each highlight's text, in document order
+   * @returns each reference's source, in document order
    */
   function highlights(html: string): (string | null)[] {
-    return Array.from(
-      parse(html).querySelectorAll(".omp-mention:not([data-mention])"),
-      (node) => node.textContent,
+    return Array.from(parse(html).querySelectorAll(".omp-mention:not([data-mention])"), (node) =>
+      node.getAttribute("title"),
     );
   }
 
-  test("highlights prose issue references only as whole words", async () => {
+  test("links issues and pull requests to GitHub, except inside a link the user wrote", () => {
+    const html = userMessageHtml(
+      "pr://acme/app/64 issue://acme/app/7 pr://5 [see pr://acme/app/8](https://example.com)",
+    ).__html;
+
+    // A reference without a repository has no page, and a nested link would break the outer one.
+    expect(
+      Array.from(parse(html).querySelectorAll("a"), (link) => link.getAttribute("href")),
+    ).toEqual([
+      "https://github.com/acme/app/pull/64",
+      "https://github.com/acme/app/issues/7",
+      "https://example.com",
+    ]);
+    expect(parse(html).textContent?.trim()).toBe("app #64 app #7 #5 see app #8");
+    expect(parse(html).querySelector("a a")).toBeNull();
+  });
+
+  test("a message cannot forge a reference with its own HTML", () => {
+    const container = parse(userMessageHtml('<span data-reference="0">x</span> pr://5').__html);
+
+    expect(container.querySelectorAll(".omp-mention")).toHaveLength(1);
+    expect(container.textContent).toContain('<span data-reference="0">');
+  });
+
+  test("shows prose issues and pull requests only as whole words, also in brackets", async () => {
     const { userMessageHtml } = await import("./user-message");
     const source =
-      "see owner/repo#12, x-owner/repo#3 and a.b/c-d#4\n\nnot `owner/repo#5`, owner/repo#6x or text/owner/repo#7";
+      'see pr://12, (issue://x-owner/a.b/3) and "pr://4"\n\nnot `pr://5`, pr://6x, xpr://7, pr://8#note or src/app.ts#55';
 
     expect(highlights(userMessageHtml(source).__html)).toEqual([
-      "owner/repo#12",
-      "x-owner/repo#3",
-      "a.b/c-d#4",
+      "pr://12",
+      "issue://x-owner/a.b/3",
+      "pr://4",
     ]);
   });
 
-  test("highlights the given command once, as a whole prose word", async () => {
+  test("shows the given command once, as a whole prose word", async () => {
     const { userMessageHtml } = await import("./user-message");
     const source = "`/skill:review` then /skill:reviewer, /skill:review and /skill:review again";
+    const command: Reference = {
+      kind: "skill",
+      source: "/skill:review",
+      label: "review",
+      icon: "zap",
+    };
 
-    expect(highlights(userMessageHtml(source, undefined, "/skill:review").__html)).toEqual([
+    expect(highlights(userMessageHtml(source, undefined, command).__html)).toEqual([
       "/skill:review",
     ]);
     expect(highlights(userMessageHtml(source).__html)).toEqual([]);

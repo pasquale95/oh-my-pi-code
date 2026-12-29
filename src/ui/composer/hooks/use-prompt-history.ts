@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import {
-  useEffect,
-  useRef,
-  type Dispatch,
-  type KeyboardEvent,
-  type RefObject,
-  type SetStateAction,
-} from "react";
+import { useEffect, useRef, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { HostStore } from "../../state/store";
 import { contentToText } from "../../transcript/helpers/content-to-text";
@@ -43,7 +36,6 @@ function promptHistory(entries: HostSnapshot["entries"]): string[] {
  * @param store the store supplying the current session transcript
  * @param text the current draft
  * @param setText replaces the draft without detecting completion triggers
- * @param textareaRef the input whose caret follows recalled text
  * @param enabled whether the main chat is on screen
  * @returns a key handler reporting whether history consumed the event
  */
@@ -51,9 +43,8 @@ export function usePromptHistory(
   store: HostStore,
   text: string,
   setText: Dispatch<SetStateAction<string>>,
-  textareaRef: RefObject<HTMLTextAreaElement | null>,
   enabled: boolean,
-): (event: KeyboardEvent<HTMLTextAreaElement>) => boolean {
+): (event: KeyboardEvent<HTMLElement>) => boolean {
   // Only the last recalled text is local; the store remains the history source.
   const recalled = useRef<string | undefined>(undefined);
   const sessionId = store.getSnapshot()?.sessionState?.sessionId;
@@ -72,7 +63,7 @@ export function usePromptHistory(
    * @param event the composer's keyboard event
    * @returns whether the arrow belongs to history navigation
    */
-  const onHistoryKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+  const onHistoryKeyDown = (event: KeyboardEvent<HTMLElement>): boolean => {
     // Modified arrows retain their selection, thinking and pane shortcuts.
     if (
       !enabled ||
@@ -102,13 +93,6 @@ export function usePromptHistory(
     if (next !== undefined) {
       recalled.current = next || undefined;
       setText(next);
-      // Restore after React commits, without moving the caret after a later edit.
-      requestAnimationFrame(() => {
-        const textarea = textareaRef.current;
-        if (textarea?.value === next) {
-          textarea.setSelectionRange(next.length, next.length);
-        }
-      });
     }
 
     return true;

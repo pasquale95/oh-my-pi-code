@@ -6,8 +6,9 @@ import type { HostSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
-import { ContextRing, type ContextUsage } from "../ContextRing/ContextRing";
+import { ContextMeter, type ContextUsage } from "../ContextMeter/ContextMeter";
 import { ContextStatsPopover } from "../ContextStatsPopover/ContextStatsPopover";
+import { compactionMarks } from "../helpers/compaction-marks";
 import { SessionTotals } from "../SessionTotals/SessionTotals";
 import { SubagentTotals } from "../SubagentTotals/SubagentTotals";
 
@@ -20,7 +21,9 @@ import { SubagentTotals } from "../SubagentTotals/SubagentTotals";
 interface ContextSelection {
   // Whether a subagent is on screen.
   readonly isSubagent: boolean;
-  // The main session's state, whose usage the ring shows.
+  // Whether omp compacts on its own when the context fills up.
+  readonly autoCompacts: boolean;
+  // The main session's state, whose usage the meter shows.
   readonly session: RpcSessionState | undefined;
   // Live context figures the CLI reported for the subagent.
   readonly contextTokens: number | undefined;
@@ -51,6 +54,7 @@ function selectContext(snapshot: HostSnapshot | undefined): ContextSelection {
 
   return {
     isSubagent: view !== undefined,
+    autoCompacts: snapshot?.sessionState?.autoCompactionEnabled ?? false,
     session: view ? undefined : snapshot?.sessionState,
     contextTokens: worker?.contextTokens,
     contextWindow: worker?.contextWindow,
@@ -90,7 +94,7 @@ function subagentUsage(selection: ContextSelection): ContextUsage | undefined {
  * @param isOpen whether the dock's shared popover state selects context statistics
  * @param onToggle toggles statistics while closing any other dock popover
  * @param onClose dismisses the statistics popover on Escape
- * @returns the context ring and its optional statistics popover without a layout wrapper
+ * @returns the context meter and its optional statistics popover without a layout wrapper
  */
 export function ContextControl({
   store,
@@ -106,13 +110,14 @@ export function ContextControl({
   // Keep the trigger and its data-loading view under one control boundary.
   const selection = useHostSelector(store, selectContext);
   const usage = selection.isSubagent ? subagentUsage(selection) : selection.session?.contextUsage;
+  const marks = selection.autoCompacts ? compactionMarks(usage?.contextWindow) : undefined;
   const { tokens, requests, cost, durationMs } = selection;
 
   return (
     <>
-      <ContextRing usage={usage} isOpen={isOpen} onToggle={onToggle} />
+      <ContextMeter usage={usage} marks={marks} isOpen={isOpen} onToggle={onToggle} />
       {isOpen ? (
-        <ContextStatsPopover usage={usage} onClose={onClose}>
+        <ContextStatsPopover usage={usage} marks={marks} onClose={onClose}>
           {selection.isSubagent ? (
             <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
           ) : (

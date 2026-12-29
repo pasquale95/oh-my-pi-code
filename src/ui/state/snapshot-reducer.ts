@@ -117,6 +117,14 @@ export function applyDelta(snapshot: HostSnapshot, delta: HostDelta): HostSnapsh
           senders: { ...view.senders, ...delta.senders },
         },
       };
+    case "subagentEntryReplaced":
+      return {
+        ...snapshot,
+        subagentView: {
+          ...view,
+          entries: view.entries.map((entry) => (entry.id === delta.entry.id ? delta.entry : entry)),
+        },
+      };
     case "subagentStreamingMessage":
       return { ...snapshot, subagentView: { ...view, streamingMessage: delta.value } };
     case "subagentActiveTools":

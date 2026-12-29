@@ -18,3 +18,5 @@ Type one of these characters in the message box to open a menu. Start typing to 
 | ++at++ | Workspace files. Select a file to add it to the message. |
 | ++dollar++ | Models. Select a model to switch to it. |
 | ++hash++ | Open GitHub issues and pull requests for the workspace repository (requires VS Code signed-in in github.com) |
+
+Files, issues, pull requests, commands and skills show in your message as an icon and a short name in bold. Each kind has its own icon. Issues and pull requests are always green, also when they are closed. Point at one in a sent message to see its full path or address, and click a file, issue or pull request to open it. In the message box, ++backspace++ removes one as a whole.

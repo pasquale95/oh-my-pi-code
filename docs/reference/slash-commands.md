@@ -69,7 +69,7 @@ These commands free context space or show how much the conversation uses.
 | `/usage` | Show token usage |
 | `/retry` | Retry the last failed turn |
 | `/fresh` | Reset the provider's stream state without changing the transcript |
-| `/reload` | Reload prompt files, rules, skills, agents, commands, plugins and MCP and apply them now, at the cost of one prompt-cache break. Add `keep` to keep the prompt cache, or `tree` to include live subagents. `/refresh` is an alias |
+| `/reload` | Reload omp extensions, prompt files, rules, skills, agents, commands, plugins and MCP and apply them now, which may break the prompt cache once. While the agent works, the reload waits until it yields. Add `keep` to keep the prompt cache, or `tree` to include live subagents. `/refresh` is an alias |
 
 ## Models and modes
 
@@ -88,7 +88,7 @@ These commands change the model, its effort and the modes of the session.
 | `/ultrafast` | Turn Ultrafast service on or off, on supported OpenAI models |
 | `/slow` | Turn slow mode on or off: a cheaper, lower-priority service tier |
 | `/advisor` | Turn the advisor model on or off |
-| `/extended-context` | Turn extended context on or off |
+| `/extended-context` | Turn extended context on or off for this session |
 | `/computer` | Turn computer use on or off for this session |
 | `/modelpreset` | Manage model presets: `list`, `save`, `switch`, `clear` or `delete` |
 | `/sampling [parameter] [value]` | Show or set sampling overrides for this session |

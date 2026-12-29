@@ -7,9 +7,9 @@ import type { RpcSessionState } from "../../../protocol/omp";
 import type { ModelSummary } from "../../../protocol/webview-messages";
 import { usePopover } from "../../components/hooks/use-popover";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
+import { formatTokens } from "../../helpers/format";
 import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
 import { groupModelsByProvider } from "../helpers/group-models";
 import { providerIconOf, shortModelName, vendorOf } from "../helpers/vendor";
 

@@ -62,6 +62,23 @@ test("typing prose after a confirmed mention keeps its chip without a new reques
   expect(requests).toEqual([["a.ts"]]);
 });
 
+test("a file that leaves the text is dropped at once, and the others stay", async () => {
+  // The host answers only the first check.
+  const store = new HostStore();
+  let checks = 0;
+  store.validateMentionPaths = (paths) =>
+    checks++ === 0 ? Promise.resolve(paths) : new Promise(() => {});
+  const view = render(<Harness text="@a/index.ts @b/index.ts" store={store} />);
+  await act(async () => {});
+  expect(screen.getByTestId("confirmed").textContent).toBe("a/index.ts,b/index.ts");
+
+  // One removed file, then a cleared draft.
+  view.rerender(<Harness text="@a/index.ts" store={store} />);
+  expect(screen.getByTestId("confirmed").textContent).toBe("a/index.ts");
+  view.rerender(<Harness text="" store={store} />);
+  expect(screen.getByTestId("confirmed").textContent).toBe("");
+});
+
 test("leaves failed validation as plain text", async () => {
   // A host failure must not produce a chip or an unhandled rejection.
   const store = new HostStore();

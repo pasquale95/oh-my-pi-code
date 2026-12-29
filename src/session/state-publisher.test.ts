@@ -73,6 +73,33 @@ test("side-question topics are held per topic, so each topic's newest value arri
   ]);
 });
 
+test("jobs that print in turns keep their newest output each, also through an interruption", () => {
+  // Arrange: two background jobs, each with a row of its own.
+  const publisher = new StatePublisher();
+  const deltas: HostDelta[] = [];
+  publisher.onDelta((delta) => deltas.push(delta));
+  const row = (id: string, content: string) =>
+    ({
+      kind: "entryReplaced",
+      entry: { type: "custom_message", id, content },
+    }) as unknown as HostDelta;
+
+  // Act: they print within one frame, one of them ends, and the turn is interrupted.
+  publisher.emit(row("a", "a: line 1"));
+  publisher.emit(row("b", "b: line 1"));
+  publisher.emit(row("a", "a: done"));
+  publisher.emit(row("b", "b: line 2"));
+  publisher.discardHeld();
+  publisher.emit({ kind: "streaming", value: false });
+
+  // Assert: each row arrives once with its last output, ahead of the later change.
+  expect(deltas).toEqual([
+    row("a", "a: done"),
+    row("b", "b: line 2"),
+    { kind: "streaming", value: false },
+  ]);
+});
+
 test("a dictation update is sent at once, so an interruption cannot drop the final text", () => {
   // Arrange: a listener on the publisher.
   const publisher = new StatePublisher();

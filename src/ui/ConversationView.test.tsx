@@ -9,6 +9,7 @@ import {
   readySnapshot,
   settledSession,
 } from "../../test/fixtures/host-state";
+import { draftOf, isReadOnly, selectDraft, selectionOf, typeDraft } from "../../test/message-input";
 import type { HostSnapshot } from "../protocol/host-state";
 import type { RpcSessionState } from "../protocol/omp";
 import type { ConversationIntent } from "../protocol/webview-messages";
@@ -115,8 +116,8 @@ describe("ConversationView", () => {
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
-      toolOutputPreviewLines: 1,
-      toolInputPreviewLines: 1,
+      toolOutputPreviewLines: 5,
+      toolInputPreviewLines: 5,
       showStatusLine: true,
       showTips: true,
       showDictation: false,
@@ -196,9 +197,7 @@ describe("ConversationView", () => {
     });
     store.handleMessage({ kind: "snapshot", state: BASE_SNAPSHOT });
     render(<ConversationView store={store} />);
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toContain(
-      "@src/example.ts:L3-L8",
-    );
+    expect(draftOf(screen.getByRole("textbox"))).toContain("@src/example.ts:L3-L8");
     fireEvent.click(screen.getByRole("button", { name: "Rename conversation" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Conversation title" }), {
       target: { value: "Draft title" },
@@ -208,9 +207,9 @@ describe("ConversationView", () => {
     expect(
       (screen.getByRole("textbox", { name: "Conversation title" }) as HTMLInputElement).value,
     ).toBe("Draft title");
-    expect(
-      (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value,
-    ).toContain("@src/example.ts:L3-L8");
+    expect(draftOf(screen.getByRole("textbox", { name: "Message" }))).toContain(
+      "@src/example.ts:L3-L8",
+    );
   });
 
   test("waits on a startup screen until omp connects, keeping editor context for the draft", () => {
@@ -234,9 +233,9 @@ describe("ConversationView", () => {
 
     // The connected chat receives the selection in its draft.
     act(() => store.handleMessage({ kind: "snapshot", state: NAMED_SNAPSHOT }));
-    expect(
-      (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value,
-    ).toContain("@src/example.ts:L3-L8");
+    expect(draftOf(screen.getByRole("textbox", { name: "Message" }))).toContain(
+      "@src/example.ts:L3-L8",
+    );
   });
 
   test("shows a dialog omp opens while starting, without a composer", () => {
@@ -295,7 +294,7 @@ describe("ConversationView", () => {
   test("preserves a draft through a missing session and resets it for a different session", () => {
     // Render a named session with editable drafts.
     const { store } = renderView(NAMED_SNAPSHOT);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Keep this draft" } });
+    typeDraft(screen.getByRole("textbox"), "Keep this draft");
     fireEvent.click(screen.getByRole("button", { name: "Rename conversation" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Conversation title" }), {
       target: { value: "Session title draft" },
@@ -305,16 +304,12 @@ describe("ConversationView", () => {
     expect(
       (screen.getByRole("textbox", { name: "Conversation title" }) as HTMLInputElement).value,
     ).toBe("Session title draft");
-    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(
-      "Keep this draft",
-    );
+    expect(draftOf(screen.getByRole("textbox", { name: "Message" }))).toBe("Keep this draft");
     act(() => store.handleMessage({ kind: "snapshot", state: NAMED_SNAPSHOT }));
     expect(
       (screen.getByRole("textbox", { name: "Conversation title" }) as HTMLInputElement).value,
     ).toBe("Session title draft");
-    expect((screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe(
-      "Keep this draft",
-    );
+    expect(draftOf(screen.getByRole("textbox", { name: "Message" }))).toBe("Keep this draft");
 
     act(() => store.handleMessage({ kind: "snapshot", state: BASE_SNAPSHOT }));
     act(() =>
@@ -326,7 +321,7 @@ describe("ConversationView", () => {
         },
       }),
     );
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("");
     expect(screen.queryByRole("textbox", { name: "Conversation title" })).toBeNull();
   });
 
@@ -339,7 +334,7 @@ describe("ConversationView", () => {
     });
     render(<ConversationView store={store} />);
     fireEvent.click(screen.getByRole("button", { name: "Attach analysis.ipynb" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Old draft" } });
+    typeDraft(screen.getByRole("textbox"), "Old draft");
     fireEvent.click(screen.getByTitle("Modes — click to enable"));
 
     act(() =>
@@ -352,7 +347,7 @@ describe("ConversationView", () => {
       }),
     );
 
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("");
     expect(screen.queryByRole("group", { name: "Modes" })).toBeNull();
     expect(screen.getByRole("button", { name: "Attach analysis.ipynb" })).toBeTruthy();
   });
@@ -619,9 +614,9 @@ describe("ConversationView", () => {
   test("restores composer focus and selection when the webview regains focus", () => {
     // Keep a selection in an unsent draft before the host refocuses the webview.
     renderView(BASE_SNAPSHOT);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
-    textarea.setSelectionRange(5, 9, "backward");
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
+    selectDraft(textarea, 9, 5);
 
     // A layout transition can return focus to the document instead of its input.
     act(() => textarea.blur());
@@ -629,10 +624,8 @@ describe("ConversationView", () => {
 
     // Typing must resume at the same selection without discarding the draft.
     expect(document.activeElement).toBe(textarea);
-    expect(textarea.value).toBe("Keep this draft");
-    expect(textarea.selectionStart).toBe(5);
-    expect(textarea.selectionEnd).toBe(9);
-    expect(textarea.selectionDirection).toBe("backward");
+    expect(draftOf(textarea)).toBe("Keep this draft");
+    expect(selectionOf(textarea)).toEqual([9, 5]);
   });
 
   test("restores the last focused control instead of always focusing the composer", () => {
@@ -652,7 +645,7 @@ describe("ConversationView", () => {
   test("does not discard selected text when the webview regains focus", () => {
     // Select visible text after leaving the composer.
     renderView(BASE_SNAPSHOT);
-    act(() => (screen.getByRole("textbox") as HTMLTextAreaElement).blur());
+    act(() => screen.getByRole("textbox").blur());
     const range = document.createRange();
     range.selectNodeContents(screen.getByText("Untitled"));
     const selection = window.getSelection()!;
@@ -681,7 +674,7 @@ describe("ConversationView", () => {
       },
     });
     const view = render(<ConversationView store={store} />);
-    const composer = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+    const composer = screen.getByRole("textbox", { name: "Message" });
     const requestInput = view.container.querySelector<HTMLTextAreaElement>(
       '[data-omp-request-id="input-1"] textarea',
     )!;
@@ -689,7 +682,7 @@ describe("ConversationView", () => {
     requestInput.scrollIntoView = () => {
       scrolledToRequest = true;
     };
-    fireEvent.change(composer, { target: { value: "Keep composer draft" } });
+    typeDraft(composer, "Keep composer draft");
     fireEvent.change(requestInput, { target: { value: "Keep request draft" } });
 
     // Focus each live request's first answer control without recreating its state.
@@ -709,7 +702,7 @@ describe("ConversationView", () => {
     // A request that settled before the click lands at the composer without losing its draft.
     act(() => store.handleMessage({ kind: "reveal", requestId: "settled-1" }));
     await waitFor(() => expect(document.activeElement).toBe(composer));
-    expect(composer.value).toBe("Keep composer draft");
+    expect(draftOf(composer)).toBe("Keep composer draft");
   });
 
   test("a request that arrives takes focus from an empty composer but not from a draft", () => {
@@ -731,8 +724,8 @@ describe("ConversationView", () => {
 
     // A composer with a draft keeps focus, so typing is never redirected into the request.
     const second = renderView();
-    const composer = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
-    fireEvent.change(composer, { target: { value: "half-written" } });
+    const composer = screen.getByRole("textbox", { name: "Message" });
+    typeDraft(composer, "half-written");
     act(() => composer.focus());
     act(() => second.store.handleMessage(pick));
     expect(document.activeElement).toBe(composer);
@@ -887,8 +880,8 @@ describe("ConversationView", () => {
       };
       store.handleMessage({ kind: "snapshot", state: conversation });
       render(<ConversationView store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      fireEvent.change(textarea, { target: { value: "Keep my unsent draft" } });
+      const textarea = screen.getByRole("textbox");
+      typeDraft(textarea, "Keep my unsent draft");
       const processExit = { code: 17, stderrTail: "<script>failure</script>\nCLI stopped" };
 
       // A stale streaming flag must not leave a working Stop or queued-steer action.
@@ -924,8 +917,8 @@ describe("ConversationView", () => {
       expect(banner.textContent).toContain(processExit.stderrTail);
       expect(banner.querySelector("script")).toBeNull();
       expect(screen.getByText("Keep our conversation")).toBeTruthy();
-      expect(textarea.value).toBe("Keep my unsent draft");
-      expect(textarea.readOnly).toBe(true);
+      expect(draftOf(textarea)).toBe("Keep my unsent draft");
+      expect(isReadOnly(textarea)).toBe(true);
       expect(screen.queryByRole("button", { name: /stop generating/i })).toBeNull();
       const send = screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement;
       expect(send.disabled).toBe(true);
@@ -938,9 +931,9 @@ describe("ConversationView", () => {
       fireEvent.keyDown(textarea, { key: "Escape" });
       fireEvent.click(screen.getByRole("button", { name: "Steer now" }));
       expect(intents).toEqual([]);
-      expect(textarea.value).toBe("Keep my unsent draft");
-      fireEvent.change(textarea, { target: { value: "Edited while disconnected" } });
-      expect(textarea.value).toBe("Keep my unsent draft");
+      expect(draftOf(textarea)).toBe("Keep my unsent draft");
+      typeDraft(textarea, "Edited while disconnected");
+      expect(draftOf(textarea)).toBe("Keep my unsent draft");
 
       // Restart is a separate manual action; it never submits or discards the draft.
       fireEvent.click(screen.getByRole("button", { name: "Restart omp" }));
@@ -948,7 +941,7 @@ describe("ConversationView", () => {
       expect(screen.getByRole("alert")).toBe(banner);
       act(() => store.handleMessage({ kind: "snapshot", state: conversation }));
       expect(screen.queryByRole("alert")).toBeNull();
-      expect(textarea.value).toBe("Keep my unsent draft");
+      expect(draftOf(textarea)).toBe("Keep my unsent draft");
       expect(screen.getByText("Keep our conversation")).toBeTruthy();
       fireEvent.keyDown(textarea, { key: "Enter" });
       expect(intents.at(-1)).toEqual({
@@ -966,8 +959,8 @@ describe("ConversationView", () => {
     store.sendIntent = recordNonFocusIntents(intents);
     store.handleMessage({ kind: "snapshot", state: NAMED_SNAPSHOT });
     render(<ConversationView store={store} />);
-    const textarea = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Do not send" } });
+    const textarea = screen.getByRole("textbox", { name: "Message" });
+    typeDraft(textarea, "Do not send");
     act(() =>
       store.handleMessage({ kind: "delta", delta: { kind: "connectionState", value: "dead" } }),
     );
@@ -975,7 +968,7 @@ describe("ConversationView", () => {
     fireEvent.keyDown(textarea, { key: "Enter" });
     fireEvent.keyDown(textarea, { key: "Enter", metaKey: true });
     expect(intents).toEqual([]);
-    expect(textarea.value).toBe("Do not send");
+    expect(draftOf(textarea)).toBe("Do not send");
   });
 
   test("an uncertain session change offers restart without allowing another prompt", () => {
@@ -985,8 +978,8 @@ describe("ConversationView", () => {
     store.sendIntent = recordNonFocusIntents(intents);
     store.handleMessage({ kind: "snapshot", state: NAMED_SNAPSHOT });
     render(<ConversationView store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
 
     // The banner must explain an uncertain session rather than report a process crash.
     act(() =>
@@ -1007,7 +1000,7 @@ describe("ConversationView", () => {
     expect(intents).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Restart omp" }));
     expect(intents).toEqual([{ kind: "runHostCommand", command: "restartCli" }]);
-    expect(textarea.value).toBe("Keep this draft");
+    expect(draftOf(textarea)).toBe("Keep this draft");
 
     // Reattaching preserves the explanation; only a ready replacement enables sending.
     const disconnected = structuredClone(store.getSnapshot()!);
@@ -1028,8 +1021,8 @@ describe("ConversationView", () => {
     });
     render(<ConversationView store={store} />);
     const row = document.querySelector(".omp-active-file-row") as HTMLDivElement;
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
 
     // An attachable tab reserves the row; a non-attachable tab collapses the empty row.
     act(() =>
@@ -1046,7 +1039,7 @@ describe("ConversationView", () => {
       }),
     );
     expect(row.hidden).toBe(true);
-    expect(textarea.value).toBe("Keep this draft");
+    expect(draftOf(textarea)).toBe("Keep this draft");
 
     // Switching back to a file tab restores the same row without resetting the draft.
     act(() =>
@@ -1057,11 +1050,12 @@ describe("ConversationView", () => {
     );
     expect(row.hidden).toBe(false);
     expect(screen.getByRole("button", { name: "Attach README.md" })).toBeTruthy();
-    expect(textarea.value).toBe("Keep this draft");
+    expect(draftOf(textarea)).toBe("Keep this draft");
   });
-  test("refreshes the active Markdown file icon after the manifest loads", async () => {
+  test("refreshes the file icons in view after the manifest loads", async () => {
     // Render an active Markdown file with remote icons.
     const store = new HostStore();
+    store.validateMentionPaths = async (paths) => paths;
     store.handleMessage({
       kind: "snapshot",
       state: { ...BASE_SNAPSHOT, activeFile: "docs/readme.md", isActiveTabAttachable: true },
@@ -1071,8 +1065,8 @@ describe("ConversationView", () => {
       collapseThinking: true,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
-      toolOutputPreviewLines: 1,
-      toolInputPreviewLines: 1,
+      toolOutputPreviewLines: 5,
+      toolInputPreviewLines: 5,
       showStatusLine: true,
       showTips: true,
       showDictation: false,
@@ -1082,16 +1076,28 @@ describe("ConversationView", () => {
     const originalFetch = globalThis.fetch;
     const originalSettings = window.__OMP_SETTINGS__;
     window.__OMP_SETTINGS__ = settings;
-    globalThis.fetch = (async () =>
-      new Response(
+    const manifestReady = Promise.withResolvers<void>();
+    globalThis.fetch = (async () => {
+      await manifestReady.promise;
+
+      return new Response(
         JSON.stringify({
           fileNames: {},
           fileExtensions: { md: "markdown" },
         }),
-      )) as unknown as typeof fetch;
+      );
+    }) as unknown as typeof fetch;
 
     try {
       render(<ConversationView store={store} settings={settings} />);
+
+      // A file named in the draft is drawn before the icons are known.
+      const box = screen.getByRole("textbox");
+      const draftIcon = () => box.querySelector(".omp-mention img")?.getAttribute("src");
+      typeDraft(box, "see @docs/readme.md now");
+      await waitFor(() => expect(draftIcon()).toBe("https://icons.example/file.svg"));
+      manifestReady.resolve();
+      await waitFor(() => expect(draftIcon()).toBe("https://icons.example/markdown.svg"));
 
       await waitFor(() =>
         expect(document.querySelector(".omp-active-file img")?.getAttribute("src")).toBe(
@@ -1164,8 +1170,8 @@ describe("ConversationView", () => {
       },
     });
     render(<ConversationView store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
 
     // Editor context must not replace message descendants and discard browser-local state.
     for (const [text, file] of [
@@ -1188,13 +1194,13 @@ describe("ConversationView", () => {
       });
 
       expect(range.startContainer.isConnected).toBe(true);
-      expect(textarea.value).toBe("Keep this draft");
+      expect(draftOf(textarea)).toBe("Keep this draft");
       expect(screen.getByRole("button", { name: `Attach ${file}` })).toBeTruthy();
       selection.removeAllRanges();
     }
   });
 
-  test("text-only streaming updates leave composer and header inputs untouched", () => {
+  test("text-only streaming updates leave composer and header inputs untouched", async () => {
     // Stable session accessors reveal visits without replacing real components.
     let modelReads = 0;
     let contextReads = 0;
@@ -1230,8 +1236,10 @@ describe("ConversationView", () => {
       state: { ...NAMED_SNAPSHOT, sessionState, isStreaming: true, streamingMessage },
     });
     render(<ConversationView store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
+
+    // Both accessors have been read by the first render.
     expect(modelReads).toBeGreaterThan(0);
     expect(contextReads).toBeGreaterThan(0);
     const readsBefore = { model: modelReads, context: contextReads };
@@ -1249,9 +1257,9 @@ describe("ConversationView", () => {
       );
     }
 
-    // The transcript advances without visiting the controls or losing their draft.
-    expect(screen.getByText("A live response completed")).toBeTruthy();
-    expect(textarea.value).toBe("Keep this draft");
+    // The transcript types the reply out without visiting the controls or losing their draft.
+    expect(await screen.findByText("A live response completed")).toBeTruthy();
+    expect(draftOf(textarea)).toBe("Keep this draft");
     expect(modelReads).toBe(readsBefore.model);
     expect(contextReads).toBe(readsBefore.context);
   });
@@ -1329,7 +1337,7 @@ describe("ConversationView", () => {
       });
     });
 
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("@src/x.ts ");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("@src/x.ts ");
   });
 
   test("a pushed selection chip lands with its line range", () => {
@@ -1343,7 +1351,7 @@ describe("ConversationView", () => {
       });
     });
 
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("@a.ts:L1-L3 ");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("@a.ts:L1-L3 ");
   });
 });
 
@@ -1693,18 +1701,14 @@ test("/resume in the composer opens the focused session picker and resumes from 
 
   // The first Enter accepts /resume from the completion palette; the second submits it,
   // which clears the draft and asks for sessions instead of prompting omp.
-  const input = document.querySelector<HTMLTextAreaElement>(".omp-composer-input")!;
+  const input = document.querySelector<HTMLElement>(".omp-composer-input")!;
   input.focus();
-  fireEvent.change(input, { target: { value: "/res" } });
+  typeDraft(input, "/res");
   expect(screen.getByRole("option", { name: /resume/ })).toBeTruthy();
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(input.value).toBe("/resume");
-  // Let the palette restore the caret after its pick, as it does before a person presses Enter again.
-  const frame = Promise.withResolvers<void>();
-  requestAnimationFrame(() => frame.resolve());
-  await act(() => frame.promise);
+  expect(draftOf(input)).toBe("/resume");
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(input.value).toBe("");
+  expect(draftOf(input)).toBe("");
   const request = intents.at(-1);
   if (request?.kind !== "requestSessions") {
     throw new Error("Expected requestSessions intent");
@@ -1844,7 +1848,7 @@ test("shows a failure when loading context stats rejects", async () => {
   expect(screen.getByText("Couldn’t load stats.")).toBeTruthy();
 });
 
-test("puts context usage in the dock and opens its stats", () => {
+test("shows context usage on the composer's top edge and opens its stats", () => {
   // Render a session with context usage.
   const store = new HostStore();
   const { container } = render(<ConversationView store={store} />);
@@ -1861,10 +1865,16 @@ test("puts context usage in the dock and opens its stats", () => {
     });
   });
 
-  const ring = container.querySelector(".omp-dock-bar .omp-context-ring");
-  expect(ring).toBeTruthy();
+  // The bar fills to the reported share, and the figure names it with the window size.
+  const meter = container.querySelector<HTMLElement>(".omp-context-meter");
+  expect(meter?.style.getPropertyValue("--omp-context-used")).toBe("25%");
+  const figure = screen.getByRole("button", { name: /tokens used/i });
+  expect(figure.textContent).toBe("25% / 200K");
 
-  fireEvent.click(screen.getByRole("button", { name: /tokens used/i }));
+  // The reader opens the figure.
+  fireEvent.click(figure);
+
+  // The stats dialog shows.
   expect(screen.getByRole("dialog", { name: "Context usage" })).toBeTruthy();
 });
 

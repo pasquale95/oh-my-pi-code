@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +20,9 @@ const TOKEN = "s3cret-token";
 // `run` with the `run.out` text and exit code from `run.code`, and `create` with `create.out`.
 // A `run.sleep` file makes `run` hang; a `create.sleep` file makes `create` take a moment. `rm`
 // answers with the `rm.err` text and exit code from `rm.code`, and `ps` with `ps.out`, `ps.err` and `ps.code`.
+// Without arguments it does nothing.
 const FAKE_RUNTIME = (dir: string) => `#!/bin/sh
+if [ $# = 0 ]; then exit; fi
 DIR='${dir}'
 printf '%s\\n' "$@" > "$DIR/argv.$1"
 env > "$DIR/env.$1"
@@ -60,8 +62,10 @@ beforeEach(() => {
   debug = [];
   writeFileSync(join(dir, "runtime.sh"), FAKE_RUNTIME(dir));
   chmodSync(join(dir, "runtime.sh"), 0o755);
-  writeFileSync(join(dir, "run.out"), "omp/19.8.14\n");
+  writeFileSync(join(dir, "run.out"), "omp/19.8.15\n");
   writeFileSync(join(dir, "create.out"), "cid123\n");
+  // macOS can hold back a new executable for seconds on its first run, so take that run here.
+  execFileSync(join(dir, "runtime.sh"));
 });
 
 afterEach(() => {
@@ -106,7 +110,7 @@ describe("version check", () => {
     const launch = await launcher().launch(request());
 
     expect(lines("argv.run")).toEqual(["run", "--rm", "omp:test", "--version"]);
-    expect(launch.spec.version).toBe("19.8.14");
+    expect(launch.spec.version).toBe("19.8.15");
   });
 
   test("creates a container for an older omp and reports its version", async () => {
@@ -263,7 +267,7 @@ describe("create", () => {
       args: ["start", "-ai", "cid123"],
       cwd: "/work/app",
       env: {},
-      version: "19.8.14",
+      version: "19.8.15",
     });
   });
 

@@ -44,22 +44,6 @@ export function isAnyTopicRunning(topics: readonly BtwTopic[]): boolean {
   return topics.some(isTopicRunning);
 }
 
-// Code is matched first so only prose gets its inject tags escaped.
-const CODE_OR_INJECT_TAG = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)|<(\/?inject)>/g;
-
-/**
- * Keeps `<inject>` steering tags literal: the markdown renderer would otherwise drop the
- * unknown tag and let it swallow the markdown after it, so the block would not read as plain text.
- *
- * @param answer the answer text as omp sent it
- * @returns the text with each `<inject>` and `</inject>` outside code escaped for markdown
- */
-function keepInjectTags(answer: string): string {
-  return answer.replace(CODE_OR_INJECT_TAG, (match, code: string | undefined, tag: string) =>
-    code ? match : `\\<${tag}>`,
-  );
-}
-
 /**
  * Turns one side-question turn into the two messages the transcript components render:
  * the question, with its images, and the answer so far.
@@ -81,7 +65,7 @@ export function turnMessages(turn: BtwTurn): {
     },
     assistant: {
       role: "assistant",
-      content: turn.answer ? [{ type: "text", text: keepInjectTags(turn.answer) }] : [],
+      content: turn.answer ? [{ type: "text", text: turn.answer }] : [],
       model: "",
       usage: {
         input: 0,

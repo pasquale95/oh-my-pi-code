@@ -179,9 +179,18 @@ export function useNativeToolView({
 
     // Let omp render complete rich output; one outer preview owns its height and disclosure.
     let frame = 0;
+    let isOutdated = false;
+    const card = host.closest("details") ?? host;
     const updateOutput = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // A card in a turn the browser skips waits until it is near the screen: reading its layout
+        // would draw that whole turn. A folded card is not skipped, because its heading shows.
+        isOutdated = !card.checkVisibility({ contentVisibilityAuto: true });
+        if (isOutdated) {
+          return;
+        }
+
         // omp's renderer builds its own markdown, so its images need the same
         // rewrite the transcript applies; thumbnails are embedded and unaffected.
         linkExternalImages(element);
@@ -191,7 +200,7 @@ export function useNativeToolView({
           // Show the compact highlighted input in IN, replacing it only when it changed.
           const input = inputMainRef.current;
           if (input) {
-            const preview = toolInputPreview(element, name, dataRef.current.args);
+            const preview = toolInputPreview(element, name);
             highlightToolInput(preview, name, dataRef.current.args);
             if (!input.firstChild?.isEqualNode(preview)) {
               input.replaceChildren(preview);
@@ -248,9 +257,20 @@ export function useNativeToolView({
     const outputObserver = new ResizeObserver(updateOutput);
     outputObserver.observe(element);
     // The heading's chip row also narrows while the card is closed and its output is not drawn.
+    // The heading itself tells when a hidden card shows again, as its chip row may still be empty.
     if (metadataRef.current) {
       outputObserver.observe(metadataRef.current);
+      outputObserver.observe(metadataRef.current.parentElement!);
     }
+
+    // Catch up on what changed while the browser skipped the card's turn.
+    const turn = host.closest(".omp-turn");
+    const catchUp = () => {
+      if (isOutdated) {
+        updateOutput();
+      }
+    };
+    turn?.addEventListener("contentvisibilityautostatechange", catchUp);
 
     // Native output rerenders asynchronously; classify its invocation decorations before measuring it.
     const contentObserver = new MutationObserver(updateOutput);
@@ -262,6 +282,7 @@ export function useNativeToolView({
       host.removeEventListener("load", imageStateChanged, true);
       host.removeEventListener("error", imageStateChanged, true);
       host.removeEventListener("click", openImage, true);
+      turn?.removeEventListener("contentvisibilityautostatechange", catchUp);
       contentObserver.disconnect();
       outputObserver.disconnect();
       cancelAnimationFrame(frame);

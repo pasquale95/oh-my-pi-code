@@ -460,7 +460,7 @@ describe("DockBar", () => {
     );
 
     // Inspect cached usage without enabling controls that send changes.
-    fireEvent.click(screen.getByRole("button", { name: "50K of 200K tokens used" }));
+    fireEvent.click(screen.getByRole("button", { name: /50K of 200K tokens used/ }));
     expect(screen.getByRole("dialog", { name: "Context usage" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Modes" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /GPT-5.6 Fast/ })).toBeDisabled();

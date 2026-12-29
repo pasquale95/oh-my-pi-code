@@ -102,14 +102,14 @@ export function modeToggleDefs(): ReadonlyArray<{
       id: "advisor",
       label: l10n.t("Advisor"),
       description: l10n.t("A second model reviews each turn and injects notes."),
-      icon: "comment-discussion",
+      icon: "eye",
       command: "advisor",
     },
     {
       id: "fast",
       label: l10n.t("Fast"),
       description: l10n.t("Requests the provider's priority/speed service tier."),
-      icon: "zap",
+      icon: "rocket",
       command: "fast",
     },
     {

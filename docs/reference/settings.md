@@ -48,9 +48,9 @@ These settings change how the conversation looks and tune the message box. They 
 | **Collapse long thinking** | `true` | Show long thinking in a short window with an expand button.<br>`omp.transcript.collapseLongThinking` |
 | **Thinking preview lines** | `5` | Lines a collapsed thinking block shows.<br>`omp.transcript.thinkingPreviewLines` |
 | **Collapse tool input** | `true` | Shorten a tool's input to a preview with an expand button.<br>`omp.transcript.collapseToolInput` |
-| **Tool input preview lines** | `1` | Lines a collapsed tool input shows.<br>`omp.transcript.toolInputPreviewLines` |
+| **Tool input preview lines** | `5` | Lines a collapsed tool input shows before it scrolls.<br>`omp.transcript.toolInputPreviewLines` |
 | **Collapse tool output** | `true` | Shorten a tool's output to a preview with an expand button.<br>`omp.transcript.collapseToolOutput` |
-| **Tool output preview lines** | `1` | Lines a collapsed tool output shows.<br>`omp.transcript.toolOutputPreviewLines` |
+| **Tool output preview lines** | `5` | Lines a collapsed tool output shows before it scrolls.<br>`omp.transcript.toolOutputPreviewLines` |
 | **Auto-expand running tool output** | `false` | Expand tool output while the tool runs, then return to the normal preview.<br>`omp.transcript.autoExpandToolOutput` |
 | **Result limit** | `500` | Most files offered when you type ++at++.<br>`omp.mentions.maxResults` |
 | **Show status line** | `true` | Show the status messages that omp extensions display in the terminal, below the message box. Hover over a message to read text that does not fit.<br>`omp.statusLine.enabled` |

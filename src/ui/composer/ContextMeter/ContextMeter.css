@@ -1,0 +1,201 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The meter lies on the straight part of the composer's top edge, a small gap after
+   the outline of each corner. The dock row around it is not positioned, so it is
+   placed against .omp-composer. It is taller than the line it draws, so the line is
+   easy to point at. */
+.omp-context-meter {
+  --omp-context-line: var(--omp-input-border);
+  /* The colors of running work, which every theme can read on its background. */
+  --omp-context-color: linear-gradient(90deg, var(--omp-running-from), var(--omp-running-to));
+  --omp-context-gap: var(--omp-accent-start);
+  container-type: inline-size;
+  position: absolute;
+  top: -4px;
+  left: calc(var(--omp-r-dock) + 2 * var(--omp-s1));
+  right: calc(var(--omp-r-dock) + 2 * var(--omp-s1));
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-description-fg);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* While the outline is lit, the free part of the line is a clearer gray, so only the filled part
+   has color. */
+.omp-composer:is(:not([data-idle]):focus-within, [data-dictating]) .omp-context-meter {
+  --omp-context-line: color-mix(in srgb, var(--omp-description-fg) 40%, var(--omp-input-bg));
+}
+
+/* As thin as the outline at rest, and thicker around its middle while pointed at. */
+.omp-context-track {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--omp-context-line);
+  transition: scale 120ms ease-out;
+}
+
+.omp-context-meter:is(:hover, :focus-visible, [aria-expanded="true"]) .omp-context-track {
+  scale: 1 3;
+}
+
+.omp-context-fill {
+  display: block;
+  width: var(--omp-context-used);
+  height: 100%;
+  background: var(--omp-context-color);
+  transition: width 300ms ease-out;
+}
+
+/* The composer's glow above the bar: in the colors of the bar over its filled part, and none over
+   the free part. In the gap at both ends it meets the glow of the corners in the accent, which
+   runs out before a part of the line without color. It fades like the composer's own shadow. */
+.omp-context-meter::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: calc(-1 * var(--omp-s1));
+  right: calc(-1 * var(--omp-s1));
+  height: 11px;
+  padding-inline: var(--omp-s1);
+  background:
+    var(--omp-context-color) 0 0 / var(--omp-context-used) 100% no-repeat content-box,
+    linear-gradient(to right, var(--omp-accent-start), var(--omp-context-gap)) 0 0 / var(--omp-s1)
+      100% no-repeat,
+    linear-gradient(to left, var(--omp-accent-start), transparent) 100% 0 / var(--omp-s1) 100%
+      no-repeat;
+  mask-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 24%),
+    rgb(0 0 0 / 16%) 2px,
+    rgb(0 0 0 / 9%) 4px,
+    rgb(0 0 0 / 4%) 6px,
+    rgb(0 0 0 / 1.6%) 8px,
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 150ms ease-out,
+    background-size 300ms ease-out;
+}
+
+.omp-composer:not([data-idle], [data-dictating]):focus-within .omp-context-meter::before {
+  opacity: 1;
+}
+
+/* Without a filled part, the glow runs out on the left as it does on the right. */
+.omp-context-meter[data-empty="true"] {
+  --omp-context-gap: transparent;
+}
+
+/* High contrast has no glow. */
+:is(.vscode-high-contrast, .vscode-high-contrast-light) .omp-context-meter::before {
+  display: none;
+}
+
+/* A mark is a tick across the line with its icon standing on it. */
+.omp-context-mark {
+  position: absolute;
+  top: 1px;
+  width: 1px;
+  height: 6px;
+  background: currentColor;
+}
+
+.omp-context-mark .codicon {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 50%;
+  translate: -50% 0;
+  /* The space around the icon makes it easier to point at. */
+  padding: 3px 1px 1px;
+  font-size: 11px;
+}
+
+/* The mark under the pointer stands out from the other, which is close to it on a large window. */
+.omp-context-meter:has(.omp-context-mark:hover) .omp-context-mark:not(:hover) {
+  opacity: 0.5;
+}
+
+/* On a large window the two marks are close, so a narrow line keeps only the icon of the second. */
+@container (max-width: 380px) {
+  .omp-context-mark[data-kind="prepare"] .codicon {
+    display: none;
+  }
+}
+
+/* The size of the window would run into the last mark on a narrow line. The tooltip still has it. */
+@container (max-width: 560px) {
+  .omp-context-mark ~ .omp-context-figure .omp-context-window {
+    display: none;
+  }
+}
+
+/* The figure stands above the right end of the line. */
+.omp-context-figure {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 4px + var(--omp-s1));
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--omp-operation-line-height);
+  white-space: nowrap;
+}
+
+.omp-context-meter:is(:hover, [aria-expanded="true"]) {
+  color: var(--omp-fg);
+}
+
+.omp-context-meter[data-hot="true"] {
+  --omp-context-color: linear-gradient(var(--omp-warning-fg), var(--omp-warning-fg));
+  color: var(--omp-warning-fg);
+}
+
+.omp-context-meter:focus-visible {
+  outline: 1px solid var(--omp-focus-border);
+}
+
+/* The composer keeps one line free above it for the figure. The activity row uses the
+   same line, so nothing moves when the agent starts or stops. Its text ends before the marks of a
+   large window and before the figure. */
+.omp-composer:has(.omp-context-meter) {
+  margin-top: calc(var(--omp-operation-line-height) + var(--omp-s1));
+}
+
+.omp-activity:has(+ .omp-composer .omp-context-meter) {
+  margin-bottom: calc(-1 * var(--omp-operation-line-height));
+  padding-right: max(8em, 36%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-context-track,
+  .omp-context-fill,
+  .omp-context-meter::before {
+    transition: none;
+  }
+}
+
+/* Forced colors replace every other background, which would hide the line. */
+@media (forced-colors: active) {
+  .omp-context-meter::before {
+    display: none;
+  }
+
+  .omp-context-track {
+    background: GrayText;
+  }
+
+  .omp-context-meter .omp-context-fill {
+    background: Highlight;
+  }
+}

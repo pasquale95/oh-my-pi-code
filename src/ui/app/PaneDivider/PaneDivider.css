@@ -16,6 +16,22 @@
   outline: none;
 }
 
+/* A divider on the move cannot be grabbed. */
+.omp-panes[data-motion] .omp-pane-divider {
+  pointer-events: none;
+}
+
+/* A new divider starts on the edge its pane slides in from; the inline place needs the override. */
+@starting-style {
+  .omp-pane-divider[data-direction="right"] {
+    left: var(--omp-divider-start) !important;
+  }
+
+  .omp-pane-divider[data-direction="down"] {
+    top: var(--omp-divider-start) !important;
+  }
+}
+
 .omp-pane-divider[data-direction="right"] {
   width: 5px;
   transform: translateX(-50%);

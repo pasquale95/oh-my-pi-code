@@ -33,13 +33,16 @@ export function useFocusRestoration(): void {
       }
     };
 
-    // Restores focus only when no control or selected text already owns it.
+    // Restores focus only when no control or selected text already owns it. The message box keeps
+    // its own selection without focus, and gets it back together with the focus.
     const restoreFocus = (): void => {
+      const selection = window.getSelection();
       if (
         pane.focused() &&
         isEmpty(document.activeElement) &&
-        window.getSelection()?.isCollapsed !== false &&
-        lastFocused?.isConnected
+        lastFocused?.isConnected &&
+        (selection?.isCollapsed !== false ||
+          (lastFocused.contains(selection.anchorNode) && lastFocused.contains(selection.focusNode)))
       ) {
         lastFocused.focus({ preventScroll: true });
       }

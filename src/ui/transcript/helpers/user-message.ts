@@ -10,8 +10,15 @@ import {
   type TokenizerThis,
   type Tokens,
 } from "@oh-my-pi/pi-utils/marked";
-import { ISSUE_REFERENCE } from "../../composer/helpers/composer-highlights";
 import { matchMention, mentionFilePath } from "../../composer/helpers/highlight-mentions";
+import { referenceElement } from "../../composer/helpers/reference-element";
+import {
+  fileReference,
+  ISSUE_BOUNDARY,
+  ISSUE_REFERENCE,
+  issueReference,
+  type Reference,
+} from "../../composer/helpers/references";
 import { rawHtmlText, renderMarkdown } from "../rendering/markdown";
 
 /**
@@ -46,16 +53,6 @@ function htmlBlockLength(src: string): number {
   const editorTag = src.search(EDITOR_TAG_LINE_RE);
 
   return editorTag >= 0 && editorTag < end ? editorTag : end;
-}
-
-/**
- * Escapes text for a double-quoted HTML attribute value.
- *
- * @param value the text to escape
- * @returns the escaped attribute value
- */
-function escapeAttr(value: string): string {
-  return escapeHtml(value).replace(/"/g, "&quot;");
 }
 
 /**
@@ -117,28 +114,26 @@ function tagReference(tag: IdeTag): string {
   return tag.kind === "openedFile" ? tag.body.trim() : tag.file;
 }
 
+/** Reserves the place of a reference in the rendered HTML; its element is put there after sanitizing. */
+type PlaceReference = (reference: Reference) => string;
+
 /**
- * Renders one editor-context tag as inline content: a clickable file
- * chip (data-mention, so the delegated openFile handler picks it up,
- * with the range's start line baked in as `#N`) followed by the tag
- * body — the snippet as inline code, a diagnostic summary as dim note.
- * An unconfirmed file keeps its label but gets no chip.
+ * Renders one editor-context tag as inline content: a file reference with the
+ * tag's lines, followed by the tag body — the snippet as inline code, a
+ * diagnostic summary as dim note. An unconfirmed file stays text.
  *
  * @param tag the extracted tag
- * @param confirmed whether the tag's file is a confirmed file
+ * @param files the confirmed files of the message
+ * @param place reserves the reference's place
  * @returns the inline HTML for the tag
  */
-function ideTagHtml(tag: IdeTag, confirmed: boolean): string {
-  // The mention label carries the first line when a range is present, so a
-  // selection reads as file#12 rather than a bare filename.
+function ideTagHtml(tag: IdeTag, files: ReadonlySet<string>, place: PlaceReference): string {
+  // The range reads and opens like the same mention typed by hand.
   const file = tagReference(tag);
-  const startLine = /^(?:L(\d+))/.exec(tag.range ?? "")?.[1];
-  const mention = startLine ? `${file}#${startLine}` : file;
-  const rangeLabel = tag.range ? `:${tag.range}` : "";
-  const label = `@${escapeHtml(file)}${escapeHtml(rangeLabel)}`;
-  const chip = confirmed
-    ? `<span class="omp-mention" data-mention="${escapeAttr(mention)}">${label}</span>`
-    : label;
+  const mention = tag.range ? `${file}:${tag.range}` : file;
+  const chip = files.has(file)
+    ? place(fileReference(`@${mention}`, mention, files))
+    : `@${escapeHtml(mention)}`;
 
   // Selections keep their snippet inline; diagnostics keep only the note text.
   const body =
@@ -158,33 +153,38 @@ function ideTagHtml(tag: IdeTag, confirmed: boolean): string {
  * keep their literal text.
  *
  * @param accept whether a reference counts as a confirmed file; others stay prose
- * @param command the `/command` omp ran for this message, highlighted at its first prose occurrence
+ * @param files the confirmed files of the message, needed only to render
+ * @param place reserves a reference's place in the output, needed only to render
+ * @param command the command omp ran for this message, shown at its first prose occurrence
  * @returns the extension for one lexer
  */
 function userMessageExtension(
   accept: (reference: string) => boolean,
-  command?: string,
+  files: ReadonlySet<string> = NO_PATHS,
+  place: PlaceReference = ({ source }) => escapeHtml(source),
+  command?: Reference,
 ): MarkedExtension {
   // Struck-through text is lexed as a new source, which hides the `~` before its first character.
   let strikethroughDepth = 0;
   const renderTag = (token: Tokens.Generic): string => {
     const tag = token.tag as IdeTag;
     // An opened-file tag is the auto-attached file's carrier: its card is the display.
-    return tag.kind === "openedFile" ? "" : ideTagHtml(tag, accept(tagReference(tag)));
+    return tag.kind === "openedFile" ? "" : ideTagHtml(tag, files, place);
   };
   let commandShown = false;
 
   /**
-   * Tells whether the lexer's current position starts a whitespace-delimited word.
+   * Tells whether the lexer's current position starts a word.
    *
    * @param lexer the tokenizer context exposing the lexed source
    * @param src the source remaining at the current position
-   * @returns true at the start of the text or after whitespace, outside a strikethrough's first character
+   * @param boundary the characters a word may follow; whitespace by default
+   * @returns true at the start of the text or after a boundary, outside a strikethrough's first character
    */
-  const startsWord = (lexer: TokenizerThis, src: string): boolean => {
+  const startsWord = (lexer: TokenizerThis, src: string, boundary = /\s/): boolean => {
     const previous = lexer.source?.[(lexer.end ?? 0) - src.length - 1];
 
-    return previous === undefined ? strikethroughDepth === 0 : /\s/.test(previous);
+    return previous === undefined ? strikethroughDepth === 0 : boundary.test(previous);
   };
   const extensions: TokenizerAndRendererExtension[] = [
     {
@@ -209,8 +209,7 @@ function userMessageExtension(
 
         return { type: "mention", raw: match.raw, path: match.path };
       },
-      renderer: (token) =>
-        `<span class="omp-mention" data-mention="${escapeAttr(token.path)}">${escapeHtml(token.raw)}</span>`,
+      renderer: (token) => place(fileReference(token.raw, token.path, files)),
     },
     {
       name: "ideTagBlock",
@@ -269,7 +268,7 @@ function userMessageExtension(
       },
       renderer: renderTag,
     },
-    // Issue and pull request references look as they did in the input; nothing is looked up.
+    // Issue and pull request references are recognized by their text; nothing is looked up.
     {
       name: "issueReference",
       level: "inline",
@@ -281,26 +280,27 @@ function userMessageExtension(
       tokenizer(this: TokenizerThis, src) {
         const match = ISSUE_REFERENCE_HERE.exec(src);
 
-        return match && startsWord(this, src)
+        return match && startsWord(this, src, ISSUE_BOUNDARY)
           ? { type: "issueReference", raw: match[0] }
           : undefined;
       },
-      renderer: (token) => `<span class="omp-mention">${escapeHtml(token.raw)}</span>`,
+      renderer: (token) => place(issueReference(token.raw)),
     },
   ];
 
-  // Only the one command omp ran is highlighted, as a whole word.
+  // Only the one command omp ran is shown as one, as a whole word.
   if (command) {
+    const { source } = command;
     extensions.push({
       name: "command",
       level: "inline",
       start: (src) => {
-        const index = src.indexOf(command, 1);
+        const index = src.indexOf(source, 1);
 
         return index < 0 ? undefined : index;
       },
       tokenizer(this: TokenizerThis, src) {
-        if (commandShown || !src.startsWith(command) || /\S/.test(src[command.length] ?? " ")) {
+        if (commandShown || !src.startsWith(source) || /\S/.test(src[source.length] ?? " ")) {
           return undefined;
         }
         if (!startsWord(this, src)) {
@@ -308,9 +308,9 @@ function userMessageExtension(
         }
         commandShown = true;
 
-        return { type: "command", raw: command };
+        return { type: "command", raw: source };
       },
-      renderer: (token) => `<span class="omp-mention">${escapeHtml(token.raw)}</span>`,
+      renderer: () => place(command),
     });
   }
 
@@ -359,28 +359,52 @@ interface SanitizedHtml {
 }
 
 /**
- * Builds sanitized HTML for a user message, rendering confirmed mentions and
- * editor context tags as chips without leaking the prompt's pseudo-XML into
- * the display, and highlighting the command omp ran and issue references.
- * Code blocks and code spans are never rewritten.
+ * Builds sanitized HTML for a user message, showing confirmed files, issues,
+ * pull requests and the command omp ran as an icon and a short name, and editor
+ * context tags without the prompt's pseudo-XML. Code blocks and code spans are
+ * never rewritten.
  *
  * @param text the user message source
  * @param confirmedPaths files known to exist, as listed by `candidateMentionPaths`; none by default
- * @param command the `/command` omp ran for this message, if any
+ * @param command the command omp ran for this message, if any
  * @returns sanitized HTML for React's innerHTML prop
  */
 export function userMessageHtml(
   text: string,
   confirmedPaths: ReadonlySet<string> = NO_PATHS,
-  command?: string,
+  command?: Reference,
 ): SanitizedHtml {
+  // Each reference leaves a numbered placeholder. A message cannot forge one, because its own HTML shows as text.
+  const references: Reference[] = [];
+  const place: PlaceReference = (reference) =>
+    `<span data-reference="${references.push(reference) - 1}"></span>`;
+
   // Typed newlines are intentional, so each one renders as a line break.
-  return {
-    __html: renderMarkdown(text, {
-      breaks: true,
-      extension: userMessageExtension((reference) => confirmedPaths.has(reference), command),
-    }),
-  };
+  const html = renderMarkdown(text, {
+    breaks: true,
+    extension: userMessageExtension(
+      (reference) => confirmedPaths.has(reference),
+      confirmedPaths,
+      place,
+      command,
+    ),
+  });
+  if (references.length === 0) {
+    return { __html: html };
+  }
+
+  // The sanitizer allows no images from the extension, so the elements go in after it. One inside a
+  // link the user wrote stays text, because the link already has its own target.
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const slot of template.content.querySelectorAll<HTMLElement>("[data-reference]")) {
+    const reference = references[Number(slot.dataset.reference)];
+    if (reference) {
+      slot.replaceWith(referenceElement(reference, !slot.closest("a")));
+    }
+  }
+
+  return { __html: template.innerHTML };
 }
 
 /**
@@ -433,25 +457,27 @@ export function candidateMentionPaths(text: string): readonly string[] {
 }
 
 /**
- * Lists each distinct confirmed file referenced by a user message in display order.
+ * Lists each distinct confirmed file attached to a user message in display order. A file the
+ * text also mentions is left out, because the text already shows it.
  *
  * @param text the user message source
  * @param confirmedPaths files known to exist, as listed by `candidateMentionPaths`; none by default
- * @returns referenced paths without editor line-range suffixes
+ * @returns the attached paths
  */
 export function attachedFilePaths(
   text: string,
   confirmedPaths: ReadonlySet<string> = NO_PATHS,
 ): string[] {
-  const found = new Set<string>();
+  const attached = new Set<string>();
+  const mentioned = new Set<string>();
   for (const token of messageTokens(text, (reference) => confirmedPaths.has(reference))) {
     // Mention tokens only exist for confirmed files; editor tags check their own file.
     if (token.type === "mention") {
-      found.add(mentionFilePath(token.path));
+      mentioned.add(mentionFilePath(token.path));
     } else if (token.tag.kind === "openedFile" && confirmedPaths.has(tagReference(token.tag))) {
-      found.add(tagReference(token.tag));
+      attached.add(tagReference(token.tag));
     }
   }
 
-  return [...found];
+  return [...attached].filter((path) => !mentioned.has(path));
 }

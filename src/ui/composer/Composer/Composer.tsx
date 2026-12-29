@@ -21,12 +21,13 @@ import { ChipAction } from "../ChipAction/ChipAction";
 import { CompletionPalette } from "../CompletionPalette/CompletionPalette";
 import { ComposerAttachments } from "../ComposerAttachments/ComposerAttachments";
 import { DockBar } from "../DockBar/DockBar";
-import { MentionTextarea } from "../MentionTextarea/MentionTextarea";
+import { MessageInput } from "../MessageInput/MessageInput";
 import { QueuedPrompts } from "../QueuedPrompts/QueuedPrompts";
 import { SessionTreePopover } from "../SessionTreePopover/SessionTreePopover";
 import { SideQuestionPopover } from "../SideQuestionPopover/SideQuestionPopover";
 import { continueList } from "../helpers/continue-list";
 import { withExtensionCommands } from "../helpers/extension-commands";
+import type { MessageInputHandle } from "../helpers/message-editor";
 import { useCompletionPalette } from "../hooks/use-completion-palette";
 import { useComposerDraft } from "../hooks/use-composer-draft";
 import { usePromptHistory } from "../hooks/use-prompt-history";
@@ -90,42 +91,6 @@ function selectTarget(snapshot: HostSnapshot | undefined): SubagentTarget | unde
  */
 function selectSubagentQueue(snapshot: HostSnapshot | undefined): readonly string[] {
   return snapshot?.subagentView?.queue ?? EMPTY_SUBAGENT_QUEUE;
-}
-
-/**
- * Continues a markdown list at the caret as one browser edit, so the draft
- * updates through the normal change event and one undo reverts it. When the
- * browser rejects the edit, the selection goes back to where the user left it.
- *
- * @param textarea the composer's text box
- * @returns the caret after the edit, or undefined when the native newline should run
- */
-function continueListInTextarea(textarea: HTMLTextAreaElement): number | undefined {
-  // Work out the edit; no list at the caret means a plain newline.
-  const { selectionStart, selectionEnd, selectionDirection } = textarea;
-  const edit = continueList(textarea.value, selectionStart, selectionEnd);
-  if (!edit) {
-    return undefined;
-  }
-
-  // Replace the whole changed span through the browser, so its undo history records it.
-  // An empty replacement uses "delete" so browsers that ignore an empty insertText still clear the span.
-  textarea.setSelectionRange(edit.from, edit.to);
-  const applied =
-    edit.insert === ""
-      ? document.execCommand("delete")
-      : document.execCommand("insertText", false, edit.insert);
-  if (!applied) {
-    // Put the selection back, so the native newline lands at the caret instead of over the span.
-    textarea.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
-
-    return undefined;
-  }
-
-  // The edit leaves the caret at the span's end; move it into the new item.
-  textarea.setSelectionRange(edit.caret, edit.caret);
-
-  return edit.caret;
 }
 
 /**
@@ -200,12 +165,13 @@ export const Composer = memo(function Composer({
   // Opening or leaving a subagent holds every action until the new conversation is on screen.
   const isNavigating = useSyncExternalStore(store.subscribe, store.isNavigating);
   // Connect the draft, palette and side questions through the single input and text state.
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const side = useSideQuestion(store, textareaRef);
+  const inputRef = useRef<MessageInputHandle>(null);
+  const side = useSideQuestion(store, inputRef);
   const { topicId, isTopicMode } = side;
   const restore = snapshot?.composerRestore;
   const draft = useComposerDraft(
     store,
+    inputRef,
     isConnected,
     // An empty Enter must not turn a queued message into the loop prompt by accident.
     isLoopWaiting ? EMPTY_QUEUE : pendingQueue,
@@ -279,7 +245,7 @@ export const Composer = memo(function Composer({
       return;
     }
     store.sendIntent({ kind: dictationAction === "stop" ? "stopDictation" : "startDictation" });
-    textareaRef.current?.focus();
+    inputRef.current?.focus();
   };
   const runDictationRef = useRef(runDictation);
   runDictationRef.current = runDictation;
@@ -290,14 +256,13 @@ export const Composer = memo(function Composer({
     availableCommands,
     draft.text,
     draft.setText,
-    textareaRef,
+    inputRef,
     subagentId === undefined,
   );
   const onHistoryKeyDown = usePromptHistory(
     store,
     draft.text,
     draft.setText,
-    textareaRef,
     subagentId === undefined && !isTopicMode,
   );
   const unavailableModeToggles = useMemo((): readonly ModeToggleId[] => {
@@ -342,7 +307,7 @@ export const Composer = memo(function Composer({
     // Local model selection reuses the dollar trigger and preserves attachments.
     if (result === "modelPicker") {
       palette.applyText("$", 1);
-      textareaRef.current?.focus();
+      inputRef.current?.focus();
       return;
     }
 
@@ -376,7 +341,7 @@ export const Composer = memo(function Composer({
   };
 
   // Palette keys take precedence over submitting or aborting the turn.
-  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     // Leave keys to the IME while it composes, so Enter accepts a candidate instead of sending.
     if (event.nativeEvent.isComposing) {
       return;
@@ -414,7 +379,7 @@ export const Composer = memo(function Composer({
     if (onHistoryKeyDown(event)) {
       return;
     }
-    // Shift+Enter continues a markdown list; without one, the native newline runs.
+    // Shift+Enter continues a markdown list; without one, the message box adds a plain newline.
     if (
       event.key === "Enter" &&
       event.shiftKey &&
@@ -422,13 +387,12 @@ export const Composer = memo(function Composer({
       !event.altKey &&
       !event.metaKey
     ) {
-      const caret = continueListInTextarea(event.currentTarget);
-      if (caret !== undefined) {
+      const input = inputRef.current;
+      const { text, from, to } = input?.read() ?? { text: "", from: 0, to: 0 };
+      const edit = continueList(text, from, to);
+      if (edit) {
         event.preventDefault();
-        // The palette restores its caret after paint and re-detects triggers, so it needs the new one.
-        if (!isTopicMode) {
-          palette.applyText(event.currentTarget.value, caret);
-        }
+        input?.edit(edit);
       }
 
       return;
@@ -459,7 +423,7 @@ export const Composer = memo(function Composer({
         for (const path of paths) {
           draft.attachFile(path);
         }
-        textareaRef.current?.focus();
+        inputRef.current?.focus();
       },
       () => {},
     );
@@ -520,7 +484,7 @@ export const Composer = memo(function Composer({
             images={draft.images}
             onAttach={(path) => {
               draft.attachFile(path);
-              textareaRef.current?.focus();
+              inputRef.current?.focus();
             }}
             onRemoveFile={draft.removeFile}
             onRemoveImage={draft.removeImage}
@@ -552,7 +516,7 @@ export const Composer = memo(function Composer({
         />
       ) : null}
       {!isReadOnly && !isTopicMode ? <CompletionPalette palette={palette} /> : null}
-      <MentionTextarea
+      <MessageInput
         text={dictationState === undefined ? draft.text : (dictation?.text ?? "")}
         readOnly={isReadOnly}
         placeholder={
@@ -572,7 +536,7 @@ export const Composer = memo(function Composer({
                         ? l10n.t("The loop repeats your next prompt")
                         : undefined
         }
-        textareaRef={textareaRef}
+        inputRef={inputRef}
         store={store}
         commands={subagentId === undefined && !isTopicMode ? availableCommands : EMPTY_COMMANDS}
         trigger={isReadOnly || isTopicMode ? undefined : palette.trigger}

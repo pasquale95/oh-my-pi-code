@@ -5,6 +5,7 @@ import * as l10n from "@vscode/l10n";
 import {
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -104,8 +105,11 @@ export function PaneDivider({
       className="omp-pane-divider"
       data-direction={direction}
       data-dragging={isDragging}
-      style={
-        isVertical
+      style={{
+        ...({
+          "--omp-divider-start": `${(isVertical ? rect.x + rect.w : rect.y + rect.h) * 100}%`,
+        } as CSSProperties),
+        ...(isVertical
           ? {
               left: `${(rect.x + rect.w * ratio) * 100}%`,
               top: `${rect.y * 100}%`,
@@ -115,8 +119,8 @@ export function PaneDivider({
               top: `${(rect.y + rect.h * ratio) * 100}%`,
               left: `${rect.x * 100}%`,
               width: `${rect.w * 100}%`,
-            }
-      }
+            }),
+      }}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         if (event.button !== 0) {

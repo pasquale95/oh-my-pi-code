@@ -6,7 +6,7 @@ import {
   RpcFrameEncoder,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-frame";
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeLogger } from "../../test/fakes/logger";
@@ -42,14 +42,15 @@ afterEach(() => {
   }
 });
 
+// The shell reads the script as a plain file: macOS can hold back a new executable for seconds
+// on its first run, which is longer than these tests wait.
 function makeFakeOmpScript(script: string): CliSpec {
   const dir = mkdtempSync(join(tmpdir(), "omp-transport-fake-"));
   tempDirs.push(dir);
   const binPath = join(dir, "fake-omp.sh");
   writeFileSync(binPath, script);
-  chmodSync(binPath, 0o755);
 
-  return { command: binPath, args: [], cwd: dir, env: {}, version: "18.0.3" };
+  return { command: "/bin/sh", args: [binPath], cwd: dir, env: {}, version: "18.0.3" };
 }
 
 function encodedChunks(frame: object): string {
@@ -93,9 +94,9 @@ describe("StdioAgentTransportAdapter", () => {
   });
 
   test("terminates on newline-free overflow and ignores output during shutdown", async () => {
-    // The child emits a valid frame on termination to expose processing after failure.
+    // The child emits a valid frame once its input ends, to expose processing after failure.
     const spec = makeFakeOmpScript(
-      `#!/bin/sh\ntrap 'echo "\\n{\\"type\\":\\"notice\\",\\"message\\":\\"late\\"}"; exit 0' TERM\nprintf '%s' '${"x".repeat(MAX_RPC_FRAME_BYTES)}'\nwhile true; do sleep 0.05; done\n`,
+      `#!/bin/sh\nprintf '%s' '${"x".repeat(MAX_RPC_FRAME_BYTES)}'\ncat >/dev/null\nprintf '\\n%s\\n' '{"type":"notice","message":"late"}'\n`,
     );
     const errors: string[] = [];
     const logger = fakeLogger();
@@ -352,7 +353,8 @@ describe("StdioAgentTransportAdapter", () => {
   });
 
   test("stops the CLI when a chunk sequence is invalid", async () => {
-    // Set up a sequence that skips a chunk before two valid frames arrive
+    // Set up a sequence that skips a chunk before two valid frames arrive, from a child that
+    // exits once its input ends
     const chunks = chunkLines({ type: "notice", message: "x".repeat(1_100_000) });
     const laterFrames = [
       JSON.stringify({ type: "agent_start" }),
@@ -361,7 +363,7 @@ describe("StdioAgentTransportAdapter", () => {
       .map((line) => `${line}\n`)
       .join("");
     const spec = makeFakeOmpScript(
-      `#!/bin/sh\ncat <<'EOF'\n${chunks[0]}${chunks[2]}${laterFrames}EOF\nsleep 5\n`,
+      `#!/bin/sh\ncat <<'EOF'\n${chunks[0]}${chunks[2]}${laterFrames}EOF\ncat >/dev/null\n`,
     );
     const errors: string[] = [];
     const logger = fakeLogger();

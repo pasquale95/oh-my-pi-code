@@ -18,8 +18,8 @@
 
 /* The cyan end fades into light backgrounds, so light and high-contrast themes
    paint pi in their own focus color instead. */
-.vscode-light :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end),
-.vscode-high-contrast :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
+:is(.vscode-light, .vscode-high-contrast, .vscode-high-contrast-light)
+  :is(.omp-walking-pi-accent-start, .omp-walking-pi-accent-end) {
   stop-color: var(--omp-focus-border);
 }
 

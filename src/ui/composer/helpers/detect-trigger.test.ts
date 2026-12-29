@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { describe, expect, test } from "bun:test";
-import { applyTrigger, detectTrigger } from "./detect-trigger";
+import { detectTrigger } from "./detect-trigger";
 
 describe("detectTrigger — mentions", () => {
   test("detects an active @ trigger with an empty query right after typing @", () => {
@@ -191,40 +191,5 @@ describe("detectTrigger — no active trigger", () => {
 
   test("cursor at position 0", () => {
     expect(detectTrigger("@foo", 0)).toBeUndefined();
-  });
-});
-
-describe("applyTrigger", () => {
-  test("replaces a mention trigger span with the chosen path, cursor lands right after it", () => {
-    const text = "look at @src/ex";
-    const trigger = detectTrigger(text, text.length);
-    if (!trigger) {
-      throw new Error("expected a trigger");
-    }
-    const result = applyTrigger(text, trigger, "@src/extension.ts");
-    expect(result.text).toBe("look at @src/extension.ts");
-    expect(result.cursor).toBe(result.text.length);
-  });
-
-  test("preserves text after the trigger span", () => {
-    const text = "look at @src/ex for details";
-    const cursor = text.indexOf(" for");
-    const trigger = detectTrigger(text, cursor);
-    if (!trigger) {
-      throw new Error("expected a trigger");
-    }
-    const result = applyTrigger(text, trigger, "@src/extension.ts");
-    expect(result.text).toBe("look at @src/extension.ts for details");
-  });
-
-  test("replaces a slash trigger span with the chosen command", () => {
-    const text = "/comp";
-    const trigger = detectTrigger(text, text.length);
-    if (!trigger) {
-      throw new Error("expected a trigger");
-    }
-    const result = applyTrigger(text, trigger, "/compact");
-    expect(result.text).toBe("/compact");
-    expect(result.cursor).toBe(8);
   });
 });

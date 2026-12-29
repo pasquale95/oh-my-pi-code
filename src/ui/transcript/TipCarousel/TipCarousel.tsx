@@ -4,15 +4,11 @@
 import * as l10n from "@vscode/l10n";
 import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
 import { selectContainerToggle } from "../../app/helpers/container-toggle";
-import { ContextRingGlyph } from "../../components/ContextRingGlyph/ContextRingGlyph";
 import { Icon } from "../../components/Icon/Icon";
 import { isMacPlatform } from "../../helpers/platform";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
 import { applicableTips, TIP_KIND_ICONS, type Tip, type TipToken } from "../helpers/tips";
-
-/** How full the sample context ring in a tip looks. */
-const SAMPLE_CONTEXT_PERCENT = 60;
 
 /** The words a screen reader says for each key symbol or arrow. */
 const KEY_NAMES: ReadonlyArray<readonly [string, string]> = [
@@ -42,12 +38,6 @@ function TokenView({ token }: { token: TipToken }): ReactNode {
       return (
         <span className="omp-tip-control">
           <Icon name={token.name} />
-        </span>
-      );
-    case "ring":
-      return (
-        <span className="omp-tip-control">
-          <ContextRingGlyph percent={SAMPLE_CONTEXT_PERCENT} />
         </span>
       );
     case "key":

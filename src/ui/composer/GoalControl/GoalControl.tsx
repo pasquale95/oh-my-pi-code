@@ -6,10 +6,9 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { isTokenBudget, type Goal } from "../../../protocol/goal";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
+import { formatDuration, formatTokens } from "../../helpers/format";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
 import { StatRow } from "../ContextStatsPopover/ContextStatsPopover";
-import { formatDuration } from "../hooks/use-loop-limit";
 
 // How many tokens one click on the budget's plus or minus button adds or removes.
 const BUDGET_STEP = 10_000;

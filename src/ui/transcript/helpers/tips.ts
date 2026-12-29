@@ -12,10 +12,6 @@ export type TipToken =
       name: string;
     }
   | {
-      // The context ring of the dock.
-      kind: "ring";
-    }
-  | {
       // A keyboard shortcut, spelled for macOS and for every other system.
       kind: "key";
       mac: string;
@@ -291,8 +287,10 @@ const TIPS: readonly Tip[] = [
     id: "context",
     kind: "click",
     text: () =>
-      l10n.t("After your first message, click {0} in the dock to see how full the context is."),
-    tokens: [{ kind: "ring" }],
+      l10n.t(
+        "After your first message, click the percentage above the message box to see how much context is left.",
+      ),
+    tokens: [],
   },
   {
     id: "model-modes",

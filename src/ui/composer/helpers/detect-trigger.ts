@@ -169,32 +169,3 @@ function activeIssue(upToCursor: string): Exclude<ComposerTrigger, undefined> | 
 
   return { kind: "issue", query, start: lastHash, end: upToCursor.length };
 }
-
-/** The text after a completion is applied, with the cursor resting at its end. */
-export interface TriggerReplacement {
-  // The draft's full text after applying the completion.
-  readonly text: string;
-  // Where the caret rests once the completion is applied.
-  readonly cursor: number;
-}
-
-/**
- * Applies a picked completion, replacing its trigger span (including leading
- * @, /, $ or #) with `replacement`, and returns new text and cursor.
- *
- * @param text the full composer text
- * @param trigger the active trigger span
- * @param replacement the completion text
- * @returns the updated text and cursor position
- */
-export function applyTrigger(
-  text: string,
-  trigger: Exclude<ComposerTrigger, undefined>,
-  replacement: string,
-): TriggerReplacement {
-  const before = text.slice(0, trigger.start);
-  const after = text.slice(trigger.end);
-  const newText = `${before}${replacement}${after}`;
-
-  return { text: newText, cursor: before.length + replacement.length };
-}

@@ -31,13 +31,15 @@ export function useRequestFocus(root: RefObject<HTMLElement | null>, selector: s
     const app = card.closest(".omp-app");
 
     // A text field with text in it means the user is mid-draft. Radios and checkboxes report a
-    // value of "on" even when nothing is typed, so only real text controls count.
+    // value of "on" even when nothing is typed, so only real text controls count. The message box
+    // is an editor without a value, and marks itself while it is empty.
     const active = document.activeElement;
-    const isTyping =
-      (active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLInputElement &&
-          (active.type === "text" || active.type === "search"))) &&
-      active.value !== "";
+    const isTextControl =
+      active instanceof HTMLTextAreaElement ||
+      (active instanceof HTMLInputElement && (active.type === "text" || active.type === "search"));
+    const isTyping = isTextControl
+      ? active.value !== ""
+      : active?.matches(".omp-composer-input:not([data-empty])") === true;
     if (!isTyping && pane.focused()) {
       card.querySelector<HTMLElement>(selector)?.focus();
     }

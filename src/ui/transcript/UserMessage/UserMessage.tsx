@@ -2,13 +2,14 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useMemo, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { ImageContent, RpcAvailableSlashCommand, WireMessage } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { ImageCard } from "../../components/ImageCard/ImageCard";
-import { commandSpan } from "../../composer/helpers/composer-highlights";
+import { FileIcon } from "../../composer/FileIcon/FileIcon";
+import { commandReference, fileReference, type Reference } from "../../composer/helpers/references";
 import { useValidatedMentions } from "../../composer/hooks/use-validated-mentions";
-import { fileIconUrl } from "../../helpers/file-icon";
+import { hasFileIcons } from "../../helpers/file-icon";
 import type { HostStore } from "../../state/store";
 import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
@@ -20,18 +21,16 @@ const NO_COMMANDS: readonly RpcAvailableSlashCommand[] = [];
 const subscribeNothing = (): (() => void) => () => {};
 
 /**
- * Renders the user bubble's text with `@`-mentions chip-ified and the
- * editor-context tags the composer bakes into prompts rendered as inline
- * content (a file chip plus the snippet as inline code) instead of raw
- * pseudo-XML — same wire text goes to the agent, this is display-only.
- * Markdown code remains literal; only confirmed prose references become
- * clickable chips, while the command omp ran and issue references are only
- * highlighted. Clicks are delegated through their file data attribute,
- * and a trailing `#N` opens the file at line N.
+ * Renders the user bubble's text. Confirmed files, issues, pull requests and
+ * the command omp ran show as an icon and a short name in the text, and the
+ * editor-context tags the composer bakes into prompts as a file and its snippet
+ * instead of raw pseudo-XML — same wire text goes to the agent, this is
+ * display-only. Markdown code remains literal. A click or Enter on a file is
+ * delegated through its data attribute, and a trailing `#N` opens it at line N.
  *
  * @param text the Markdown source
  * @param confirmedPaths file references confirmed by the host
- * @param command the `/command` omp ran for this message, if any
+ * @param command the command omp ran for this message, if any
  * @param onOpenFile called with the mention's path and optional line
  * @returns the rendered bubble body
  */
@@ -44,19 +43,20 @@ function UserBubble({
   text: string;
   onOpenFile?: (path: string, line?: number) => void;
   confirmedPaths: ReadonlySet<string>;
-  command?: string;
+  command?: Reference;
 }): ReactNode {
-  // A theme change renders again so code takes the new colors.
+  // A theme change renders again so code takes the new colors, and so does the icon theme once it loads.
   const syntaxThemeRevision = useSyntaxThemeRevision();
+  const iconsLoaded = hasFileIcons();
   const html = useMemo(
     () => userMessageHtml(text, confirmedPaths, command),
-    [text, confirmedPaths, command, syntaxThemeRevision],
+    [text, confirmedPaths, command, syntaxThemeRevision, iconsLoaded],
   );
-  const onClick = (event: MouseEvent<HTMLDivElement>) => {
+  const openMention = (element: EventTarget) => {
     if (!onOpenFile) {
       return;
     }
-    const target = (event.target as HTMLElement).closest("[data-mention]");
+    const target = (element as HTMLElement).closest("[data-mention]");
     const raw = target?.getAttribute("data-mention");
     if (!raw) {
       return;
@@ -83,28 +83,30 @@ function UserBubble({
   return (
     <div
       className="omp-bubble-body"
-      onClick={onOpenFile ? onClick : undefined}
+      onClick={(event) => openMention(event.target)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          openMention(event.target);
+        }
+      }}
       dangerouslySetInnerHTML={html}
     />
   );
 }
 
 /**
- * Files carried by a user prompt: every distinct file referenced by an
- * `@path` mention or an `<ide_opened_file>` tag in the message text,
- * rendered as cards above the bubble's text — Claude-style: quiet gray
- * rectangle, filename, hover highlights only the border, click opens the
- * file. Line-range suffixes (`:L2-L5`) don't make a different file. The
- * mention stays in the text — the cards are a summary, not a removal
- * affordance; opened-file tags are dropped from the text itself (the
- * card is their display). A card shows its filename when no other card in
- * the message shares it, and the full referenced path otherwise.
+ * Files attached to a user prompt: every distinct file of an
+ * `<ide_opened_file>` tag that the text does not mention itself, rendered as
+ * cards above the bubble's text — quiet gray rectangle, filename, hover
+ * highlights only the border, click opens the file. The tags are dropped from
+ * the text, so the card is their display. A card shows its filename when no
+ * other file in the message shares it, and the full path otherwise.
  *
  * @param text the bubble's raw text
  * @param onOpenFile called with the card's path on click
  * @param children image cards rendered ahead of the file cards, if any
  * @param confirmedPaths file references confirmed by the host
- * @returns the rendered cards row, or nothing when no file is referenced
+ * @returns the rendered cards row, or nothing when no file is attached
  */
 function AttachedFiles({
   text,
@@ -117,19 +119,7 @@ function AttachedFiles({
   children?: ReactNode;
   confirmedPaths: ReadonlySet<string>;
 }): ReactNode {
-  // Count filenames across the distinct references so only collisions show full paths.
-  const files = useMemo(() => {
-    const named = attachedFilePaths(text, confirmedPaths).map((path) => ({
-      path,
-      name: path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1),
-    }));
-    const counts = new Map<string, number>();
-    for (const { name } of named) {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-
-    return named.map(({ path, name }) => ({ path, label: counts.get(name) === 1 ? name : path }));
-  }, [text, confirmedPaths]);
+  const files = useMemo(() => attachedFilePaths(text, confirmedPaths), [text, confirmedPaths]);
   const hasChildren = Array.isArray(children) ? children.length > 0 : children != null;
   if (files.length === 0 && !hasChildren) {
     return null;
@@ -138,7 +128,7 @@ function AttachedFiles({
   return (
     <div className="omp-context-chips" aria-label={l10n.t("Attached files")}>
       {children}
-      {files.map(({ path, label }) => (
+      {files.map((path) => (
         <button
           type="button"
           className="omp-attach-card"
@@ -146,17 +136,10 @@ function AttachedFiles({
           title={path}
           onClick={() => onOpenFile?.(path)}
         >
-          {window.__OMP_SETTINGS__?.fileIconsBaseUri ? (
-            <img
-              className="omp-file-icon"
-              src={fileIconUrl(window.__OMP_SETTINGS__.fileIconsBaseUri, path)}
-              alt=""
-              aria-hidden
-            />
-          ) : (
-            <Icon name="file" />
-          )}
-          <span className="omp-attach-card-name">{label}</span>
+          <FileIcon path={path} />
+          <span className="omp-attach-card-name">
+            {fileReference(path, path, confirmedPaths).label}
+          </span>
         </button>
       ))}
     </div>
@@ -266,10 +249,7 @@ export function UserMessage({
     const snapshot = store?.getSnapshot();
     return snapshot?.subagentView ? NO_COMMANDS : (snapshot?.availableCommands ?? NO_COMMANDS);
   });
-  const command = useMemo(() => {
-    const span = commandSpan(text, commands);
-    return span && text.slice(span[0], span[1]);
-  }, [text, commands]);
+  const command = useMemo(() => commandReference(text, commands)?.reference, [text, commands]);
   const images =
     typeof message.content === "string"
       ? []

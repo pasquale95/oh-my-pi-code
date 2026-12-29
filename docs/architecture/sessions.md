@@ -147,7 +147,7 @@ sequenceDiagram
 | Local view state is only what the host does not need | A draft, an expanded card, a highlighted row. A sent prompt is echoed at once and replaced when the real entry arrives |
 | A turn counts as running if the CLI said a turn started or a message is still streaming | A view reloaded mid-turn shows Stop, not Send |
 
-**Coalescing.** The streaming message and the running tools (of the main session and of an open subagent) and each side-question topic can change once per token. The host keeps only the newest value and sends it about once per frame. A side-question topic is held per topic so one never replaces another. Any other delta first sends the held values, so the view never sees changes out of order.
+**Coalescing.** The streaming message and the running tools (of the main session and of an open subagent) and each side-question topic can change once per token, and a background job replaces its row with every piece of output. Replaced rows are held per row, so jobs that print at the same time never drop each other's output. The host keeps only the newest value and sends it about once per frame. A side-question topic is held per topic so one never replaces another. Any other delta first sends the held values, so the view never sees changes out of order.
 
 **Incremental CLI messages.** The CLI sends the full start and terminal assistant messages, with content increments and provider restart signals between them. The host rebuilds the live message before coalescing, and clears the previous attempt's preview when the provider restarts.
 

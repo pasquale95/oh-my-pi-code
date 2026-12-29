@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import type { BtwTopic, BtwTurn } from "../../../protocol/omp";
@@ -76,7 +76,8 @@ describe("SideQuestionPopover", () => {
     // An earlier answer carries a steering block and mentions the tag in code.
     const { view } = setup(
       topic({
-        answer: "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`",
+        answer:
+          "Do this:\n\n<inject>run the **tests**</inject>\n\nTag: `<inject>`\n\n<inject/>\nThen *check*.",
         followUps: [turn("and then?")],
       }),
     );
@@ -86,6 +87,8 @@ describe("SideQuestionPopover", () => {
     const answer = view.container.querySelector('[data-role="assistant"]');
     expect(answer?.querySelector("inject")).toBeNull();
     expect(answer?.textContent).toContain("<inject>run the tests</inject>");
+    expect(answer?.textContent).toContain("<inject/>\nThen check.");
+    expect(answer?.querySelector("em")?.textContent).toBe("check");
     expect(answer?.textContent).not.toContain("\\");
     expect(answer?.querySelector("code")?.textContent).toBe("<inject>");
   });
@@ -117,6 +120,19 @@ describe("SideQuestionPopover", () => {
     ]);
     expect(calls.close).toBe(0);
     expect(calls.sent).toBe(1);
+  });
+
+  test("an empty steering block offers the latest question itself", () => {
+    // The follow-up was an instruction, so its answer passes it on word for word.
+    const { view } = setup(
+      topic({ followUps: [turn("Use tabs, not spaces", { answer: "On it.\n\n<inject/>" })] }),
+    );
+
+    // The card shows that follow-up, not the opening question, and it can be sent.
+    expect(view.container.querySelector(".omp-side-question-inject-text")?.textContent).toBe(
+      "Use tabs, not spaces",
+    );
+    expect(screen.getByRole("button", { name: "Send to agent" })).toBeTruthy();
   });
 
   test("a steering prompt that is a slash command shows but cannot be sent", () => {
@@ -168,6 +184,33 @@ describe("SideQuestionPopover", () => {
     const idle = setup(topic({ followUps: [turn("and at sunset?")] }));
     expect(idle.view.container.querySelector(".omp-activity")).toBeNull();
     expect(idle.view.container.querySelector("[data-activity]")).toBeNull();
+  });
+
+  test("a new answer is typed out even when it arrives whole, one already there is not", async () => {
+    // Open a topic that waits for its follow-up; the first answer shows at once.
+    const asked = turn("and at sunset?", { status: "running", answer: "" });
+    const { view, store } = setup(topic({ followUps: [asked] }));
+    const texts = () =>
+      [...view.container.querySelectorAll('[data-role="assistant"] .omp-message-body')].map(
+        (body) => body.textContent,
+      );
+    expect(texts()[0]).toContain("answer to why is the sky blue?");
+
+    // The whole answer comes with the end of its turn, and is written to its end.
+    const answer = "Light crosses more air, so only red is left.";
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: {
+          kind: "btwTopic",
+          value: topic({ followUps: [{ ...asked, status: "complete", answer }] }),
+        },
+      }),
+    );
+
+    // It is not shown whole at once, but is typed to its end.
+    expect(texts()[1]).not.toContain(answer);
+    await waitFor(() => expect(texts()[1]).toContain(answer), { timeout: 3000 });
   });
 
   test("a failed turn shows its error text", () => {

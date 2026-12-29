@@ -1,0 +1,50 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* A file, issue, pull request or command named in the text, in the message box and in sent
+   messages. It reads as a word of the text in bold, after an icon whose color tells its kind. */
+.omp-mention,
+.omp-mention-text {
+  color: inherit;
+  font-weight: 600;
+}
+
+.omp-mention:is([data-kind="pr"], [data-kind="issue"]) > .codicon {
+  color: var(--omp-github-green);
+}
+
+.omp-mention[data-kind="skill"] > .codicon {
+  color: var(--omp-ref-skill);
+}
+
+.omp-mention[data-kind="command"] > .codicon {
+  color: var(--omp-ref-command);
+}
+
+/* The icon stands in the padding, so it stays with the first letters when a long name wraps,
+   never makes the line taller and is not underlined. */
+.omp-mention {
+  position: relative;
+  padding-left: 1.25em;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.omp-mention > :is(.codicon[class], .omp-file-icon) {
+  position: absolute;
+  top: 0.1em;
+  left: 0;
+  width: 1em;
+  height: 1em;
+  /* VS Code limits images to the box around them, which is very narrow when a name wraps. */
+  max-width: none;
+  max-height: none;
+  font-size: 1em;
+}
+
+:is(a.omp-mention, .omp-mention[data-mention]):hover {
+  cursor: pointer;
+  text-decoration: underline;
+}

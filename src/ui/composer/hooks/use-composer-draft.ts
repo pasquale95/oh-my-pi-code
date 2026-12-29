@@ -8,6 +8,7 @@ import {
   useState,
   type ClipboardEvent,
   type Dispatch,
+  type RefObject,
   type SetStateAction,
 } from "react";
 import type { ComposerRestore, QueuedPrompt } from "../../../protocol/host-state";
@@ -16,6 +17,7 @@ import type { HostStore } from "../../state/store";
 import { candidateMentionPaths } from "../../transcript/helpers/user-message";
 import { runExtensionCommand, type LocalPicker } from "../helpers/extension-commands";
 import { formatMention } from "../helpers/highlight-mentions";
+import type { MessageInputHandle } from "../helpers/message-editor";
 
 /**
  * Reads an image file as base64 content.
@@ -68,7 +70,7 @@ function withAttachedFiles(
  * The composer's draft state and the actions over it.
  */
 interface ComposerDraft {
-  // The draft's text, kept as the single source the textarea renders.
+  // The draft's text, kept as the single source the message box renders.
   readonly text: string;
   // Updates the draft's text.
   readonly setText: Dispatch<SetStateAction<string>>;
@@ -83,7 +85,7 @@ interface ComposerDraft {
   // Removes a pasted image by its position.
   readonly removeImage: (index: number) => void;
   // Routes a paste into an image attachment or normal text.
-  readonly onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+  readonly onPaste: (event: ClipboardEvent<HTMLElement>) => void;
   // Sends the draft or returns the local picker the composer must open.
   readonly send: (steer?: boolean) => boolean | LocalPicker;
 }
@@ -92,6 +94,7 @@ interface ComposerDraft {
  * Manages the composer draft, attachments and prompt submission.
  *
  * @param store the host store used for context and submission
+ * @param inputRef the message box that shows the draft
  * @param isConnected whether submissions are available
  * @param pendingQueue queued follow-ups eligible for steering
  * @param availableCommands the commands live in the palette, for deferring to a user's own command
@@ -103,6 +106,7 @@ interface ComposerDraft {
  */
 export function useComposerDraft(
   store: HostStore,
+  inputRef: RefObject<MessageInputHandle | null>,
   isConnected: boolean,
   pendingQueue: readonly QueuedPrompt[],
   availableCommands: readonly RpcAvailableSlashCommand[],
@@ -153,15 +157,31 @@ export function useComposerDraft(
 
   // Insert editor context in the same form as a typed mention. A side question takes none, so
   // while a topic is open it joins the main draft kept aside.
-  const insertMention = useCallback((mention: string) => {
-    const append = (previous: string) =>
-      previous && !/\s$/.test(previous) ? `${previous} ${mention} ` : `${previous}${mention} `;
-    if (scopeRef.current?.startsWith("btw:")) {
-      draftsByScope.current.set(undefined, append(draftsByScope.current.get(undefined) ?? ""));
-      return;
-    }
-    setText(append);
-  }, []);
+  const insertMention = useCallback(
+    (mention: string) => {
+      const append = (previous: string) =>
+        previous && !/\s$/.test(previous) ? `${previous} ${mention} ` : `${previous}${mention} `;
+      if (scopeRef.current?.startsWith("btw:")) {
+        draftsByScope.current.set(undefined, append(draftsByScope.current.get(undefined) ?? ""));
+        return;
+      }
+
+      // An edit of the message box can be undone. While it is hidden or read-only, only the draft changes.
+      const input = inputRef.current;
+      const shown = input?.read().text ?? "";
+      const next = append(shown);
+      const isShown = input?.edit({
+        from: shown.length,
+        to: shown.length,
+        insert: next.slice(shown.length),
+        caret: next.length,
+      });
+      if (!isShown) {
+        setText(append);
+      }
+    },
+    [inputRef],
+  );
 
   // A side question leaves its draft until omp accepts it, then clears it wherever it is kept now,
   // unless it was edited meanwhile.
@@ -200,7 +220,7 @@ export function useComposerDraft(
 
   // Read pasted images without inserting their clipboard filename.
   const onPaste = useCallback(
-    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    (event: ClipboardEvent<HTMLElement>) => {
       const file = Array.from(event.clipboardData?.items ?? [])
         .find((clipboardItem) => clipboardItem.type.startsWith("image/"))
         ?.getAsFile();

@@ -13,12 +13,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The wave separates operations, so the timeline does not run into it. */
-.omp-turn-flow > .omp-operation:has(+ .omp-mode-divider)::after,
-.omp-turn-flow > .omp-message-row:has(+ .omp-mode-divider) > .omp-operation:last-child::after {
-  display: none;
-}
-
 /* One wave period repeats as a mask, so the accent gradient shows through the line. */
 .omp-mode-divider::before,
 .omp-mode-divider::after {

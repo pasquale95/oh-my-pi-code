@@ -7,6 +7,7 @@ import type { WireMessage } from "../../../protocol/omp";
 import { contentToText } from "../helpers/content-to-text";
 import { handleMarkdownLink } from "../helpers/markdown-link";
 import { MarkdownBlock } from "../MarkdownBlock/MarkdownBlock";
+import { OperationIcon } from "../OperationIcon/OperationIcon";
 
 /**
  * Renders a reminder omp added to the conversation for the agent, always
@@ -31,7 +32,7 @@ export function DeveloperMessage({
       onClick={(event) => handleMarkdownLink(event, onOpenFile)}
     >
       <div className="omp-operation" data-omp-card-state="neutral">
-        <span className="omp-operation-dot" role="img" aria-label={l10n.t("Reminder")} />
+        <OperationIcon icon="info" label={l10n.t("Reminder")} />
         <details className="omp-tool-details">
           <summary className="omp-operation-heading">
             <span className="omp-thinking-label">{l10n.t("Reminder")}</span>

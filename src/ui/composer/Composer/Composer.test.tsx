@@ -6,6 +6,13 @@ import { describe, expect, test } from "bun:test";
 import { Profiler } from "react";
 import { btwTopic, readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import { model } from "../../../../test/fixtures/webview";
+import {
+  draftOf,
+  isReadOnly,
+  selectDraft,
+  selectionOf,
+  typeDraft,
+} from "../../../../test/message-input";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { BtwTopic, MessageEntry, UserMessage } from "../../../protocol/omp";
 import type { ConversationIntent, ModelSummary } from "../../../protocol/webview-messages";
@@ -73,107 +80,69 @@ describe("Composer integration", () => {
     expect(document.querySelector(".omp-agent-chip")).toBeNull();
 
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "  hello agent  " } });
+    typeDraft(textarea, "  hello agent  ");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "hello agent", images: undefined }]);
   });
 
-  test("keeps the draft and caret when the browser rejects a list continuation", () => {
-    // Stand in for a browser that refuses the edit, recording what it was asked to replace;
-    // happy-dom has no execCommand of its own.
-    const attempts: unknown[] = [];
-    document.execCommand = (command, _showUi, value) => {
-      const target = document.activeElement as HTMLTextAreaElement;
-      attempts.push([command, value, target.selectionStart, target.selectionEnd]);
+  test("continues a list as one undo step and deletes empty items", () => {
+    render(<Composer store={createStore()} />);
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "1. one\n2. two\n3. three", 6);
 
-      return false;
-    };
-    try {
-      render(<Composer store={createStore()} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      textarea.focus();
-      fireEvent.change(textarea, { target: { value: "1. one\n2. two\n3. three" } });
-      textarea.setSelectionRange(6, 6);
+    // Continuing an ordered list renumbers the items below and leaves the caret on the new one.
+    expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
+    expect(draftOf(textarea)).toBe("1. one\n2. \n3. two\n4. three");
+    expect(selectionOf(textarea)).toEqual([10, 10]);
 
-      // The edit covered the renumbering span, then the selection went back to the caret
-      // and the native newline stayed allowed.
-      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(true);
-      expect(attempts).toEqual([["insertText", "\n2. \n3. two\n4", 6, 15]]);
-      expect(textarea.value).toBe("1. one\n2. two\n3. three");
-      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([6, 6]);
-    } finally {
-      Reflect.deleteProperty(document, "execCommand");
-    }
+    // One undo takes the whole change back; redo brings it again.
+    fireEvent.keyDown(textarea, { key: "z", ctrlKey: true });
+    expect(draftOf(textarea)).toBe("1. one\n2. two\n3. three");
+    fireEvent.keyDown(textarea, { key: "y", ctrlKey: true });
+    expect(draftOf(textarea)).toBe("1. one\n2. \n3. two\n4. three");
+
+    // Shift+Enter on the empty item removes its marker.
+    selectDraft(textarea, 10);
+    expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
+    expect(draftOf(textarea)).toBe("1. one\n\n2. two\n3. three");
+    expect(selectionOf(textarea)).toEqual([7, 7]);
+
+    // An empty item at the end of a list leaves only its line break.
+    typeDraft(textarea, "- apple\n- ");
+    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+    expect(draftOf(textarea)).toBe("- apple\n");
+    expect(selectionOf(textarea)).toEqual([8, 8]);
   });
 
-  test("continues a list, restores the caret after paint, and deletes empty items", () => {
-    // Emulate the browser's execCommand behavior on a textarea, firing change and
-    // leaving the caret at the end of the replaced span before the caller moves it.
-    const commands: string[] = [];
-    const frames: FrameRequestCallback[] = [];
-    const originalRaf = window.requestAnimationFrame;
-    window.requestAnimationFrame = (callback) => {
-      frames.push(callback);
+  test("Shift+Enter outside a list adds a plain line break, also after an indented line", () => {
+    const store = createStore();
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "  indented");
 
-      return frames.length;
-    };
-    document.execCommand = (command, _showUi, value) => {
-      commands.push(command);
-      const target = document.activeElement as HTMLTextAreaElement;
-      const inserted = command === "delete" ? "" : (value ?? "");
-      const start = target.selectionStart;
-      const end = target.selectionEnd;
-      const nextValue = target.value.slice(0, start) + inserted + target.value.slice(end);
-      const endCaret = start + inserted.length;
-      target.value = nextValue;
-      target.setSelectionRange(endCaret, endCaret);
-      fireEvent.change(target, { target: { value: nextValue } });
+    fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
 
-      return true;
-    };
-    try {
-      render(<Composer store={createStore()} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      textarea.focus();
-      fireEvent.change(textarea, { target: { value: "1. one\n2. two\n3. three" } });
-      textarea.setSelectionRange(6, 6);
-      frames.length = 0;
+    expect(draftOf(textarea)).toBe("  indented\n");
+    expect(store.sentIntents).toEqual([]);
+  });
 
-      // Continuing an ordered list prevents the native newline, renumbers below,
-      // and keeps the caret on the new item after the palette's animation frames run.
-      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
-      for (const frame of frames) {
-        frame(0);
-      }
-      expect(textarea.value).toBe("1. one\n2. \n3. two\n4. three");
-      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([10, 10]);
+  test("Backspace after a picked file removes its space, then the file, without searching again", async () => {
+    // A finished file reference followed by the space the list adds.
+    render(<Composer store={createStore()} />);
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "see @src/app.ts ");
+    await act(async () => {});
 
-      // Pressing Shift+Enter again on the empty item deletes the marker via "delete".
-      frames.length = 0;
-      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
-      for (const frame of frames) {
-        frame(0);
-      }
-      expect(textarea.value).toBe("1. one\n\n2. two\n3. three");
-      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([7, 7]);
-      expect(commands).toEqual(["insertText", "insertText"]);
+    // Deleting the space leaves the file as it is, so Enter still sends instead of picking.
+    fireEvent.keyDown(textarea, { key: "Backspace" });
+    expect(draftOf(textarea)).toBe("see @src/app.ts");
+    expect(textarea.querySelector(".omp-mention")?.textContent).toBe("app.ts");
+    expect(document.querySelector(".omp-palette")).toBeNull();
 
-      // An empty item at the end of a list has an empty replacement and uses "delete".
-      fireEvent.change(textarea, { target: { value: "- apple\n- " } });
-      textarea.setSelectionRange(10, 10);
-      frames.length = 0;
-      expect(fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true })).toBe(false);
-      for (const frame of frames) {
-        frame(0);
-      }
-      expect(textarea.value).toBe("- apple\n");
-      expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([8, 8]);
-      expect(commands).toEqual(["insertText", "insertText", "delete"]);
-    } finally {
-      window.requestAnimationFrame = originalRaf;
-      Reflect.deleteProperty(document, "execCommand");
-    }
+    // The next one removes the whole reference.
+    fireEvent.keyDown(textarea, { key: "Backspace" });
+    expect(draftOf(textarea)).toBe("see ");
   });
 
   test.each([
@@ -192,23 +161,23 @@ describe("Composer integration", () => {
     // Render a connected composer and submit the command.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: text } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, text);
     // A command the palette lists keeps it open; Escape closes it so Enter submits.
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     // A handoff runs as a host command with its focus; omp reports a compaction through events.
     expect(store.sentIntents).toEqual([intent]);
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
   });
 
   test("a user's own command with an extension command's name goes to omp as a prompt", () => {
     // The live list carries a custom command named like an extension command.
     const store = createStore({ availableCommands: [{ name: "new", source: "custom" }] });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/new" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "/new");
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
@@ -227,10 +196,10 @@ describe("Composer integration", () => {
       await act(async () => {
         render(<Composer store={store} />);
       });
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
 
       // Open the same palette through its selector or either submission route.
-      fireEvent.change(textarea, { target: { value: route === "$" ? "$" : "/switch" } });
+      typeDraft(textarea, route === "$" ? "$" : "/switch");
       if (route === "command") {
         fireEvent.keyDown(textarea, { key: "Enter" });
         fireEvent.keyDown(textarea, { key: "Enter" });
@@ -244,7 +213,7 @@ describe("Composer integration", () => {
       expect(store.sentIntents).toEqual([
         { kind: "setModel", provider: "openai", modelId: "test-model" },
       ]);
-      expect(textarea.value).toBe("");
+      expect(draftOf(textarea)).toBe("");
     },
   );
 
@@ -257,8 +226,8 @@ describe("Composer integration", () => {
     const store = createStore({ sessionState: settledSession() });
     store.requestSessionTree = () => new Promise(() => {});
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: text } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, text);
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
@@ -266,7 +235,7 @@ describe("Composer integration", () => {
     const picker = screen.getByRole("dialog", { name: title });
     expect(picker.closest(".omp-composer")).not.toBeNull();
     expect(store.sentIntents).toEqual([]);
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
   });
 
   test("marks Cmd+Enter submissions as steers", () => {
@@ -275,7 +244,7 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
 
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "redirect now" } });
+    typeDraft(textarea, "redirect now");
     fireEvent.keyDown(textarea, { key: "Enter", metaKey: true });
 
     expect(store.sentIntents).toEqual([
@@ -288,7 +257,7 @@ describe("Composer integration", () => {
     const store = createStore();
     render(<Composer store={store} />);
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "plain send" } });
+    typeDraft(screen.getByRole("textbox"), "plain send");
     fireEvent.click(screen.getByRole("button", { name: /send/i }));
 
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "plain send", images: undefined }]);
@@ -305,7 +274,8 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
 
     // An empty Enter sends nothing.
-    const input = screen.getByPlaceholderText("The loop repeats your next prompt");
+    const input = screen.getByRole("textbox");
+    expect(input.getAttribute("aria-placeholder")).toBe("The loop repeats your next prompt");
     fireEvent.keyDown(input, { key: "Enter" });
     expect(store.sentIntents).toEqual([]);
 
@@ -357,7 +327,7 @@ describe("Composer integration", () => {
     const textarea = screen.getByRole("textbox");
 
     await act(async () => {
-      fireEvent.change(textarea, { target: { value: "@" } });
+      typeDraft(textarea, "@");
     });
     expect(screen.getByText("Couldn’t load files.")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Escape" });
@@ -372,7 +342,7 @@ describe("Composer integration", () => {
     const store = createStore({ isStreaming: true });
     render(<Composer store={store} />);
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "use /zzz" } });
+    typeDraft(textarea, "use /zzz");
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // The first Escape only leaves search mode; the second stops the turn.
@@ -387,17 +357,17 @@ describe("Composer integration", () => {
     const store = createStore({ availableCommands: [{ name: "cost", source: "builtin" }] });
     render(<Composer store={store} />);
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "/co" } });
+    typeDraft(textarea, "/co");
     fireEvent.keyDown(textarea, { key: "Escape" });
 
     // Finish and send the command while the palette stays closed.
-    fireEvent.change(textarea, { target: { value: "/cost" } });
+    typeDraft(textarea, "/cost");
     expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "/cost", images: undefined }]);
 
     // The same trigger at the same place in the new draft opens the palette again.
-    fireEvent.change(textarea, { target: { value: "/" } });
+    typeDraft(textarea, "/");
     expect(screen.getByRole("listbox")).toBeTruthy();
   });
 
@@ -408,7 +378,7 @@ describe("Composer integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Attach analysis.ipynb" }));
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "Explain this" } });
+    typeDraft(textarea, "Explain this");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     expect(store.sentIntents).toEqual([
@@ -432,7 +402,26 @@ describe("Composer integration", () => {
       });
     });
 
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("@sample.ts:L2-L5 ");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("@sample.ts:L2-L5 ");
+  });
+
+  test("undo takes back editor context added to a draft, and then what was typed before", () => {
+    const store = createStore();
+    render(<Composer store={store} />);
+    const box = screen.getByRole("textbox");
+    typeDraft(box, "look at");
+    act(() =>
+      store.handleMessage({
+        kind: "addContextChip",
+        chip: { kind: "openedFile", path: "sample.ts" },
+      }),
+    );
+    expect(draftOf(box)).toBe("look at @sample.ts ");
+
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(draftOf(box)).toBe("look at");
+    fireEvent.keyDown(box, { key: "z", ctrlKey: true });
+    expect(draftOf(box)).toBe("");
   });
 
   test("quotes pushed context chips with spaces and skips duplicate attachment tags", async () => {
@@ -449,8 +438,8 @@ describe("Composer integration", () => {
         chip: { kind: "selection", path, startLine: 2, endLine: 5 },
       });
     });
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    expect(textarea.value).toBe('@"/Users/First Last/repo-b/src/sample.ts:L2-L5" ');
+    const textarea = screen.getByRole("textbox");
+    expect(draftOf(textarea)).toBe('@"/Users/First Last/repo-b/src/sample.ts:L2-L5" ');
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     // The quoted selection mention already references the file, so no opened-file tag is appended.
@@ -485,7 +474,7 @@ describe("Composer integration", () => {
     };
     window.addEventListener("keydown", onKeyDown);
     try {
-      fireEvent.change(textarea, { target: { value: "line one" } });
+      typeDraft(textarea, "line one");
       fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
       fireEvent.keyDown(textarea, { key: "Escape" });
 
@@ -501,7 +490,7 @@ describe("Composer integration", () => {
     const store = createStore();
     render(<Composer store={store} />);
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "にほん" } });
+    typeDraft(textarea, "にほん");
 
     // Only the Enter after composition ends sends the prompt.
     fireEvent.keyDown(textarea, { key: "Enter", isComposing: true });
@@ -517,8 +506,8 @@ describe("Composer integration", () => {
     });
     render(<Composer store={store} />);
 
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/comp" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "/comp");
     let forwarded = 0;
     const onKeyDown = () => {
       forwarded++;
@@ -539,17 +528,17 @@ describe("Composer integration", () => {
     // Write a draft while connected, then lose the connection.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "send when ready" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "send when ready");
     act(() =>
       store.handleMessage({ kind: "delta", delta: { kind: "connectionState", value: "dead" } }),
     );
 
     // The draft stays, but edits, submissions and dock controls are blocked.
-    expect(textarea.readOnly).toBe(true);
-    fireEvent.change(textarea, { target: { value: "edited offline" } });
+    expect(isReadOnly(textarea)).toBe(true);
+    typeDraft(textarea, "edited offline");
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("send when ready");
+    expect(draftOf(textarea)).toBe("send when ready");
     expect(store.sentIntents).toEqual([]);
     expect(screen.getByRole("button", { name: "Modes" })).toBeDisabled();
 
@@ -557,7 +546,7 @@ describe("Composer integration", () => {
     act(() =>
       store.handleMessage({ kind: "delta", delta: { kind: "connectionState", value: "ready" } }),
     );
-    expect(textarea.readOnly).toBe(false);
+    expect(isReadOnly(textarea)).toBe(false);
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     expect(store.sentIntents).toEqual([
@@ -576,7 +565,7 @@ describe("Composer integration", () => {
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([]);
 
-    fireEvent.change(textarea, { target: { value: "hi" } });
+    typeDraft(textarea, "hi");
     expect(send).not.toBeDisabled();
   });
 
@@ -584,8 +573,8 @@ describe("Composer integration", () => {
     // Render a composer with an attachable active file.
     const store = createStore({ activeFile: "src/app.ts", isActiveTabAttachable: true });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
     fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
     expect(document.activeElement).toBe(textarea);
 
@@ -620,7 +609,7 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
     fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "explain `@src/app.ts`" } });
+    typeDraft(textarea, "explain `@src/app.ts`");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     // The explicit file still reaches the agent as context.
@@ -639,7 +628,7 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
     fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "look at @src/app.ts" } });
+    typeDraft(textarea, "look at @src/app.ts");
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
       { kind: "prompt", text: "look at @src/app.ts", images: undefined },
@@ -655,7 +644,7 @@ describe("Composer integration", () => {
         delta: { kind: "activeFile", value: "README.md", isActiveTabAttachable: true },
       });
     });
-    fireEvent.change(textarea, { target: { value: "/advisor" } });
+    typeDraft(textarea, "/advisor");
     fireEvent.keyDown(textarea, { key: "Enter" });
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
@@ -668,7 +657,7 @@ describe("Composer integration", () => {
     // Render a connected composer.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
     const image = new File(["image"], "Screenshot.png", { type: "image/png" });
     const event = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", {
@@ -677,8 +666,8 @@ describe("Composer integration", () => {
 
     expect(textarea.dispatchEvent(event)).toBe(false);
     await screen.findByRole("button", { name: "Remove image 1" });
-    expect(textarea.value).toBe("");
-    fireEvent.change(textarea, { target: { value: "Describe this" } });
+    expect(draftOf(textarea)).toBe("");
+    typeDraft(textarea, "Describe this");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     expect(store.sentIntents).toEqual([
@@ -694,7 +683,7 @@ describe("Composer integration", () => {
     // Paste an image into a connected composer.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
     const image = new File(["image"], "Screenshot.png", { type: "image/png" });
     const event = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", {
@@ -704,21 +693,21 @@ describe("Composer integration", () => {
     await screen.findByRole("button", { name: "Remove image 1" });
 
     // /hotkeys runs locally and clears only its own text.
-    fireEvent.change(textarea, { target: { value: "/hotkeys" } });
+    typeDraft(textarea, "/hotkeys");
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(screen.getByRole("button", { name: "Remove image 1" })).toBeTruthy();
 
     // /clear keeps the session, so it also clears only its own text.
-    fireEvent.change(textarea, { target: { value: "/clear" } });
+    typeDraft(textarea, "/clear");
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(screen.getByRole("button", { name: "Remove image 1" })).toBeTruthy();
 
     // The next message carries the image.
-    fireEvent.change(textarea, { target: { value: "Describe this" } });
+    typeDraft(textarea, "Describe this");
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
       { kind: "runHostCommand", command: "showHotkeys" },
@@ -759,7 +748,7 @@ describe("Composer integration", () => {
 
     // The picked files reach the agent as opened-file tags.
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "Read these" } });
+    typeDraft(textarea, "Read these");
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
       {
@@ -805,19 +794,19 @@ describe("Composer integration", () => {
     const view = render(<Composer store={store} />);
     expect(screen.queryByRole("textbox")).toBeNull();
     act(() => store.handleMessage({ kind: "snapshot", state: createStore().getSnapshot()! }));
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
     view.rerender(<Composer store={store} fileIconsRevision={1} />);
     expect(screen.getByRole("textbox")).toBe(textarea);
-    expect(textarea.value).toBe("Keep this draft");
+    expect(draftOf(textarea)).toBe("Keep this draft");
   });
 
   test("a session change makes the draft read-only and does not defer Enter", () => {
     // Keep an existing draft while session preparation temporarily blocks submissions.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Keep this draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Keep this draft");
     act(() =>
       store.handleMessage({
         kind: "delta",
@@ -826,10 +815,10 @@ describe("Composer integration", () => {
     );
 
     // Enter must neither send nor queue text while the input is read-only.
-    expect(textarea.readOnly).toBe(true);
+    expect(isReadOnly(textarea)).toBe(true);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([]);
-    expect(textarea.value).toBe("Keep this draft");
+    expect(draftOf(textarea)).toBe("Keep this draft");
 
     // A refused session change unlocks the draft without sending it automatically.
     act(() =>
@@ -838,8 +827,8 @@ describe("Composer integration", () => {
         delta: { kind: "connectionState", value: "ready" },
       }),
     );
-    expect(textarea.readOnly).toBe(false);
-    expect(textarea.value).toBe("Keep this draft");
+    expect(isReadOnly(textarea)).toBe(false);
+    expect(draftOf(textarea)).toBe("Keep this draft");
     expect(store.sentIntents).toEqual([]);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
@@ -863,7 +852,7 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
 
     // The selected message becomes the draft, with the images that survived.
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("continue from here");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("continue from here");
     expect(store.sentIntents).toContainEqual({
       kind: "composerRestoreApplied",
       sessionId: "child",
@@ -871,22 +860,22 @@ describe("Composer integration", () => {
     });
 
     // Editing afterwards must survive the acknowledgement round trip.
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "edited" } });
+    typeDraft(screen.getByRole("textbox"), "edited");
     act(() =>
       store.handleMessage({
         kind: "delta",
         delta: { kind: "composerRestore", value: undefined },
       }),
     );
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("edited");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("edited");
   });
 
   test("ignores another session's restoration without overwriting or acknowledging it", () => {
     // Keep the current session's draft before an unrelated restoration arrives.
     const store = createStore({ sessionState: settledSession() });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "Current session draft" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "Current session draft");
     const restore = {
       id: "other-session-draft",
       sessionId: "other",
@@ -898,7 +887,7 @@ describe("Composer integration", () => {
     act(() =>
       store.handleMessage({ kind: "delta", delta: { kind: "composerRestore", value: restore } }),
     );
-    expect(textarea.value).toBe("Current session draft");
+    expect(draftOf(textarea)).toBe("Current session draft");
     expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
     expect(store.sentIntents).toEqual([]);
 
@@ -909,7 +898,7 @@ describe("Composer integration", () => {
         delta: { kind: "sessionState", value: settledSession({ sessionId: "other" }) },
       }),
     );
-    expect(textarea.value).toBe("Other session draft");
+    expect(draftOf(textarea)).toBe("Other session draft");
     expect(store.sentIntents).toContainEqual({
       kind: "composerRestoreApplied",
       sessionId: "other",
@@ -932,9 +921,7 @@ describe("Composer integration", () => {
 
     render(<Composer store={store} />);
 
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
-      "restored after reload",
-    );
+    expect(draftOf(screen.getByRole("textbox"))).toBe("restored after reload");
   });
 
   describe("sent-message history", () => {
@@ -955,44 +942,38 @@ describe("Composer integration", () => {
       };
     }
 
-    test("walks saved prompts from an empty composer and returns to empty", async () => {
+    test("walks saved prompts from an empty composer and returns to empty", () => {
       // Rehydrate a multiline prompt followed by a newer prompt.
       const store = createStore({
         entries: [promptEntry("old", "First\nsecond line"), promptEntry("new", "Newest")],
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
 
       // Recall keeps the caret at the end without requiring boundary movement.
       expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(false);
-      expect(textarea.value).toBe("Newest");
+      expect(draftOf(textarea)).toBe("Newest");
       expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(false);
-      expect(textarea.value).toBe("First\nsecond line");
-      textarea.setSelectionRange(0, 0);
-      await act(async () => {
-        const { promise, resolve } = Promise.withResolvers<number>();
-        requestAnimationFrame(resolve);
-        await promise;
-      });
-      expect(textarea.selectionStart).toBe(17);
-      expect(textarea.selectionEnd).toBe(17);
+      expect(draftOf(textarea)).toBe("First\nsecond line");
+      expect(selectionOf(textarea)).toEqual([17, 17]);
 
       // The oldest prompt does not wrap; Down eventually restores an empty input.
       expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(false);
-      expect(textarea.value).toBe("First\nsecond line");
-      textarea.setSelectionRange(0, 0);
+      expect(draftOf(textarea)).toBe("First\nsecond line");
+      selectDraft(textarea, 0);
       expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(false);
-      expect(textarea.value).toBe("Newest");
+      expect(draftOf(textarea)).toBe("Newest");
       expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(false);
-      expect(textarea.value).toBe("");
-      expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(true);
+      expect(draftOf(textarea)).toBe("");
+      fireEvent.keyDown(textarea, { key: "ArrowDown" });
+      expect(draftOf(textarea)).toBe("");
     });
 
     test("recalls prompt text without resending removed file attachments", () => {
       // Send a prompt with two attached files through the real optimistic transcript.
       const store = createStore({ activeFile: "src/app.ts", isActiveTabAttachable: true });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
       act(() =>
         store.handleMessage({
@@ -1001,7 +982,7 @@ describe("Composer integration", () => {
         }),
       );
       fireEvent.click(screen.getByRole("button", { name: "Attach src/other.ts" }));
-      fireEvent.change(textarea, { target: { value: "Explain this" } });
+      typeDraft(textarea, "Explain this");
       fireEvent.keyDown(textarea, { key: "Enter" });
       expect(store.sentIntents).toEqual([
         {
@@ -1015,7 +996,7 @@ describe("Composer integration", () => {
       expect(screen.queryByRole("button", { name: "Remove src/app.ts" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Remove src/other.ts" })).toBeNull();
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Explain this");
+      expect(draftOf(textarea)).toBe("Explain this");
       fireEvent.keyDown(textarea, { key: "Enter" });
       expect(store.sentIntents.at(-1)).toEqual({
         kind: "prompt",
@@ -1028,15 +1009,15 @@ describe("Composer integration", () => {
       // Attach a file, then run a command that goes to omp unchanged.
       const store = createStore({ activeFile: "src/app.ts", isActiveTabAttachable: true });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
-      fireEvent.change(textarea, { target: { value: "/compact" } });
+      typeDraft(textarea, "/compact");
       fireEvent.keyDown(textarea, { key: "Enter" });
       expect(store.sentIntents).toEqual([{ kind: "prompt", text: "/compact", images: undefined }]);
       expect(screen.getByRole("button", { name: "Remove src/app.ts" })).toBeTruthy();
 
       // The next message carries the file and clears it.
-      fireEvent.change(textarea, { target: { value: "Explain this" } });
+      typeDraft(textarea, "Explain this");
       fireEvent.keyDown(textarea, { key: "Enter" });
       expect(store.sentIntents.at(-1)).toEqual({
         kind: "prompt",
@@ -1064,9 +1045,9 @@ describe("Composer integration", () => {
       render(<Composer store={store} />);
 
       // Only trailing prose carriers disappear; code remains editable as written.
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe(text);
+      expect(draftOf(textarea)).toBe(text);
     });
 
     test("protects a non-empty draft and ends recall after an edit", () => {
@@ -1075,20 +1056,20 @@ describe("Composer integration", () => {
         entries: [promptEntry("old", "Older"), promptEntry("new", "Newest")],
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      fireEvent.change(textarea, { target: { value: "Newest" } });
-      textarea.setSelectionRange(0, 0);
-      expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(true);
-      expect(textarea.value).toBe("Newest");
+      const textarea = screen.getByRole("textbox");
+      typeDraft(textarea, "Newest");
+      selectDraft(textarea, 0);
+      fireEvent.keyDown(textarea, { key: "ArrowUp" });
+      expect(draftOf(textarea)).toBe("Newest");
 
       // Editing and then undoing the edit must not resume recall.
-      fireEvent.change(textarea, { target: { value: "" } });
+      typeDraft(textarea, "");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      fireEvent.change(textarea, { target: { value: "Newest edited" } });
-      fireEvent.change(textarea, { target: { value: "Newest" } });
-      expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(true);
-      expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(true);
-      expect(textarea.value).toBe("Newest");
+      typeDraft(textarea, "Newest edited");
+      typeDraft(textarea, "Newest");
+      fireEvent.keyDown(textarea, { key: "ArrowUp" });
+      fireEvent.keyDown(textarea, { key: "ArrowDown" });
+      expect(draftOf(textarea)).toBe("Newest");
     });
 
     test("uses each latest text once and skips non-user and image-only entries", () => {
@@ -1110,15 +1091,15 @@ describe("Composer integration", () => {
         ],
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
 
       // Repetition keeps only its latest position and images are not reattached.
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Repeated");
+      expect(draftOf(textarea)).toBe("Repeated");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Middle");
+      expect(draftOf(textarea)).toBe("Middle");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Middle");
+      expect(draftOf(textarea)).toBe("Middle");
       expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
     });
 
@@ -1126,13 +1107,13 @@ describe("Composer integration", () => {
       // Send a fresh prompt through the real store's optimistic transcript.
       const store = createStore({ entries: [promptEntry("old", "Older")] });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      fireEvent.change(textarea, { target: { value: "Newly sent" } });
+      const textarea = screen.getByRole("textbox");
+      typeDraft(textarea, "Newly sent");
       fireEvent.keyDown(textarea, { key: "Enter" });
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Newly sent");
+      expect(draftOf(textarea)).toBe("Newly sent");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Older");
+      expect(draftOf(textarea)).toBe("Older");
 
       // A replacement settles the echo and adds another message without moving recall.
       act(() =>
@@ -1150,9 +1131,9 @@ describe("Composer integration", () => {
         }),
       );
       fireEvent.keyDown(textarea, { key: "ArrowDown" });
-      expect(textarea.value).toBe("Newly sent");
+      expect(draftOf(textarea)).toBe("Newly sent");
       fireEvent.keyDown(textarea, { key: "ArrowDown" });
-      expect(textarea.value).toBe("Later");
+      expect(draftOf(textarea)).toBe("Later");
     });
 
     test("resets navigation when the session changes", () => {
@@ -1162,9 +1143,9 @@ describe("Composer integration", () => {
         entries: [promptEntry("first", "Shared text")],
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Shared text");
+      expect(draftOf(textarea)).toBe("Shared text");
 
       // A replacement session owns only its own history.
       act(() =>
@@ -1176,12 +1157,12 @@ describe("Composer integration", () => {
           }),
         }),
       );
-      expect(fireEvent.keyDown(textarea, { key: "ArrowDown" })).toBe(true);
-      expect(textarea.value).toBe("Shared text");
-      fireEvent.change(textarea, { target: { value: "" } });
+      fireEvent.keyDown(textarea, { key: "ArrowDown" });
+      expect(draftOf(textarea)).toBe("Shared text");
+      typeDraft(textarea, "");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Other prompt");
+      expect(draftOf(textarea)).toBe("Other prompt");
     });
 
     test("recalls commands without opening the completion palette", () => {
@@ -1191,28 +1172,28 @@ describe("Composer integration", () => {
         entries: [promptEntry("old", "Older"), promptEntry("command", "/compact")],
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("/compact");
+      expect(draftOf(textarea)).toBe("/compact");
       expect(screen.queryByRole("listbox")).toBeNull();
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("Older");
+      expect(draftOf(textarea)).toBe("Older");
 
       // Editing exits recall and lets the palette own arrows as usual.
-      fireEvent.change(textarea, { target: { value: "/comp" } });
+      typeDraft(textarea, "/comp");
       expect(screen.getByRole("listbox")).toBeTruthy();
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      expect(textarea.value).toBe("/comp");
+      expect(draftOf(textarea)).toBe("/comp");
     });
 
     test("leaves modified arrows and IME input untouched", () => {
       // Other keyboard commands retain the empty input and their default handling.
       const store = createStore({ entries: [promptEntry("saved", "Saved")] });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+      const textarea = screen.getByRole("textbox");
       for (const modifier of ["shiftKey", "ctrlKey", "altKey", "metaKey", "isComposing"]) {
-        expect(fireEvent.keyDown(textarea, { key: "ArrowUp", [modifier]: true })).toBe(true);
-        expect(textarea.value).toBe("");
+        fireEvent.keyDown(textarea, { key: "ArrowUp", [modifier]: true });
+        expect(draftOf(textarea)).toBe("");
       }
     });
 
@@ -1225,9 +1206,9 @@ describe("Composer integration", () => {
           entries: [promptEntry("saved", "Saved")],
         });
         render(<Composer store={store} />);
-        const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-        expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(true);
-        expect(textarea.value).toBe("");
+        const textarea = screen.getByRole("textbox");
+        fireEvent.keyDown(textarea, { key: "ArrowUp" });
+        expect(draftOf(textarea)).toBe("");
       },
     );
 
@@ -1245,10 +1226,10 @@ describe("Composer integration", () => {
         },
       });
       render(<Composer store={store} />);
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      expect(textarea.readOnly).toBe(false);
-      expect(fireEvent.keyDown(textarea, { key: "ArrowUp" })).toBe(true);
-      expect(textarea.value).toBe("");
+      const textarea = screen.getByRole("textbox");
+      expect(isReadOnly(textarea)).toBe(false);
+      fireEvent.keyDown(textarea, { key: "ArrowUp" });
+      expect(draftOf(textarea)).toBe("");
     });
   });
 
@@ -1288,7 +1269,7 @@ describe("Composer integration", () => {
 
       // /compact goes to the subagent as text, not to the main session.
       const textarea = screen.getByRole("textbox");
-      fireEvent.change(textarea, { target: { value: "/compact" } });
+      typeDraft(textarea, "/compact");
       fireEvent.keyDown(textarea, { key: "Enter" });
       fireEvent.click(screen.getByRole("button", { name: "Stop this agent" }));
 
@@ -1361,9 +1342,9 @@ describe("Composer integration", () => {
       render(<Composer store={store} />);
 
       // The input is read-only and says why.
-      const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-      expect(textarea.readOnly).toBe(true);
-      expect(textarea.placeholder).toBe("This agent is not running");
+      const textarea = screen.getByRole("textbox");
+      expect(isReadOnly(textarea)).toBe(true);
+      expect(textarea.getAttribute("aria-placeholder")).toBe("This agent is not running");
       expect(screen.queryByRole("button", { name: "Stop this agent" })).toBeNull();
     });
 
@@ -1408,7 +1389,7 @@ describe("Composer integration", () => {
         }),
       );
       expect(commits).toBeGreaterThan(0);
-      expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true);
+      expect(isReadOnly(screen.getByRole("textbox"))).toBe(true);
     });
 
     test("leaving the subagent view brings back the main draft", () => {
@@ -1418,7 +1399,7 @@ describe("Composer integration", () => {
         store.handleMessage({ kind: "delta", delta: { kind: "subagentView", value: undefined } }),
       );
       render(<Composer store={store} />);
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "main draft" } });
+      typeDraft(screen.getByRole("textbox"), "main draft");
       act(() =>
         store.handleMessage({
           kind: "delta",
@@ -1436,11 +1417,11 @@ describe("Composer integration", () => {
       );
 
       // The subagent starts with its own empty draft; returning restores the main one.
-      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+      expect(draftOf(screen.getByRole("textbox"))).toBe("");
       act(() =>
         store.handleMessage({ kind: "delta", delta: { kind: "subagentView", value: undefined } }),
       );
-      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("main draft");
+      expect(draftOf(screen.getByRole("textbox"))).toBe("main draft");
     });
   });
 
@@ -1450,7 +1431,7 @@ describe("Composer integration", () => {
     render(<Composer store={store} />);
     fireEvent.click(screen.getByRole("button", { name: "Attach src/app.ts" }));
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "```text\n@README.md\n```" } });
+    typeDraft(textarea, "```text\n@README.md\n```");
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     // The emitted prompt must preserve code and expose the attached file on reload.
@@ -1539,7 +1520,7 @@ describe("Composer side questions", () => {
     // A main draft holds a pasted image.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
     const event = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(event, "clipboardData", {
       value: {
@@ -1555,7 +1536,7 @@ describe("Composer side questions", () => {
     await screen.findByRole("button", { name: "Remove image 1" });
 
     // /btw asks a new question; the composer opens nothing itself.
-    fireEvent.change(textarea, { target: { value: "/btw why is it slow?" } });
+    typeDraft(textarea, "/btw why is it slow?");
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(store.sentIntents).toEqual([
@@ -1578,25 +1559,25 @@ describe("Composer side questions", () => {
     // The topic opens with its chip and its own empty draft; the image waits in the main draft.
     expect(screen.getByRole("dialog", { name: "Side question" })).toBeTruthy();
     expect(screen.getByText("Side question: why is it slow?")).toBeTruthy();
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
-    fireEvent.change(textarea, { target: { value: "topic draft" } });
+    typeDraft(textarea, "topic draft");
 
     // Returning to the main chat brings back its draft without the sent command, image included.
     fireEvent.click(screen.getByRole("button", { name: "Return to the main chat" }));
     confirmOpenTopic(store);
     expect(screen.queryByRole("dialog", { name: "Side question" })).toBeNull();
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(screen.getByRole("button", { name: "Remove image 1" })).toBeTruthy();
-    fireEvent.change(textarea, { target: { value: "main draft" } });
+    typeDraft(textarea, "main draft");
 
     // Each target keeps its own draft.
     deliverTopics(store, btwTopic({ id: "t1", question: "why is it slow?" }));
     pickTopic(store, "why is it slow", "t1");
-    expect(textarea.value).toBe("topic draft");
+    expect(draftOf(textarea)).toBe("topic draft");
     fireEvent.keyDown(textarea, { key: "Escape" });
     confirmOpenTopic(store);
-    expect(textarea.value).toBe("main draft");
+    expect(draftOf(textarea)).toBe("main draft");
   });
 
   test("a reload brings back the open topic with its partial answer", () => {
@@ -1611,7 +1592,7 @@ describe("Composer side questions", () => {
     const dialog = screen.getByRole("dialog", { name: "Side question" });
     expect(within(dialog).getByText(/Half an answer/)).toBeTruthy();
     expect(screen.getByText("Side question: What is this?")).toBeTruthy();
-    expect(screen.getByRole("textbox").getAttribute("placeholder")).toBe("Ask a follow-up");
+    expect(screen.getByRole("textbox").getAttribute("aria-placeholder")).toBe("Ask a follow-up");
     expect(store.sentIntents).toEqual([]);
   });
 
@@ -1623,15 +1604,17 @@ describe("Composer side questions", () => {
     // The composer talks to the main chat.
     expect(screen.queryByRole("dialog", { name: "Side question" })).toBeNull();
     expect(screen.queryByText(/Side question:/)).toBeNull();
-    expect(screen.getByRole("textbox").getAttribute("placeholder")).not.toBe("Ask a follow-up");
+    expect(screen.getByRole("textbox").getAttribute("aria-placeholder")).not.toBe(
+      "Ask a follow-up",
+    );
   });
 
   test("a failed /btw keeps the draft and opens nothing", async () => {
     // omp rejects the question.
     const store = createStore();
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: "/btw why?" } });
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "/btw why?");
     fireEvent.keyDown(textarea, { key: "Escape" });
     fireEvent.keyDown(textarea, { key: "Enter" });
     const request = store.sentIntents[0] as { requestId: string };
@@ -1640,7 +1623,7 @@ describe("Composer side questions", () => {
     });
 
     // The draft stays in the main chat.
-    expect(textarea.value).toBe("/btw why?");
+    expect(draftOf(textarea)).toBe("/btw why?");
     expect(screen.queryByRole("dialog", { name: "Side question" })).toBeNull();
   });
 
@@ -1648,11 +1631,11 @@ describe("Composer side questions", () => {
     // The session has one topic.
     const store = createStore({ btwTopics: [btwTopic()] });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Either route lists the topics without asking anything.
     if (route === "command") {
-      fireEvent.change(textarea, { target: { value: "/btw" } });
+      typeDraft(textarea, "/btw");
       fireEvent.keyDown(textarea, { key: "Escape" });
       fireEvent.keyDown(textarea, { key: "Enter" });
     } else {
@@ -1661,7 +1644,7 @@ describe("Composer side questions", () => {
     const picker = screen.getByRole("dialog", { name: "Side questions" });
     expect(picker.closest(".omp-composer")).not.toBeNull();
     expect(store.sentIntents).toEqual([]);
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
 
     // Picking a row asks the host to open that topic.
     fireEvent.click(screen.getByRole("option", { name: /What is this/ }));
@@ -1675,12 +1658,12 @@ describe("Composer side questions", () => {
     const store = createStore({ isStreaming: true, btwTopics: [btwTopic({ id: "t1" })] });
     render(<Composer store={store} />);
     pickTopic(store, "What is this", "t1");
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Focus, typing, clicks on the chip and Send stay inside the boundary.
     fireEvent.focus(textarea);
     fireEvent.pointerDown(textarea);
-    fireEvent.change(textarea, { target: { value: "  and then?  " } });
+    typeDraft(textarea, "  and then?  ");
     fireEvent.pointerDown(screen.getByText("Side question: What is this?"));
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(screen.getByRole("dialog", { name: "Side question" })).toBeTruthy();
@@ -1696,9 +1679,9 @@ describe("Composer side questions", () => {
         revision: 0,
       },
     ]);
-    expect(textarea.value).toBe("  and then?  ");
+    expect(draftOf(textarea)).toBe("  and then?  ");
     await acceptBtw(store);
-    expect(textarea.value).toBe("");
+    expect(draftOf(textarea)).toBe("");
     expect(screen.getByRole("dialog", { name: "Side question" })).toBeTruthy();
   });
 
@@ -1736,7 +1719,9 @@ describe("Composer side questions", () => {
     confirmOpenTopic(store);
     expect(screen.queryByRole("dialog", { name: "Side question" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
-    expect(screen.getByRole("textbox").getAttribute("placeholder")).not.toBe("Ask a follow-up");
+    expect(screen.getByRole("textbox").getAttribute("aria-placeholder")).not.toBe(
+      "Ask a follow-up",
+    );
 
     // The answer keeps running.
     expect(store.sentIntents).toEqual([]);
@@ -1848,7 +1833,7 @@ describe("Composer side questions", () => {
     expect(screen.getByRole("button", { name: "Stop generating" })).toBeTruthy();
     pickTopic(store, "First", "t1");
     const textarea = screen.getByRole("textbox");
-    fireEvent.change(textarea, { target: { value: "follow-up" } });
+    typeDraft(textarea, "follow-up");
 
     // No main Stop; Send and Enter wait for the running side question.
     expect(screen.queryByRole("button", { name: "Stop generating" })).toBeNull();
@@ -2028,9 +2013,7 @@ describe("Composer dictation", () => {
     );
 
     // Assert: the dictated text comes first and the selection stays.
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
-      "explain @sample.ts:L2-L5 ",
-    );
+    expect(draftOf(screen.getByRole("textbox"))).toBe("explain @sample.ts:L2-L5 ");
   });
 
   test("a side question opened during a capture keeps its own editable draft and dock", () => {
@@ -2043,14 +2026,14 @@ describe("Composer dictation", () => {
       dictation: { captureId: "c1", state: "recording", text: "main chat words" },
     });
     render(<Composer store={store} showDictation />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Act: the user presses the dictation shortcut.
     act(() => store.handleMessage({ kind: "dictationShortcut" }));
 
     // Assert: the topic's draft shows none of the preview, stays editable, and its Stop stays.
-    expect(textarea.value).toBe("");
-    expect(textarea.readOnly).toBe(false);
+    expect(draftOf(textarea)).toBe("");
+    expect(isReadOnly(textarea)).toBe(false);
     expect(screen.queryByRole("button", { name: "Stop dictation" })).toBeNull();
     expect(document.querySelector('.omp-send-button[data-action="stop"]')).not.toBeNull();
     expect(store.sentIntents).toEqual([]);
@@ -2064,7 +2047,7 @@ describe("Composer dictation", () => {
     // Act and assert: the mic starts a capture, and text brings Send back.
     fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
     expect(store.sentIntents).toEqual([{ kind: "startDictation" }]);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
+    typeDraft(screen.getByRole("textbox"), "typed");
     expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send message" })).toBeTruthy();
   });
@@ -2116,15 +2099,15 @@ describe("Composer dictation", () => {
       dictation: { captureId: "c1", state: "recording", text: "fix the parser" },
     });
     render(<Composer store={store} showDictation />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Act: the user presses Enter and keeps holding it.
     fireEvent.keyDown(textarea, { key: "Enter" });
     fireEvent.keyDown(textarea, { key: "Enter", repeat: true });
 
     // Assert: the preview shows read-only and Enter only stopped the capture.
-    expect(textarea.value).toBe("fix the parser");
-    expect(textarea.readOnly).toBe(true);
+    expect(draftOf(textarea)).toBe("fix the parser");
+    expect(isReadOnly(textarea)).toBe(true);
     expect(store.sentIntents).toEqual([{ kind: "stopDictation" }]);
 
     // Act: omp ends the capture while Enter is still held, then the user presses Enter again.
@@ -2193,7 +2176,7 @@ describe("Composer dictation", () => {
     // Arrange: a draft with typed text.
     const store = createStore({ isDictationAvailable: true, sessionState: settledSession() });
     render(<Composer store={store} showDictation />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed" } });
+    typeDraft(screen.getByRole("textbox"), "typed");
 
     // Act: the user presses the shortcut.
     act(() => store.handleMessage({ kind: "dictationShortcut" }));
@@ -2227,17 +2210,17 @@ describe("Composer dictation", () => {
       dictation: ended,
     });
     render(<Composer store={store} showDictation />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
 
     // Act: the user edits the text, then the same capture arrives again before the host forgot it.
-    fireEvent.change(textarea, { target: { value: "add a test, please" } });
+    typeDraft(textarea, "add a test, please");
     act(() =>
       store.handleMessage({ kind: "delta", delta: { kind: "dictation", value: { ...ended } } }),
     );
 
     // Assert: the text went in once, editable, and the host heard about it once.
-    expect(textarea.value).toBe("add a test, please");
-    expect(textarea.readOnly).toBe(false);
+    expect(draftOf(textarea)).toBe("add a test, please");
+    expect(isReadOnly(textarea)).toBe(false);
     expect(store.sentIntents).toEqual([{ kind: "dictationApplied", captureId: "c1" }]);
   });
 
@@ -2254,7 +2237,7 @@ describe("Composer dictation", () => {
     render(<Composer store={store} showDictation />);
 
     // Assert: the topic's draft stays as it was and the host is not told.
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("");
     expect(store.sentIntents).toEqual([]);
 
     // Act: the topic closes and the main chat is back.
@@ -2263,7 +2246,7 @@ describe("Composer dictation", () => {
     );
 
     // Assert: the text lands in the main draft once.
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("for the main chat");
+    expect(draftOf(screen.getByRole("textbox"))).toBe("for the main chat");
     expect(store.sentIntents).toEqual([{ kind: "dictationApplied", captureId: "c1" }]);
   });
 });
@@ -2286,7 +2269,7 @@ describe("Composer thinking shortcut", () => {
       }),
     });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
     textarea.focus();
 
     // Act: press Shift+Tab in the message box.
@@ -2323,9 +2306,9 @@ describe("Composer thinking shortcut", () => {
       }),
     });
     render(<Composer store={store} />);
-    const textarea = screen.getByRole("textbox") as HTMLTextAreaElement;
+    const textarea = screen.getByRole("textbox");
     textarea.focus();
-    fireEvent.change(textarea, { target: { value: "/comp" } });
+    typeDraft(textarea, "/comp");
 
     // Act: press Shift+Tab while the completion list is open.
     const event = new KeyboardEvent("keydown", {
@@ -2341,7 +2324,7 @@ describe("Composer thinking shortcut", () => {
     // Assert: browser focus traversal is cancelled, the completion stays unaccepted, and no level is sent.
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(textarea);
-    expect(textarea.value).toBe("/comp");
+    expect(draftOf(textarea)).toBe("/comp");
     expect(screen.getByRole("listbox")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
     expect(store.sentIntents).toEqual([]);

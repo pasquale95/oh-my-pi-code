@@ -1,0 +1,39 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The editor brings its own look in a later stylesheet, so each rule here is one class
+   more specific than the editor's. */
+.omp-input-wrap .cm-editor.cm-focused {
+  outline: none;
+}
+
+.omp-input-wrap .cm-editor .cm-scroller {
+  min-height: 44px;
+  max-height: 240px;
+  overflow: hidden auto;
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.omp-input-wrap .cm-editor .cm-content {
+  padding: 0;
+  color: var(--omp-input-fg);
+  caret-color: var(--omp-input-fg);
+}
+
+.omp-input-wrap .cm-editor .cm-line {
+  padding: 0;
+}
+
+/* The editor puts an invisible image before a reference or the placeholder. In the text flow, it
+   leaves an empty line before a long name and makes the caret as tall as a wrapped placeholder. */
+.omp-input-wrap .cm-line > .cm-widgetBuffer:first-child {
+  position: absolute;
+}
+
+.omp-input-wrap .cm-editor .cm-placeholder,
+.omp-input-ghost {
+  color: var(--omp-description-fg);
+}

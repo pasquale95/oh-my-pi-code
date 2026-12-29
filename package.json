@@ -2,7 +2,7 @@
   "name": "oh-my-pi-code",
   "displayName": "Oh My Pi Code",
   "description": "Chat with the oh-my-pi (omp) coding agent from a sidebar and answer its questions inline.",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "publisher": "pasquale95",
   "license": "MIT",
   "homepage": "https://pasquale95.github.io/oh-my-pi-code/",
@@ -39,15 +39,17 @@
     "vscode:prepublish": "bun run build"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@happy-dom/global-registrator": "^21.0.4",
     "@lobehub/icons": "^5.23.1",
-    "@oh-my-pi/pi-agent-core": "19.8.14",
-    "@oh-my-pi/pi-coding-agent": "19.8.14",
-    "@oh-my-pi/pi-utils": "19.8.14",
-    "@oh-my-pi/pi-wire": "19.8.14",
+    "@oh-my-pi/pi-agent-core": "19.8.15",
+    "@oh-my-pi/pi-coding-agent": "19.8.15",
+    "@oh-my-pi/pi-utils": "19.8.15",
+    "@oh-my-pi/pi-wire": "19.8.15",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -61,15 +63,15 @@
     "@vscode/l10n": "^0.0.18",
     "@vscode/l10n-dev": "^0.0.35",
     "@vscode/vsce": "^4.1.1",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
-    "eslint-plugin-jsdoc": "^65.8.8",
+    "eslint-plugin-jsdoc": "^65.10.0",
     "happy-dom": "^21.0.4",
     "jsdom": "31.3.0",
     "jsonc-parser": "3.3.1",
     "katex": "^0.19.1",
-    "knip": "^6.57.0",
+    "knip": "^6.58.0",
     "markdownlint-cli2": "^0.25.0",
     "material-icon-theme": "^5.41.0",
     "mermaid": "^12.4.1",
@@ -78,9 +80,9 @@
     "purgecss": "^9.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "shiki": "4.6.1",
+    "shiki": "4.8.2",
     "typescript": "^5.6.0",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "categories": [
     "AI",
@@ -608,13 +610,13 @@
         },
         "omp.transcript.toolInputPreviewLines": {
           "type": "number",
-          "default": 1,
+          "default": 5,
           "description": "%setting.omp.transcript.toolInputPreviewLines.description%",
           "scope": "application"
         },
         "omp.transcript.toolOutputPreviewLines": {
           "type": "number",
-          "default": 1,
+          "default": 5,
           "description": "%setting.omp.transcript.toolOutputPreviewLines.description%",
           "scope": "application"
         }

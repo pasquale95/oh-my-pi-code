@@ -4,8 +4,8 @@
 import * as l10n from "@vscode/l10n";
 import { useEffect, useState, type ReactNode } from "react";
 import type { SessionStatsSummary } from "../../../protocol/webview-messages";
+import { formatTokens } from "../../helpers/format";
 import type { HostStore } from "../../state/store";
-import { formatTokens } from "../ContextRing/ContextRing";
 import { StatRow } from "../ContextStatsPopover/ContextStatsPopover";
 
 /**
