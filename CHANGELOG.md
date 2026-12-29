@@ -6,7 +6,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Added
 
-- Choose a saved global model preset from the model picker. Search by name or select it with the arrow keys and Enter.
+- Choose a saved model preset from the model picker. Search by name or select it with the arrow keys and Enter.
 
 ### Changed
 

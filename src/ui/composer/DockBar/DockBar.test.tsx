@@ -33,7 +33,6 @@ interface FakeStore {
    *
    * @returns the available models
    */
-  requestModelPresets(): Promise<readonly string[]>;
   requestModels(): Promise<readonly ModelSummary[]>;
   /**
    * Finds one model in the canned catalog.
@@ -119,7 +118,6 @@ function fakeStore(): FakeStore {
      *
      * @returns the available models
      */
-    requestModelPresets: async () => [],
     requestModels: () => Promise.resolve(CATALOG),
     /**
      * Finds a model in the canned catalog.

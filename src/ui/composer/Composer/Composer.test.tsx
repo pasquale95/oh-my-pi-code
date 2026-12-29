@@ -55,10 +55,6 @@ function createStore(
       );
       return;
     }
-    if (intent.kind === "requestModelPresets") {
-      store.handleMessage({ kind: "modelPresets", requestId: intent.requestId, presets: [] });
-      return;
-    }
     if (intent.kind === "requestModels") {
       store.handleMessage({ kind: "modelResults", requestId: intent.requestId, models });
       return;

@@ -13,6 +13,7 @@ import { errorMessage } from "../protocol/errors";
 import { liveGoal } from "../protocol/goal";
 import type { ComposerRestore, HostDelta, HostSnapshot } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
+import { modelPresetsOf } from "../protocol/model-presets";
 import type { Disposable } from "../protocol/omp";
 import type { ThinkingLevelSetting } from "../protocol/thinking";
 import type {
@@ -26,7 +27,6 @@ import { OmpClient, type ResponseDataFor } from "../rpc/client";
 import type { ApprovalRouter } from "./approval-router";
 import { BtwStore } from "./btw-store";
 import { DictationStore } from "./dictation-store";
-import { readModelPresets, validPresetName } from "./model-presets";
 import { PendingRequests } from "./pending-requests";
 import { PromptQueue } from "./prompt-queue";
 import { SessionCommands } from "./session-commands";
@@ -1123,14 +1123,9 @@ export class SessionController implements Disposable {
         }
 
         return;
-      case "requestModelPresets": {
-        const presets = await readModelPresets();
-        this.#emitOutbound({ kind: "modelPresets", requestId: intent.requestId, presets });
-        return;
-      }
       case "setModelPreset": {
-        // A webview message must supply exactly one preset name.
-        if (!validPresetName(intent.preset)) {
+        // Only a preset omp reports in `get_state` may be switched to.
+        if (!modelPresetsOf(this.#commands.sessionState).names.includes(intent.preset)) {
           throw new TypeError("Invalid model preset name.");
         }
         await this.#queue.sendPrompt({

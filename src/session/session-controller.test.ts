@@ -6105,9 +6105,15 @@ describe("SessionController — model and thinking-level pickers", () => {
   });
 
   test("preset switches send a single validated command", async () => {
-    const { controller, transport } = await connectedHarness();
+    const { controller, transport } = await connectedHarness(undefined, {
+      ...MINIMAL_SESSION_STATE,
+      modelPresets: { names: ["cloud-1"], active: null },
+    });
     await expect(
       controller.handleIntent({ kind: "setModelPreset", preset: "local\n/exit" }),
+    ).rejects.toThrow("Invalid model preset name");
+    await expect(
+      controller.handleIntent({ kind: "setModelPreset", preset: "not-a-preset" }),
     ).rejects.toThrow("Invalid model preset name");
     const pending = controller.handleIntent({ kind: "setModelPreset", preset: "cloud-1" });
     await waitForCommand(transport, "prompt");
