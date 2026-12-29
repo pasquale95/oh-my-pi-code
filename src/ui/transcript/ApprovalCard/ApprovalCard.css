@@ -46,6 +46,7 @@
 }
 
 .omp-approval-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -89,23 +90,30 @@
   align-items: center;
 }
 
+/* Reserve space beside the button while letting later rows use the full width. */
+.omp-approval-command:has(+ .omp-card-actions)::before {
+  content: "";
+  float: right;
+  width: 24px;
+  height: 22px;
+}
+
+/* The expand control floats at the top right of the panel, beside the
+   first line, and shows on hover or keyboard focus. */
+.omp-approval-panel > .omp-card-actions {
+  top: calc(var(--omp-s2) + (1.4em - 22px) / 2);
+}
+
+.omp-approval-panel:is(:hover, :focus-within) > .omp-card-actions > .omp-icon-button {
+  opacity: 1;
+}
+
+/* The last visible row fades, following ThinkingBody's mask; expanded
+   commands stay fully readable. */
 .omp-approval-command[data-collapsed="true"] {
-  max-height: 4lh;
+  max-height: calc(var(--omp-approval-preview-lines, 1) * 1lh);
   overflow: hidden;
-}
-
-.omp-approval-expand {
-  align-self: flex-end;
-  color: var(--omp-fg);
-  background: transparent;
-  border: 0;
-  padding: var(--omp-s1) var(--omp-s2);
-  cursor: pointer;
-  font-size: 0.9em;
-}
-
-.omp-approval-expand:hover {
-  text-decoration: underline;
+  mask-image: linear-gradient(to top, transparent, #000 1.5em);
 }
 
 .omp-approval-actions > button {

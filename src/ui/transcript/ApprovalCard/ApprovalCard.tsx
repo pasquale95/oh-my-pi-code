@@ -2,10 +2,19 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { PendingApproval } from "../../../protocol/host-state";
 import { Icon } from "../../components/Icon/Icon";
+import { ExpandCollapseButton } from "../ExpandCollapseButton/ExpandCollapseButton";
 import { splitApprovalTitle } from "../helpers/approval-title";
+import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
 
 /**
  * One permission question from the agent: what it wants to do, the
@@ -36,27 +45,36 @@ export function ApprovalCard({
     onCancel();
   };
 
-  // Keep bash command lines together while rendering all content as text.
-  const { toolLine, detailLines, command } = splitApprovalTitle(approval.title);
+  // Keep input lines together while rendering all content as text.
+  const {
+    toolLine,
+    detailLines,
+    metas,
+    input: inputBlock,
+    trailingLines,
+  } = splitApprovalTitle(approval.title);
   const { planFilePath } = approval;
+  // A plan approval hides its preview; parsed metadata and input go with it.
+  const showInput = planFilePath === undefined;
+  const preferences = useContext(TranscriptPreferencesContext);
+  const collapsible = preferences.inputPreviewLines !== null;
+  const previewLines = preferences.inputPreviewLines ?? 1;
   const input = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
 
   // Measure the unpadded text even when its container is clipped. A single
-  // command line may wrap across several rows in a narrow sidebar.
+  // command line may wrap across several rows in a narrow sidebar. Only
+  // overflow is re-measured; an explicit expansion survives resizes.
   useLayoutEffect(() => {
     const element = input.current;
-    if (!element) {
+    if (!element || !collapsible || !showInput) {
+      setOverflows(false);
       return;
     }
     const measure = () => {
       const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
-      const needsToggle = lineHeight > 0 && element.scrollHeight > lineHeight * 4 + 1;
-      setOverflows(needsToggle);
-      if (!needsToggle) {
-        setExpanded(false);
-      }
+      setOverflows(lineHeight > 0 && element.scrollHeight > lineHeight * previewLines + 1);
     };
     measure();
     if (typeof ResizeObserver !== "undefined") {
@@ -64,7 +82,7 @@ export function ApprovalCard({
       observer.observe(element);
       return () => observer.disconnect();
     }
-  }, [command]);
+  }, [inputBlock?.text, collapsible, previewLines, showInput]);
 
   return (
     <div
@@ -106,21 +124,41 @@ export function ApprovalCard({
           <Icon name="close" />
         </button>
       </div>
-      {command !== undefined ? (
+      {showInput && metas.length > 0 ? (
+        <div className="omp-approval-detail">
+          {metas.map((meta, index) => (
+            <div key={index}>
+              <span>{meta.label}:</span> <code>{meta.value}</code>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {showInput && inputBlock !== undefined ? (
         <div className="omp-approval-panel">
-          <pre ref={input} className="omp-approval-command" data-collapsed={overflows && !expanded}>
-            <code>{command}</code>
+          <pre
+            ref={input}
+            className="omp-approval-command"
+            data-collapsed={collapsible && overflows && !expanded}
+            style={{ "--omp-approval-preview-lines": previewLines } as CSSProperties}
+          >
+            <code>{inputBlock.text}</code>
           </pre>
-          {overflows ? (
-            <button
-              type="button"
-              className="omp-approval-expand"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? l10n.t("Collapse") : l10n.t("Expand")}
-            </button>
+          {collapsible && overflows ? (
+            <div className="omp-card-actions">
+              <ExpandCollapseButton
+                expanded={expanded}
+                section="input"
+                onToggle={() => setExpanded((value) => !value)}
+              />
+            </div>
           ) : null}
+        </div>
+      ) : null}
+      {showInput && trailingLines.length > 0 ? (
+        <div className="omp-approval-detail">
+          {trailingLines.map((line, index) => (
+            <div key={index}>{line}</div>
+          ))}
         </div>
       ) : null}
       <div className="omp-approval-actions">
