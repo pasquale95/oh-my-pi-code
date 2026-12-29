@@ -4,8 +4,10 @@
 
 # Builds the extension and opens it in an isolated VS Code on the pie shop project.
 # Run from the repository root. Everything lives in /tmp/omp-demo; your own VS Code is not touched.
+# DEMO=2 makes a second demo in /tmp/omp-demo-2, to record two scenes at once.
 set -euo pipefail
-D=/tmp/omp-demo
+N=${DEMO:-1}
+D=/tmp/omp-demo; [ "$N" = 1 ] || D="$D-$N"
 mkdir -p "$D"/{profile/User,ext,sessions,out,skills/pie-review,pie-shop,pristine/src,pristine/test}
 
 # The demo project. recorder.js copies it over the open folder before each scene.
@@ -120,7 +122,7 @@ cat >"$D/omp.sb" <<EOF
 (version 1)
 (allow default)
 (deny file-write*)
-(allow file-write* (subpath "/private/tmp/omp-demo") (subpath "$HOME/.omp") (subpath "/private/var/folders") (subpath "/dev"))
+(allow file-write* (subpath "/private$D") (subpath "$HOME/.omp") (subpath "/private/var/folders") (subpath "/dev"))
 (deny file-write* (literal "$HOME/.omp/agent/config.yml"))
 (deny file-read-data (subpath "$HOME"))
 (allow file-read-data (subpath "$HOME/.omp") (subpath "$HOME/.local") (subpath "$HOME/.bun") (subpath "$HOME/.asdf") (literal "$HOME/.tool-versions"))
@@ -179,6 +181,7 @@ EOF
 bun run package --out "$D/omp.vsix"
 code --user-data-dir "$D/profile" --extensions-dir "$D/ext" --install-extension "$D/omp.vsix" --force
 
-# The debug port lets recorder.js drive the window.
-code --user-data-dir "$D/profile" --extensions-dir "$D/ext" --remote-debugging-port=9333 \
+# The debug port lets recorder.js drive the window. VS Code keeps trusted folders in a store that all
+# profiles share, so the demo gets its own and your list stays as it is.
+code --user-data-dir "$D/profile" --extensions-dir "$D/ext" --shared-data-dir "$D/shared" --remote-debugging-port=$((9332 + N)) \
   --skip-release-notes --skip-welcome "$D/pie-shop" "$D/pie-shop/src/slices.ts"

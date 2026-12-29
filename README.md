@@ -82,7 +82,7 @@ Send the selection or the current file, mention files with `@` and GitHub issues
 Open more chats in tabs or split panes. Each one runs its own session. [Tabs and split panes](https://pasquale95.github.io/oh-my-pi-code/guides/tabs-and-panes/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/split-panes.gif" alt="Two chat panes side by side, each with its own conversation" width="880">
+  <img src="./docs/assets/gifs/split-panes.gif" alt="Two chat panes side by side, each running its own agent" width="880">
 </p>
 
 ## Follow the subagents

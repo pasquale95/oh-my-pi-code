@@ -3,10 +3,12 @@
 # Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 # Turns a take into the docs video, a sheet of still frames to review and, with a second name, the README GIF.
-# Usage: export.sh TAKE [GIF]    Results go to /tmp/omp-demo/out.
+# Usage: [DEMO=2] export.sh TAKE [GIF]    Results go to the demo's out folder.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-cd /tmp/omp-demo/out
+N=${DEMO:-1}
+D=/tmp/omp-demo; [ "$N" = 1 ] || D="$D-$N"
+cd "$D/out"
 
 python3 "$HERE/compose.py" "$1" "$1.mp4"
 length=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1.mp4")

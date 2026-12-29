@@ -3,7 +3,10 @@
 
 // Drives the demo VS Code through its debug port and captures a take. Import it from an eval JS cell.
 
-const APP = "http://127.0.0.1:9333";
+// `DEMO=2` picks a second demo with its own folder and port, so two scenes can record at once.
+const DEMO = Number(process.env.DEMO ?? 1);
+const HOME = DEMO === 1 ? "/tmp/omp-demo" : `/tmp/omp-demo-${DEMO}`;
+const APP = `http://127.0.0.1:${9332 + DEMO}`;
 
 /**
  * Builds the helpers both steps use. It runs next to the page, so it must not use anything from this file.
@@ -74,44 +77,93 @@ function helpers(page, wait) {
  * @param options.title what the session is about; naming it first keeps the rename card out of the clip
  * @param options.approvals `yolo` runs tools without asking, for scenes that edit or run something
  * @param options.split where the chat starts; a scene about long dock labels gives the chat more room
+ * @param options.wide the chat fills the whole window, without an editor; for panes and tabs
  * @returns the tab to pass to `take`
  */
 export async function prepare(
   browser,
-  { title = "Check the pies", approvals = "always-ask", split = 385 } = {},
+  { title = "Check the pies", approvals = "always-ask", split = 385, wide = false } = {},
 ) {
   // The reload below restarts omp, which then reads this file.
   const { writeFileSync } = await import("node:fs");
   const { execFileSync } = await import("node:child_process");
-  execFileSync("rsync", ["-a", "--delete", "/tmp/omp-demo/pristine/", "/tmp/omp-demo/pie-shop/"]);
+  execFileSync("rsync", ["-a", "--delete", `${HOME}/pristine/`, `${HOME}/pie-shop/`]);
   writeFileSync(
-    "/tmp/omp-demo/omp.yml",
+    `${HOME}/omp.yml`,
     `tools:\n  approvalMode: ${approvals}\nadvisor:\n  enabled: false\n`,
+  );
+  // No menu or command palette entry can move a webview view, so a key of the demo profile does.
+  writeFileSync(
+    `${HOME}/profile/User/keybindings.json`,
+    JSON.stringify([
+      {
+        key: "ctrl+alt+shift+f9",
+        command: "vscode.moveViews",
+        args: { viewIds: ["omp.chat"], destinationId: "workbench.panel.chat" },
+      },
+    ]),
   );
   const open = () =>
     browser.open({ name: `demo${Date.now()}`, app: APP, target: "workbench.html" });
   let tab = await open();
   await tab.run(
-    async ({ page, wait }, source, title) => {
+    async ({ page, wait }, source, title, wide) => {
       const h = new Function(`return ${source}`)()(page, wait);
       if (await page.evaluate(() => document.body.innerText.includes("Restricted Mode"))) {
         throw new Error("trust the pie shop folder first: Manage, then Trust");
       }
+      // The secondary side bar's width, and whether the chat is in it, as a wide scene leaves it.
+      const side = () =>
+        page.evaluate(() => {
+          const part = document.querySelector(".part.auxiliarybar");
+          const width = part?.getBoundingClientRect().width ?? 0;
+
+          return [width, width > 0 && part.innerText.includes("Oh My Pi Code")];
+        });
+      const [width, moved] = await side();
+      if (moved) {
+        if (width > 700) {
+          await h.command("View: Toggle Maximized Secondary Side Bar");
+        }
+        await h.command("View: Reset View Locations");
+        // The moved chat loads again, and drops what is typed while it does.
+        await wait(3000);
+      }
+      if ((await side())[0]) {
+        await h.command("View: Toggle Secondary Side Bar Visibility");
+      }
       await h.command("View: Close All Editors");
-      await page.keyboard.down("Meta");
-      await page.keyboard.press("p");
-      await page.keyboard.up("Meta");
-      await wait(500);
-      await page.keyboard.type("slices.ts");
-      await wait(900);
-      await page.keyboard.press("Enter");
-      await wait(900);
-      await page.keyboard.down("Meta");
-      await page.keyboard.press("ArrowUp");
-      await page.keyboard.up("Meta");
+      if (!wide) {
+        await page.keyboard.down("Meta");
+        await page.keyboard.press("p");
+        await page.keyboard.up("Meta");
+        await wait(500);
+        await page.keyboard.type("slices.ts");
+        await wait(900);
+        await page.keyboard.press("Enter");
+        await wait(900);
+        await page.keyboard.down("Meta");
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.up("Meta");
+      }
       await h.command("Focus Chat Input");
       const chat = await h.findChat();
       await wait(2000);
+      // Panes and tabs of an earlier take outlive the reload. Stop their agents first, because
+      // closing a working one asks in a dialog.
+      for (let i = 0; i < 8; i++) {
+        const panes = await chat.evaluate(() => document.querySelectorAll(".omp-pane").length);
+        if (panes < 2) {
+          break;
+        }
+        await chat.evaluate(() =>
+          document
+            .querySelectorAll('[aria-label="Remove from queue"], [aria-label="Stop generating"]')
+            .forEach((button) => button.click()),
+        );
+        await wait(2000);
+        await h.command("Oh My Pi Code: Close Tab");
+      }
       const press = async (name) => {
         if (await h.box(chat, name)) {
           await chat.click(`button[aria-label="${name}"]`);
@@ -131,20 +183,34 @@ export async function prepare(
       await page.keyboard.press("Escape");
       await page.keyboard.press("Enter");
       await wait(3000);
+      if (wide) {
+        for (const key of ["Control", "Alt", "Shift"]) {
+          await page.keyboard.down(key);
+        }
+        await page.keyboard.press("F9");
+        for (const key of ["Shift", "Alt", "Control"]) {
+          await page.keyboard.up(key);
+        }
+        await wait(1500);
+        await h.command("View: Toggle Maximized Secondary Side Bar");
+      }
       // A reload drops the rename card but keeps the name.
       await h.command("Developer: Reload Window").catch(() => {});
     },
-    { args: [helpers.toString(), title], timeout: 60 },
+    { args: [helpers.toString(), title, wide], timeout: 90 },
   );
-  await browser.close({ all: true });
+  await browser.close({ name: tab.name });
   await new Promise((resolve) => setTimeout(resolve, 7000));
 
   tab = await open();
   await tab.run(
-    async ({ page, wait }, source, split) => {
+    async ({ page, wait }, source, split, wide) => {
       const h = new Function(`return ${source}`)()(page, wait);
       await h.findChat();
       await h.setFrame();
+      if (wide) {
+        return;
+      }
       const x = await page.evaluate(() => {
         const r = document.querySelector(".primary-sidebar-sash").getBoundingClientRect();
 
@@ -160,7 +226,7 @@ export async function prepare(
         await page.mouse.move(250, 498);
       }
     },
-    { args: [helpers.toString(), split], timeout: 40 },
+    { args: [helpers.toString(), split, wide], timeout: 40 },
   );
 
   return tab;
@@ -170,13 +236,14 @@ export async function prepare(
  * Records one take: numbered JPEG frames and a `log.json` that compose.py reads.
  *
  * @param tab the tab from `prepare`
- * @param dir the folder for the take; it is emptied first
+ * @param name the clip; its folder in the demo's `out` is emptied first
  * @param scene plays the beats with the helpers it receives; it must not use outside variables
  * @returns when the take is saved
  */
-export async function take(tab, dir, scene) {
+export async function take(tab, name, scene) {
   await tab.run(
-    async ({ page, wait }, dir, source, scene) => {
+    async ({ page, wait }, home, name, source, scene) => {
+      const dir = `${home}/out/${name}`;
       const fs = await import("node:fs");
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(dir, { recursive: true });
@@ -320,6 +387,7 @@ export async function take(tab, dir, scene) {
           done,
           begin,
           command: h.command,
+          shop: `${home}/pie-shop`,
         });
         mark("end");
       } finally {
@@ -328,6 +396,6 @@ export async function take(tab, dir, scene) {
         fs.writeFileSync(`${dir}/log.json`, JSON.stringify({ frames, ev }));
       }
     },
-    { args: [dir, helpers.toString(), scene.toString()], timeout: 240 },
+    { args: [HOME, name, helpers.toString(), scene.toString()], timeout: 240 },
   );
 }

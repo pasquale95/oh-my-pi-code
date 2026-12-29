@@ -56,7 +56,7 @@ Length:    11 s
 | Window | Rounded corners, soft shadow, the same size in every clip |
 | Theme | VS Code's default dark theme, editor font size 12 |
 | Code | Word wrap on, so no line is cut off. The whole file fits in the editor |
-| Layout | One editor on the left, the chat on the right, about half each. When the chat cuts off a label the clip is about, or wraps a row such as a subagent's model tags, set the scene's `split` option to give the chat more room. Panes and tabs scenes give the whole window to the chat |
+| Layout | One editor on the left, the chat on the right, about half each. When the chat cuts off a label the clip is about, or wraps a row such as a subagent's model tags, set the scene's `split` option to give the chat more room. Panes and tabs scenes give the whole window to the chat, with the `wide` option |
 | Hidden | Title bar, Activity Bar, Explorer, status bar, minimap, breadcrumbs, notifications, the tips card |
 | Text | Readable at 880 px wide without a zoom |
 
@@ -81,7 +81,7 @@ When a scene needs a certain state, such as a failing test or an old session, pr
 
 `setup.sh` holds the project and the VS Code profile, `scenes.js` the beats of every clip, `recorder.js` plays a scene and captures it, `compose.py` adds the frame, the cursor, the zooms and the cuts. Change the look there, never by hand in one clip.
 
-1. Run `setup.sh` from the repository root. It builds the working tree and opens the demo window. On the first run, trust the pie shop folder in that window: **Manage**, then **Trust**. Workspace Trust stays on.
+1. Run `setup.sh` from the repository root. It builds the working tree and opens the demo window. On the first run, trust the pie shop folder in that window: **Manage**, then **Trust**. Workspace Trust stays on, and the demo keeps its own list of trusted folders.
 2. Add the scene to `scenes.js`, under the name of its video, and record it in an eval JS cell. `approve-tool` there is the reference scene:
 
    ```js
@@ -89,7 +89,7 @@ When a scene needs a certain state, such as a failing test or an old session, pr
    const rec = await import(`${dir}/recorder.js`);
    const { scenes } = await import(`${dir}/scenes.js`);
    const { options, play } = scenes["approve-tool"];
-   await rec.take(await rec.prepare(browser, options), "/tmp/omp-demo/out/approve-tool", play);
+   await rec.take(await rec.prepare(browser, options), "approve-tool", play);
    ```
 
    Positions are CSS pixels in the 800 x 520 window. The second argument of `mark` moves the mark in time, in milliseconds.
@@ -101,9 +101,11 @@ When a scene needs a certain state, such as a failing test or an old session, pr
 
 4. Close the demo window when the clips are done.
 
+To record two scenes at once, give the second one its own demo: run `setup.sh` and `export.sh` with `DEMO=2`, and set `process.env.DEMO = "2"` in the eval cell before the import. Run the two `setup.sh` one after the other, because both build the extension.
+
 - The model is live, so each take differs a little. When a wait or an error spoils one, run `prepare` again and retake.
 - Tools that edit or run something ask first. A scene that would stop on a prompt sets `approvals: "yolo"`; subagents never ask, whatever the setting. Neither the VS Code profile nor the project folder confines them, so `setup.sh` starts omp in a macOS sandbox: it cannot write outside the demo and its own state, or read the rest of your home folder. The network stays open. Record only with that sandbox on.
-- `prepare` restores the pie shop and starts a clean session. Prepare anything else the scene needs before `begin()`, which drops everything up to that point: an earlier answer, or a list that loads slowly the first time.
+- `prepare` restores the pie shop and starts a clean session. Prepare anything else the scene needs before `begin()`, which drops everything up to that point: an earlier answer, or a list that loads slowly the first time. A start state that a scene cannot make itself, such as the older sessions of `resume`, is in the comment above the scene.
 - Click only through the `click` helper. While a screenshot is taken, VS Code reports halved pointer positions and a plain click lands in the editor.
 - The rest position of the cursor is the empty space below the code. After a click, `glide` it off the result.
 

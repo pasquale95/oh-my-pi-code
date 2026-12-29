@@ -6,6 +6,243 @@
 
 /** The clips and what each one needs: `gif` names the README GIF, `options` go to `prepare`. */
 export const scenes = {
+  tabs: {
+    options: { wide: true, title: "Check the baking time" },
+    play: async ({ wait, mark, type, key, until, click, done, glide, begin }) => {
+      await type("How long does one pie bake?", 5);
+      await key("Enter");
+      await done();
+      await wait(2500);
+      await glide(400, 330, 1);
+      begin();
+      await wait(500);
+      await click('[aria-label="New tab"]');
+      await wait(900);
+      await type("How many pies are on the menu?", 40);
+      await wait(350);
+      await key("Enter");
+      await wait(500);
+      mark("cutStart");
+      await done();
+      await wait(2000);
+      mark("cutEnd", -300);
+      await wait(1300);
+      await click(".omp-tab:nth-child(1) .omp-tab-main");
+      await glide(400, 330, 600);
+      await wait(2500);
+    },
+  },
+
+  "branch-tree": {
+    options: { approvals: "yolo", title: "Round the slices" },
+    play: async ({ chat, wait, mark, type, key, until, click, done, glide, begin }) => {
+      await type("Round slicesPerGuest up", 5);
+      await key("Enter");
+      await done();
+      await wait(2500);
+      begin();
+      await wait(400);
+      await type("/branch", 80);
+      await wait(400);
+      await key("Enter");
+      await wait(300);
+      await key("Enter");
+      await until(".omp-session-tree-row");
+      await wait(900);
+      await click(".omp-session-tree-row");
+      await until(".omp-session-tree-popover", false);
+      await wait(900);
+      await key("ArrowDown", "Meta");
+      for (let i = 0; i < 2; i++) {
+        await key("Backspace");
+        await wait(150);
+      }
+      await type("down", 120);
+      await wait(700);
+      await key("Enter");
+      await wait(500);
+      mark("cutStart");
+      await done();
+      await wait(2000);
+      mark("cutEnd", -300);
+      await wait(1200);
+      await type("/tree", 80);
+      await wait(400);
+      await key("Enter");
+      await wait(400);
+      await key("Enter");
+      await until(".omp-session-tree-row");
+      await wait(1500);
+      // The first branch is the one left behind, named by the message or the answer it holds.
+      const rows = await chat.evaluate(() =>
+        [...document.querySelectorAll(".omp-session-tree-row")].map((row) => ({
+          id: row.id,
+          text: row.innerText.replace(/\s+/g, " "),
+          off: row.dataset.activePath === "false" && row.ariaDisabled !== "true",
+        })),
+      );
+      const first = rows.find((row) => row.off);
+      if (!first) {
+        throw new Error(`no earlier branch to pick: ${JSON.stringify(rows)}`);
+      }
+      await click(`[id="${first.id}"]`);
+      await until(".omp-session-tree-popover", false);
+      await glide(250, 498, 600);
+      await wait(2500);
+    },
+  },
+
+  panes: {
+    gif: "split-panes",
+    options: { wide: true, approvals: "yolo", title: "Add three pies" },
+    play: async ({
+      page,
+      chat,
+      wait,
+      mark,
+      type,
+      key,
+      until,
+      click,
+      glide,
+      locate,
+      still,
+      begin,
+    }) => {
+      const DIVIDER = 399.5;
+      // Picks a source file. Its test matches too, and either can come first in the list.
+      const pick = async (name) => {
+        await type(`@${name}`, 35);
+        await until('[role="listbox"]');
+        await wait(350);
+        const isTest = await chat.evaluate(() =>
+          document
+            .querySelector('[role="option"][aria-selected="true"]')
+            .innerText.includes("test"),
+        );
+        if (isTest) {
+          await key("ArrowDown");
+          await wait(250);
+        }
+        await key("Enter");
+        await wait(200);
+      };
+      await glide(250, 385, 1);
+      begin();
+      await wait(300);
+      await type("Add Peach 21, Plum 19 and Lemon 24 pies, test each one", 20);
+      await wait(250);
+      await key("Enter");
+      const split = await locate('[aria-label="Split right"]');
+      const at = [split[0] + split[2] / 2, split[1] + split[3] / 2];
+      await glide(...at);
+      await wait(200);
+      // The pointer leaves in the same hold, so the new pane's button under it does not stay lit. It
+      // must end inside the chat, under the message box, or the chat never learns that it left.
+      const park = () => page.mouse.move(250, 510);
+      await still(async () => {
+        mark("press");
+        await page.mouse.click(...at, { delay: 90 });
+        mark("release");
+        await park();
+      });
+      // Typing before the new pane's message box has the focus loses the first letters.
+      const focused = () =>
+        chat.evaluate(
+          () =>
+            document.hasFocus() &&
+            document.activeElement.isContentEditable &&
+            !!document.activeElement.closest(".omp-pane:nth-child(2)"),
+        );
+      for (let i = 0; !(await focused()); i++) {
+        if (i > 100) {
+          throw new Error("the new message box did not take the focus");
+        }
+        await wait(50);
+      }
+      await wait(450);
+      await type("Review ", 30);
+      await pick("oven");
+      await type("and ", 30);
+      await pick("slices");
+      const draft = await chat.evaluate(
+        () => document.querySelector(".omp-pane:nth-child(2) .omp-composer-input").textContent,
+      );
+      if (!draft.startsWith("Review")) {
+        throw new Error(`the second prompt lost letters: ${draft}`);
+      }
+      await key("Enter");
+      await glide(600, 250, 500);
+      await until('.omp-pane:nth-child(2) [aria-label="Stop generating"]');
+      await wait(1600);
+      if (!(await locate('.omp-pane:nth-child(1) [aria-label="Stop generating"]'))) {
+        throw new Error("the first agent finished too soon to show both working");
+      }
+      mark("cutStart");
+      await until('[aria-label="Stop generating"]', false, 120000);
+      // The second session names itself a moment after its first message.
+      for (let i = 0; i < 200; i++) {
+        const named = await chat.evaluate(
+          () => !document.querySelector(".omp-pane:nth-child(2)").innerText.startsWith("Untitled"),
+        );
+        if (named) {
+          break;
+        }
+        await wait(100);
+      }
+      // The answer is still being drawn after its turn ends.
+      await wait(3500);
+      // The new session names itself in a card, which must have scrolled out of the pane by now.
+      const cardShows = await chat.evaluate(() => {
+        const list = document.querySelector(".omp-pane:nth-child(2) .omp-transcript");
+        const card = [...list.querySelectorAll("*")].find(
+          (e) => !e.children.length && e.textContent.includes("Session renamed"),
+        );
+
+        return !!card && card.getBoundingClientRect().bottom > list.getBoundingClientRect().top;
+      });
+      if (cardShows) {
+        throw new Error("the rename card is still on screen");
+      }
+      mark("cutEnd", -300);
+      await click(".omp-pane:nth-child(1) .omp-composer-input");
+      await wait(600);
+      await click(".omp-pane:nth-child(2) .omp-composer-input");
+      await wait(600);
+      await glide(DIVIDER, 260, 600);
+      await wait(200);
+      // Real moves need the capture paused, so each step is cut out but for the frame that shows it.
+      const drag = async (from, to) => {
+        for (let i = 1; i <= 16; i++) {
+          const u = i / 16;
+          const x = from + (to - from) * u * u * (3 - 2 * u);
+          mark("cutStart");
+          await still(() => page.mouse.move(x, 260));
+          await wait(120);
+          mark("move", 0, x, 260);
+          mark("cutEnd");
+          await wait(40);
+        }
+      };
+      await still(async () => {
+        await page.mouse.move(DIVIDER, 260);
+        await page.mouse.down();
+        mark("press");
+      });
+      await drag(DIVIDER, 478);
+      await wait(400);
+      await drag(478, DIVIDER);
+      await wait(150);
+      await still(async () => {
+        await page.mouse.up();
+        mark("release");
+        await park();
+      });
+      await glide(250, 385, 600);
+      await wait(2000);
+    },
+  },
+
   "approve-tool": {
     gif: "approve-tool",
     play: async ({ wait, mark, type, key, until, click, glide }) => {
@@ -228,6 +465,179 @@ export const scenes = {
     },
   },
 
+  // Start: the current session and four older ones, which the scene cannot make itself. Make them once:
+  // 1. Add `title: { icons: boring }` to the demo's omp.yml, so names get no icon and prefix, set
+  //    `approvalMode: yolo` there, and send /restart.
+  // 2. For each row, start a new session, send /rename with the title, then the prompt:
+  //      Fix the oven time      Make 0 pies bake 0 minutes in @src/oven.ts. Answer in one line.
+  //      Price per slice        What does one slice of each pie in src/menu.ts cost?
+  //      Test the menu          Add a test for the Cherry price in test/menu.test.ts
+  //      Add a gluten-free pie  Add a gluten-free Lemon pie for 24 to src/menu.ts
+  //    Only the first may mention the oven, because the search must leave one result.
+  // 3. The list shows the age of each file and sorts by it. Set them with `touch -A` to 3 days, 1 day,
+  //    5 hours and 1 hour ago, in the order above, and keep a copy of the four outside `sessions`.
+  // For each take, between `prepare` and `take`: delete every session but the newest, which `prepare`
+  // made, and copy the four back with `cp -pR`, which keeps their age.
+  resume: {
+    options: { title: "Plan next week" },
+    play: async ({ wait, mark, type, key, until, click, glide }) => {
+      await type("/resume", 110);
+      await wait(500);
+      await key("Enter");
+      await wait(400);
+      await key("Enter");
+      await until('.omp-session-popover [role="option"]');
+      mark("zoomIn", 0, 590, 225);
+      await wait(2200);
+      await type("oven", 150);
+      await wait(1400);
+      await click('.omp-session-popover [role="option"]');
+      await until(".omp-session-popover", false);
+      mark("zoomOut", 200);
+      await glide(250, 498, 600);
+      await wait(2800);
+    },
+  },
+
+  // Start: a chat made before begin(): a question about src/slices.ts, then the agent reads six seeded order
+  // logs, which fills enough context that the drop shows, and answers a last short question.
+  compact: {
+    options: { title: "Plan next week", approvals: "yolo" },
+    play: async ({ wait, mark, type, key, until, click, done, begin, glide, chat, shop }) => {
+      const fs = await import("node:fs");
+      fs.mkdirSync(`${shop}/notes`, { recursive: true });
+      for (let file = 1; file <= 6; file++) {
+        // 300 lines are what one read shows.
+        const rows = Array.from({ length: 300 }, (_, row) => {
+          const pie = ["Apple", "Apple", "Cherry", "Pecan"][(row * 7 + file) % 4];
+
+          return `order ${file}-${row + 1}: ${1 + (row % 4)} x ${pie} pie for ${4 + ((row * 3) % 20)} guests, pickup at the counter on Mill Lane, paid in cash, please add candles and a box`;
+        });
+        fs.writeFileSync(`${shop}/notes/orders-0${file}.txt`, rows.join("\n"));
+      }
+      for (const prompt of [
+        "How does src/slices.ts split pies between guests? Two sentences.",
+        "Use read on all 6 files in notes/, then say in one sentence which pie sells best",
+        "Which pies do we sell? One sentence, without tools.",
+      ]) {
+        await type(prompt, 5);
+        await key("Enter");
+        await done();
+      }
+      await wait(1500);
+      begin();
+      await wait(400);
+      mark("zoomIn", 0, 590, 300);
+      await wait(600);
+      await type("/compact soft", 80);
+      await wait(500);
+      // The first Enter takes the completion, the second sends.
+      await key("Enter");
+      await wait(400);
+      await key("Enter");
+      mark("cutStart", 1300);
+      await until('[data-role="compaction"]', true, 120000);
+      mark("cutEnd", -500);
+      await wait(2000);
+      await click('[data-role="compaction"] summary');
+      mark("cutStart");
+      await wait(300);
+      // Opening keeps the end of the chat in view, so scroll up to the start of the summary, cut out.
+      for (let i = 0; i < 100; i++) {
+        const inView = await chat.evaluate(() => {
+          const list = document.querySelector(".omp-transcript");
+          const top = document
+            .querySelector('[data-role="compaction"]')
+            .getBoundingClientRect().top;
+          if (top >= list.getBoundingClientRect().top || list.scrollTop === 0) {
+            return true;
+          }
+          list.scrollBy(0, -24);
+
+          return false;
+        });
+        if (inView) {
+          break;
+        }
+        await wait(20);
+      }
+      mark("cutEnd");
+      await wait(2600);
+      mark("zoomOut");
+      await glide(250, 498, 600);
+      await wait(2200);
+    },
+  },
+
+  // Start: a chat made before begin(): a finished fix in src/slices.ts with its test, then three seeded order
+  // logs read, because omp hands off only a chat that is longer than the recent messages it keeps.
+  handoff: {
+    options: { title: "Plan next week", approvals: "yolo" },
+    play: async ({ wait, mark, type, key, until, click, done, begin, glide, chat, shop }) => {
+      const fs = await import("node:fs");
+      fs.mkdirSync(`${shop}/notes`, { recursive: true });
+      for (let file = 1; file <= 3; file++) {
+        // 300 lines are what one read shows.
+        const rows = Array.from({ length: 300 }, (_, row) => {
+          const pie = ["Apple", "Apple", "Cherry", "Pecan"][(row * 7 + file) % 4];
+
+          return `order ${file}-${row + 1}: ${1 + (row % 4)} x ${pie} pie for ${4 + ((row * 3) % 20)} guests, pickup at the counter on Mill Lane, paid in cash, please add candles and a box`;
+        });
+        fs.writeFileSync(`${shop}/notes/orders-0${file}.txt`, rows.join("\n"));
+      }
+      for (const prompt of [
+        "Make slicesPerGuest return 0 for 0 guests, add a test and run bun test",
+        "Use read on all 3 files in notes/, then say in one sentence which pie sells best",
+      ]) {
+        await type(prompt, 5);
+        await key("Enter");
+        await done();
+      }
+      await wait(1500);
+      begin();
+      await wait(400);
+      mark("zoomIn", 0, 590, 300);
+      await wait(600);
+      await type("/handoff", 100);
+      await wait(500);
+      // The first Enter takes the completion, the second sends.
+      await key("Enter");
+      await wait(400);
+      await key("Enter");
+      mark("cutStart", 1300);
+      await until('[data-role="compaction"]', true, 90000);
+      mark("cutEnd", -500);
+      await wait(1800);
+      await click('[data-role="compaction"] summary');
+      mark("cutStart");
+      await wait(300);
+      // Opening keeps the end of the chat in view, so scroll up to the start of the document, cut out.
+      for (let i = 0; i < 100; i++) {
+        const inView = await chat.evaluate(() => {
+          const list = document.querySelector(".omp-transcript");
+          const top = document
+            .querySelector('[data-role="compaction"]')
+            .getBoundingClientRect().top;
+          if (top >= list.getBoundingClientRect().top || list.scrollTop === 0) {
+            return true;
+          }
+          list.scrollBy(0, -24);
+
+          return false;
+        });
+        if (inView) {
+          break;
+        }
+        await wait(20);
+      }
+      mark("cutEnd");
+      await wait(2800);
+      mark("zoomOut");
+      await glide(250, 498, 600);
+      await wait(2200);
+    },
+  },
+
   "agent-work": {
     options: { approvals: "yolo" },
     play: async ({ wait, mark, type, key, until, click, done, glide, chat }) => {
@@ -351,11 +761,11 @@ export const scenes = {
 
   loop: {
     options: { approvals: "yolo" },
-    play: async ({ wait, mark, type, key, until, click, locate, begin, glide }) => {
+    play: async ({ wait, mark, type, key, until, click, locate, begin, glide, shop }) => {
       // Three separate bugs, so the loop is still going when it is ended by hand.
       const fs = await import("node:fs");
       const change = (file, from, to) => {
-        const path = `/tmp/omp-demo/pie-shop/src/${file}.ts`;
+        const path = `${shop}/src/${file}.ts`;
         fs.writeFileSync(path, fs.readFileSync(path, "utf8").replace(from, to));
       };
       change("slices", "% guests", "/ guests");
