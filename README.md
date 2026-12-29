@@ -90,7 +90,7 @@ Open more chats in tabs or split panes. Each one runs its own session. [Tabs and
 See the helper agents that `omp` starts while they work, and talk to any of them directly. [Subagents](https://pasquale95.github.io/oh-my-pi-code/guides/subagents/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/subagents.gif" alt="The Subagents panel listing three helper agents, two of them still working" width="880">
+  <img src="./docs/assets/gifs/subagents.gif" alt="The Subagents panel listing three subagents and their status" width="880">
 </p>
 
 ## Ask on the side

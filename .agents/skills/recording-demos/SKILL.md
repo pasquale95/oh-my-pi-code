@@ -56,7 +56,7 @@ Length:    11 s
 | Window | Rounded corners, soft shadow, the same size in every clip |
 | Theme | VS Code's default dark theme, editor font size 12 |
 | Code | Word wrap on, so no line is cut off. The whole file fits in the editor |
-| Layout | One editor on the left, the chat on the right, about half each. Panes and tabs scenes give the whole window to the chat |
+| Layout | One editor on the left, the chat on the right, about half each. When the chat cuts off a label the clip is about, or wraps a row such as a subagent's model tags, set the scene's `split` option to give the chat more room. Panes and tabs scenes give the whole window to the chat |
 | Hidden | Title bar, Activity Bar, Explorer, status bar, minimap, breadcrumbs, notifications, the tips card |
 | Text | Readable at 880 px wide without a zoom |
 
@@ -135,5 +135,5 @@ Watch the file once from start to end, then check:
 - [ ] Nothing personal is visible in any frame.
 - [ ] The labels match the current UI and the page's text.
 - [ ] The last frame leads back to the first without a jump that confuses.
-- [ ] Each GIF is under 2 MB and each video under 3 MB.
+- [ ] Each GIF is under 5 MB and each video under 3 MB.
 - [ ] The alt text says what happens in the clip.

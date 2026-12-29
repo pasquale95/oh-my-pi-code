@@ -17,7 +17,7 @@ A side question uses the session's context without interrupting the main agent. 
 - Close the popup to return to your main draft. A running answer continues. Type `/btw` alone or click **Side questions** in the dock to reopen a topic.
 - Side questions take text only, run one at a time and are unavailable in a subagent view.
 
-<!-- RECORDING: btw-inject.mp4 | a side answer drafts a prompt for the agent; clicking Send to agent closes the popup and the prompt runs or queues on the main agent -->
+![A side answer drafting a prompt, and Send to agent running it on the main agent](../assets/videos/btw-inject.mp4)
 
 An answer can also draft a prompt for the main agent, for example when you ask for a change or a correction to the current task. To stop these drafts, turn off omp's `btw.inject` setting.
 

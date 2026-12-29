@@ -127,6 +127,8 @@ cat >"$D/omp.sb" <<EOF
 EOF
 cat >"$D/omp" <<EOF
 #!/bin/sh
+# The sandbox hides your git settings, and git would stop with an error that names your home folder.
+export GIT_CONFIG_GLOBAL=/dev/null
 exec /usr/bin/sandbox-exec -f "$D/omp.sb" "$(command -v omp)" "\$@"
 EOF
 chmod +x "$D/omp"

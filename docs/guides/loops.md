@@ -11,7 +11,7 @@ A loop sends the same prompt again after every turn, so the agent keeps working 
 
 ## Start a loop
 
-<!-- RECORDING: loop.mp4 | start /loop 5 --until with a failing test, watch the count in the dock, open the popover and end the loop -->
+![Starting a loop that fixes failing tests, watching the count in the dock, and ending the loop](../assets/videos/loop.mp4)
 
 Type `/loop` with a limit, a condition and a prompt. Every part is optional.
 

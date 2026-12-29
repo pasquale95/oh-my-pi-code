@@ -98,7 +98,7 @@ Queue a follow-up, send it to the agent right away, or stop the current turn.
 
 The chat groups what the agent does between two answers, so the conversation stays readable and the details stay one click away.
 
-<!-- RECORDING: agent-work.mp4 | a running turn: steps folding into lines, opening the counter, opening one step -->
+![A running turn folding its steps into lines, then opening the counter and one step](../assets/videos/agent-work.mp4)
 
 - The line above the message box says what the agent is doing right now and for how long, wherever you scroll. It also tells you when omp waits for your approval, compacts the context or waits for an advisor.
 - Once the agent answers, a line such as **Worked for 1m12s** under the steps shows how long they took.

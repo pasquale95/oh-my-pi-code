@@ -73,11 +73,12 @@ function helpers(page, wait) {
  * @param options what the scene starts from
  * @param options.title what the session is about; naming it first keeps the rename card out of the clip
  * @param options.approvals `yolo` runs tools without asking, for scenes that edit or run something
+ * @param options.split where the chat starts; a scene about long dock labels gives the chat more room
  * @returns the tab to pass to `take`
  */
 export async function prepare(
   browser,
-  { title = "Check the pies", approvals = "always-ask" } = {},
+  { title = "Check the pies", approvals = "always-ask", split = 385 } = {},
 ) {
   // The reload below restarts omp, which then reads this file.
   const { writeFileSync } = await import("node:fs");
@@ -140,7 +141,7 @@ export async function prepare(
 
   tab = await open();
   await tab.run(
-    async ({ page, wait }, source) => {
+    async ({ page, wait }, source, split) => {
       const h = new Function(`return ${source}`)()(page, wait);
       await h.findChat();
       await h.setFrame();
@@ -149,15 +150,17 @@ export async function prepare(
 
         return r.x + r.width / 2;
       });
-      if (Math.abs(x - 385) > 3) {
+      if (Math.abs(x - split) > 3) {
         await page.mouse.move(x, 260);
         await wait(400);
         await page.mouse.down();
-        await page.mouse.move(385, 260, { steps: 15 });
+        await page.mouse.move(split, 260, { steps: 15 });
         await page.mouse.up();
+        // The divider stays highlighted while the mouse is on it.
+        await page.mouse.move(250, 498);
       }
     },
-    { args: [helpers.toString()], timeout: 40 },
+    { args: [helpers.toString(), split], timeout: 40 },
   );
 
   return tab;
@@ -260,13 +263,21 @@ export async function take(tab, dir, scene) {
       };
       // Clicks a control in the chat, or a position in the window given as [x, y].
       const click = async (target) => {
-        const b = Array.isArray(target) ? [...target, 0, 0] : await locate(target);
-        if (!b) {
-          throw new Error(`"${target}" is not on screen`);
-        }
-        const [x, y] = [b[0] + b[2] / 2 + (b[2] && 6), b[1] + b[3] / 2 + (b[3] && 3)];
-        await glide(x, y);
+        const aim = async () => {
+          const b = Array.isArray(target) ? [...target, 0, 0] : await locate(target);
+          if (!b) {
+            throw new Error(`"${target}" is not on screen`);
+          }
+
+          return [b[0] + b[2] / 2 + (b[2] && 6), b[1] + b[3] / 2 + (b[3] && 3)];
+        };
+        await glide(...(await aim()));
         await wait(350);
+        // A running turn can move the control while the cursor travels.
+        const [x, y] = await aim();
+        if (Math.hypot(x - pos[0], y - pos[1]) > 3) {
+          await glide(x, y, 150);
+        }
         await still(async () => {
           mark("press");
           await page.mouse.click(x, y, { delay: 90 });
