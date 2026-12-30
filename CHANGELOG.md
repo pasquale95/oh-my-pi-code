@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- The chat now starts as soon as you trust the workspace, instead of showing the untrusted notice until VS Code restarts ([#61](https://github.com/pasquale95/oh-my-pi-code/issues/61)).
+
 ## [1.3.0] - 2026-12-30
 
 ### Changed

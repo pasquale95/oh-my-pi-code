@@ -1040,6 +1040,7 @@ test("the untrusted-workspace hint escapes the text its translation bundle suppl
               rendered.push(value);
             },
           },
+          onDidDispose: disposable,
         });
         return disposable();
       },
@@ -1106,6 +1107,7 @@ test("the display language setting loads that language's catalog at activation",
               rendered.push(value);
             },
           },
+          onDidDispose: disposable,
         });
         return disposable();
       },
@@ -1136,3 +1138,132 @@ test("the display language setting loads that language's catalog at activation",
     }
   }
 });
+
+for (const notice of ["open", "closed", "never opened"] as const) {
+  test(`granting trust starts the chat when the notice is ${notice}`, async () => {
+    // Like VS Code, the host allows one provider per view and never re-resolves an open one.
+    const noop = () => {};
+    const disposable = () => ({ dispose() {} });
+    type Provider = { resolveWebviewView(view: unknown): void };
+    let provider: Provider | undefined;
+    let grantTrust: () => Promise<void> = async () => {};
+    const uri = { fsPath: process.cwd(), toString: () => "file:///trust-probe" };
+    testEnvironment = {
+      env: { language: "en" },
+      l10n: { bundle: undefined },
+      window: {
+        state: { focused: true },
+        createOutputChannel: () => ({
+          name: "test",
+          trace: noop,
+          debug: noop,
+          info: noop,
+          warn: noop,
+          error: noop,
+          dispose: noop,
+        }),
+        registerWebviewViewProvider: (id: string, next: Provider) => {
+          if (provider) {
+            throw new Error(`View provider for '${id}' already registered`);
+          }
+          provider = next;
+          return {
+            dispose: () => {
+              if (provider === next) {
+                provider = undefined;
+              }
+            },
+          };
+        },
+        visibleTextEditors: [],
+        tabGroups: {
+          all: [],
+          activeTabGroup: {},
+          onDidChangeTabs: disposable,
+          onDidChangeTabGroups: disposable,
+        },
+        onDidChangeActiveTextEditor: disposable,
+        onDidChangeVisibleTextEditors: disposable,
+        showInformationMessage: noop,
+        showWarningMessage: noop,
+        showErrorMessage: noop,
+      },
+      workspace: {
+        isTrusted: false,
+        onDidGrantWorkspaceTrust: (listener: typeof grantTrust) => {
+          grantTrust = listener;
+          return disposable();
+        },
+        workspaceFolders: [{ uri }],
+        getConfiguration: () => ({
+          get: (key: string, fallback: unknown) => (key === "autoStart" ? false : fallback),
+        }),
+        onDidChangeConfiguration: disposable,
+      },
+      commands: { registerCommand: disposable, executeCommand: async () => undefined },
+      Uri: { joinPath: () => uri, file: (fsPath: string) => ({ fsPath }) },
+      TabInputText: class {},
+      TabInputTextDiff: class {},
+    };
+
+    /** Builds a view that records its page and messages, and can be closed. */
+    const openView = () => {
+      const messages: HostMessage[] = [];
+      const closeListeners: Array<() => void> = [];
+      let receive: (intent: WebviewIntent) => void = noop;
+      const view = {
+        webview: {
+          html: "",
+          asWebviewUri: () => uri,
+          postMessage: (message: HostMessage) => messages.push(message),
+          onDidReceiveMessage: (listener: typeof receive) => {
+            receive = listener;
+            return disposable();
+          },
+        },
+        onDidChangeVisibility: disposable,
+        onDidDispose: (listener: () => void) => {
+          closeListeners.push(listener);
+          return disposable();
+        },
+      };
+      provider!.resolveWebviewView(view);
+
+      return {
+        view,
+        messages,
+        ready: () => receive({ kind: "webviewReady" }),
+        close: () => closeListeners.forEach((listener) => listener()),
+      };
+    };
+
+    const subscriptions: { dispose(): void }[] = [];
+    try {
+      await activate({
+        subscriptions,
+        extensionUri: uri,
+        extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
+        workspaceState: { get: noop, update: async () => {} },
+      } as never);
+      const first = notice === "never opened" ? undefined : openView();
+      const noticeHtml = first?.view.webview.html;
+      if (notice === "closed") {
+        first!.close();
+      }
+      await grantTrust();
+
+      // An open notice becomes the chat; a closed view is left alone and the next one is the chat.
+      if (notice === "closed") {
+        expect(first!.view.webview.html).toBe(noticeHtml!);
+      }
+      const chat = notice === "open" ? first! : openView();
+      expect(chat.view.webview.html).toContain("__OMP_SETTINGS__");
+      chat.ready();
+      expect(chat.messages.some((message) => message.kind === "layout")).toBe(true);
+    } finally {
+      for (const subscription of subscriptions) {
+        subscription.dispose();
+      }
+    }
+  });
+}
