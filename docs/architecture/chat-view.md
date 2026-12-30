@@ -102,7 +102,7 @@ flowchart TD
 - The activity row stays fixed above the composer, so a tall step or a reader who scrolled up never hides that the agent works or waits. It counts from the first message after the last reply that ended a run. The transcript shrinks to make room for it.
 - Each pane owns its header, transcript, requests, popovers and composer. A pane's draft, scroll and disclosures survive tab switches, splits, resizes and the closing of other panes.
 - The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal.
-- The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading session totals needs a live connection. The CLI reports whether it compacts on its own but not where, so the meter's compaction marks are an estimate from the CLI's default rule. They are only drawn: nothing the extension does depends on them.
+- The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading the context breakdown and session totals needs a live connection. The compaction marks are the positions the CLI reports for the session or subagent on screen, and a position it does not report has no mark. The breakdown counts every message, so it is requested only while the popover is open. The CLI has none for subagents, which show their usage in one color.
 
 ## Transcript rendering
 

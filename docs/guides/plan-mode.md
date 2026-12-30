@@ -9,7 +9,7 @@ In plan mode the agent explores the code and writes a plan before it changes any
 
 ## Turn plan mode on
 
-<!-- RECORDING: plan-mode.mp4 | turn on Plan in the modes control, ask for a change, open the plan from the approval and approve it -->
+![Turning on Plan, asking for a change, then opening the plan and approving it](../assets/videos/plan-mode.mp4)
 
 You can start plan mode in two ways:
 

@@ -2759,6 +2759,28 @@ describe("SessionController — live transcript events", () => {
     expect(JSON.stringify(outbound[0])).not.toContain("sessionFile");
   });
 
+  test("requestContextBreakdown answers with omp's breakdown", async () => {
+    // Ask for the breakdown of a connected session.
+    const { controller, transport } = await connectedHarness();
+    const outbound: ConversationMessage[] = [];
+    controller.onOutboundMessage((message) => outbound.push(message));
+    const breakdown = {
+      contextWindow: 1000,
+      usedTokens: 100,
+      autoCompactBufferTokens: 150,
+      freeTokens: 750,
+      categories: [{ id: "system-prompt", label: "System Prompt", tokens: 100 }],
+    };
+    const pending = controller.handleIntent({ kind: "requestContextBreakdown", requestId: "r1" });
+
+    // The webview gets the categories together with the token count they add up to.
+    await answerNextCommand(transport, "get_context_breakdown", breakdown);
+    await pending;
+    expect(outbound as unknown[]).toEqual([
+      { kind: "contextBreakdown", requestId: "r1", breakdown },
+    ]);
+  });
+
   test("requestSessionStats forwards tokensMissingCalls only when positive", async () => {
     // Prepare a connected session and collect outbound webview messages.
     const { controller, transport } = await connectedHarness();

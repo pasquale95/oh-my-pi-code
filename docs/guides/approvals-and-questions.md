@@ -12,7 +12,7 @@ Sometimes the agent needs you: to approve a tool, or to answer a question. This 
 
 ## Approve or deny a tool
 
-![Denying a shell command the agent wants to run](../assets/videos/approve-tool.mp4)
+![Approving a shell command the agent wants to run, then reading its result](../assets/videos/approve-tool.mp4)
 
 When a tool needs approval, the agent waits for your choice. Your omp settings decide which tools ask. To change them, run **Open omp Settings** from the Command Palette or click **Agent settings** on the extension's settings page.
 

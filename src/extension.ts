@@ -44,6 +44,7 @@ import { SettingsRegistry } from "./session/settings-registry-runtime";
 // gate keeps the CLI from starting in an untrusted workspace.
 
 const CHAT_LAYOUT_KEY = "chatLayout";
+const CHAT_VIEW_OPTIONS = { webviewOptions: { retainContextWhenHidden: true } };
 
 /**
  * Activates the extension after workspace trust has been granted.
@@ -79,13 +80,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // context.subscriptions and unregisters them when the extension stops.
     // The hint explains why the statically contributed chat view is inactive;
     // the command opens trust settings, and the listener resumes activation.
+    const hint = deferredHintView(env);
     context.subscriptions.push(
-      deferredHintView(env),
+      hint,
       env.commands.registerCommand("omp.requestWorkspaceTrust", async () => {
         await env.commands.executeCommand("workbench.action.manageWorkspaceTrust");
       }),
       env.workspace.onDidGrantWorkspaceTrust(async () => {
-        await activateTrusted(context, env, logger, display);
+        // VS Code allows one provider per view, so the hint makes room for the chat.
+        const openView = hint.takeOpenView();
+        hint.dispose();
+        await activateTrusted(context, env, logger, display, openView);
       }),
     );
 
@@ -99,9 +104,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
  * Displays the trust requirement until activation can continue.
  *
  * @param env the VS Code API adapter
- * @returns the view registration
+ * @returns a disposable that removes the notice's registration, and a way to take over the view that shows it
  */
-function deferredHintView(env: VscodeEnv): vscode.Disposable {
+function deferredHintView(env: VscodeEnv): vscode.Disposable & {
+  takeOpenView: () => vscode.WebviewView | undefined;
+} {
+  let openView: vscode.WebviewView | undefined;
+  let closeListener: vscode.Disposable | undefined;
+
+  /** Forgets the open view and stops listening to it. */
+  const forgetView = () => {
+    closeListener?.dispose();
+    closeListener = undefined;
+    openView = undefined;
+  };
+
   /** Provides a static trust notice until the workspace is trusted. */
   class HintProvider implements vscode.WebviewViewProvider {
     /**
@@ -110,6 +127,11 @@ function deferredHintView(env: VscodeEnv): vscode.Disposable {
      * @param view the webview being rendered
      */
     resolveWebviewView(view: vscode.WebviewView): void {
+      // Remember the view until it closes, so the chat can take it over.
+      forgetView();
+      openView = view;
+      closeListener = view.onDidDispose(forgetView);
+
       // A translation comes from a bundle the extension does not control, so it is escaped
       // before it enters the document, as the language attribute is in renderWebviewHtml.
       const notice = l10n
@@ -133,7 +155,25 @@ function deferredHintView(env: VscodeEnv): vscode.Disposable {
   // Registering a provider does not render the view immediately: VS Code
   // calls resolveWebviewView when the user opens it. Disposing the registration
   // unregisters the provider; an already visible view does not disappear at once.
-  return env.window.registerWebviewViewProvider("omp.chat", new HintProvider());
+  // The chat can take over this view, so it is registered with the chat's options.
+  const registration = env.window.registerWebviewViewProvider(
+    "omp.chat",
+    new HintProvider(),
+    CHAT_VIEW_OPTIONS,
+  );
+
+  return {
+    takeOpenView: () => {
+      const view = openView;
+      forgetView();
+
+      return view;
+    },
+    dispose: () => {
+      registration.dispose();
+      forgetView();
+    },
+  };
 }
 
 /**
@@ -178,12 +218,14 @@ function startFolder(env: VscodeEnv): StartingFolder | undefined {
  * @param env the VS Code API adapter
  * @param logger the output channel logger
  * @param display the language the extension's views and messages use
+ * @param openView the view that shows the trust notice, when it is open
  */
 async function activateTrusted(
   context: vscode.ExtensionContext,
   env: VscodeEnv,
   logger: OutputChannelLoggerAdapter,
   display: DisplayLanguage,
+  openView?: vscode.WebviewView,
 ): Promise<void> {
   // The window-level settings store reads from the startup folder and follows no
   // conversation, so one conversation's folder change never moves another's settings.
@@ -318,9 +360,7 @@ async function activateTrusted(
     toolOutputs,
     authBroker,
     chatView,
-    env.window.registerWebviewViewProvider("omp.chat", chatView, {
-      webviewOptions: { retainContextWhenHidden: true },
-    }),
+    env.window.registerWebviewViewProvider("omp.chat", chatView, CHAT_VIEW_OPTIONS),
     registry,
     new SettingsInteractions(env, logger, settings, chatView, registry),
     new ChatInteractions(
@@ -350,6 +390,12 @@ async function activateTrusted(
   if (conversations.length === 0) {
     conversations.push(layout.open());
   }
+
+  // VS Code never asks a new provider to fill a view that is already open.
+  if (openView) {
+    chatView.resolveWebviewView(openView);
+  }
+
   // Start in the background: VS Code opens the view only after activation ends, and a
   // startup dialog keeps omp starting until the user answers it in that view.
   if (settings.get("autoStart")) {
