@@ -30,10 +30,11 @@
   position: absolute;
   bottom: calc(var(--omp-floating-offset, 100%) + var(--omp-floating-gap));
   min-width: 0;
-  max-height: min(
+  --omp-floating-max-height: min(
     var(--omp-floating-limit, 100vh),
     calc(var(--omp-floating-room-size) - var(--omp-floating-gap) - var(--omp-floating-inset))
   );
+  max-height: var(--omp-floating-max-height);
   padding: var(--omp-floating-padding, var(--omp-s2));
   padding-block: min(
     var(--omp-floating-padding, var(--omp-s2)),

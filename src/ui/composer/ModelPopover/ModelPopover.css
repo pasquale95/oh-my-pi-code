@@ -77,7 +77,8 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) .omp-popover-search
 }
 
 .omp-model-popover-list {
-  min-height: 2em;
+  /* A filtered list keeps its height, up to the usual limit. */
+  min-height: max(2em, min(var(--omp-held-height, 0px), var(--omp-model-list-height)));
   max-height: var(--omp-model-list-height);
   margin-top: var(--omp-s2);
   overflow-y: auto;

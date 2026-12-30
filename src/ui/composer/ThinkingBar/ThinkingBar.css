@@ -187,6 +187,19 @@
   }
 }
 
+/* High contrast and forced colors keep the fill still, like the other animations of the chat. */
+:is(.vscode-high-contrast, .vscode-high-contrast-light)
+  .omp-thinking-track
+  > .omp-thinking-fill::after {
+  content: none;
+}
+
+@media (forced-colors: active) {
+  .omp-thinking-track[data-heat] > .omp-thinking-fill::after {
+    content: none;
+  }
+}
+
 @keyframes omp-thinking-flow {
   from {
     transform: translateX(-100%);

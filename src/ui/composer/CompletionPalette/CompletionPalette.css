@@ -10,6 +10,8 @@
   margin: 0;
   list-style: none;
   --omp-floating-limit: min(300px, 45vh);
+  /* A filtered palette keeps its height, but never outgrows a pane that got shorter. */
+  min-height: min(var(--omp-held-height, 0px), var(--omp-floating-max-height));
   display: flex;
   flex-direction: column;
   overflow: hidden;

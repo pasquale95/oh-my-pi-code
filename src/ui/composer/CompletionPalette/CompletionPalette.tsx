@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { slideOutRef } from "../../helpers/motion";
 import { CompletionPaletteGroup } from "../CompletionPaletteGroup/CompletionPaletteGroup";
@@ -119,7 +119,11 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     <div
       className="omp-palette"
       ref={rootRef}
-      style={filter.size > 0 && fullHeight ? { height: fullHeight } : undefined}
+      style={
+        filter.size > 0 && fullHeight
+          ? ({ "--omp-held-height": `${fullHeight}px` } as CSSProperties)
+          : undefined
+      }
     >
       <div className="omp-palette-body">
         {filters.length > 0 ? (
@@ -128,7 +132,7 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
             filters={filters}
             selected={filter}
             onToggle={(id) => {
-              // The filtered palette keeps its height, so the icons stay under the pointer.
+              // The filtered palette gets no shorter, so the icons stay under the pointer.
               if (filter.size === 0) {
                 setFullHeight(paletteRef.current?.offsetHeight);
               }
@@ -171,7 +175,9 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
               return (
                 <CompletionPaletteGroup
                   key={group.provider}
-                  label={provider?.name ?? group.provider}
+                  label={
+                    categories.find(({ id }) => id === group.provider)?.label ?? group.provider
+                  }
                   icon={provider ? <VendorMark mark={provider.mark} /> : <Icon name="chip" />}
                   isCollapsed={collapsedModelGroups.has(group.provider)}
                   onToggle={() =>

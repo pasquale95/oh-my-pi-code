@@ -46,6 +46,31 @@ test("a closed popup leaves a still copy that nobody can reach until it has slid
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
 
+test("a popup that opens as another one closes lies on top of the closing one", async () => {
+  // Both popups open in the same place, one after the other.
+  const place = (name: string) => (
+    <div data-testid="place">
+      <div key={name} ref={slideOutRef} role="dialog" aria-label={name} />
+    </div>
+  );
+  const { rerender } = render(place("Model"));
+  await act(async () => rerender(place("Modes")));
+
+  // Later elements are drawn over earlier ones.
+  const [closing, open] = [...screen.getByTestId("place").children] as HTMLElement[];
+  expect(closing?.dataset.closing).toBe("");
+  expect(open?.getAttribute("aria-label")).toBe("Modes");
+});
+
+test("closing the whole pane makes no copy of its popup", async () => {
+  // The popup is open when the pane around it goes away.
+  const { unmount } = render(<Popup isOpen />);
+  const place = screen.getByTestId("place");
+  await act(async () => unmount());
+
+  expect(place.querySelector("[data-closing]")).toBeNull();
+});
+
 test("hiding the tab of an open popup makes no copy of it", async () => {
   // The popup is open when its tab is hidden and shown again.
   const tab = (mode: "visible" | "hidden") => (

@@ -139,7 +139,7 @@ export function modeToggleDefs(): ReadonlyArray<{
 /**
  * Lists every tracked toggle (plan/advisor/fast/extended-context/
  * computer/loop — see ModeToggleId's doc comment) as a titled row with an
- * iOS-style switch, mirroring ModelPopover/ThinkingPopover's
+ * iOS-style switch, mirroring ModelPopover's
  * spawn-above-the-composer style. Sends the same `/<name> on` /
  * `/<name> off` text a user would type — there is no dedicated RPC
  * command for any of these, so the prompt intent is the only way to

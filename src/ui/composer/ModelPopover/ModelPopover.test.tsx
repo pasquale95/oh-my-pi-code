@@ -140,10 +140,10 @@ describe("ModelPopover", () => {
     const icon = (name: string) => screen.getByRole("button", { name: `Show ${name} models` });
 
     // One provider, then a second one next to it.
-    fireEvent.click(icon("Openai"));
+    fireEvent.click(icon("OpenAI"));
     expect(names()).toEqual(["Omega One", "Omega Two"]);
-    expect(icon("Openai").getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(icon("Custom"));
+    expect(icon("OpenAI").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(icon("custom"));
     expect(names()).toEqual(["Omega One", "Omega Two", "Extra One"]);
 
     // The search narrows the filtered list, and Enter picks from what is left.
@@ -153,18 +153,63 @@ describe("ModelPopover", () => {
 
     // Only providers with a match keep their icon, and a hidden one does not filter.
     fireEvent.change(input, { target: { value: "alpha" } });
-    expect(screen.queryByRole("button", { name: "Show Openai models" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show OpenAI models" })).toBeNull();
     expect(icon("Anthropic").getAttribute("aria-pressed")).toBe("false");
     expect(names()).toEqual(["Alpha One"]);
     fireEvent.change(input, { target: { value: "" } });
 
     // A second click turns a provider off; with none on, all models are back.
-    fireEvent.click(icon("Openai"));
+    fireEvent.click(icon("OpenAI"));
     expect(names()).toEqual(["Extra One"]);
     fireEvent.keyDown(input, { key: "Enter" });
     expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "custom", modelId: "x1" }]);
-    fireEvent.click(icon("Custom"));
+    fireEvent.click(icon("custom"));
     expect(names()).toHaveLength(4);
+  });
+
+  test("two providers with one name show their ids, on the icons and the headers", async () => {
+    const store = fakeStore([
+      model("a1", "Alpha One", "anthropic"),
+      model("o1", "Omega One", "openai"),
+      model("o2", "Omega Two", "openai-codex"),
+    ]);
+    render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+    await act(async () => {});
+
+    for (const name of ["Anthropic", "openai", "openai-codex"]) {
+      expect(screen.getByRole("button", { name: `Show ${name} models` })).toBeTruthy();
+      expect(screen.getByRole("listbox", { name: `${name} models` })).toBeTruthy();
+    }
+  });
+
+  test("a search typed before the models arrive does not make the filtered list short", async () => {
+    // The page has no layout here, so each row counts as 10 pixels.
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight")!;
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.querySelectorAll("[role=option]").length * 10;
+      },
+    });
+    try {
+      const store = fakeStore([
+        model("a1", "Alpha One", "anthropic"),
+        model("o1", "Omega One", "openai"),
+        model("o2", "Omega Two", "openai"),
+      ]);
+      render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+      const input = screen.getByRole("combobox");
+      fireEvent.change(input, { target: { value: "alpha" } });
+      await act(async () => {});
+
+      // With the search cleared, the filter holds the height of all three rows, not of the one.
+      fireEvent.change(input, { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Show OpenAI models" }));
+      const list = document.querySelector<HTMLElement>(".omp-model-popover-list")!;
+      expect(list.style.getPropertyValue("--omp-held-height")).toBe("30px");
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "offsetHeight", original);
+    }
   });
 
   test("opens on the current model, and the slider sets its level at once", async () => {
@@ -267,7 +312,7 @@ describe("ModelPopover", () => {
     );
     await act(async () => {});
 
-    expect(screen.getByRole("button", { name: "Show P models" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show p models" })).toBeTruthy();
   });
 
   test("shows omp's roles next to the model that holds them, also when it chose them itself", async () => {

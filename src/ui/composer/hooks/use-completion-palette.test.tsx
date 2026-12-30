@@ -653,6 +653,7 @@ describe("useCompletionPalette", () => {
     const store = fakeStore({
       requestIssues: async (onUpdate) => {
         addPage = onUpdate;
+
         return { repo: "owner/repo", issues: [entry(9, true), entry(8, false), entry(7, false)] };
       },
     });

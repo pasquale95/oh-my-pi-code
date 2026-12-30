@@ -245,16 +245,21 @@ export function issueCategories(catalog: IssueCatalog): readonly PaletteCategory
 }
 
 /**
- * Lists the providers of the given models, in catalog order.
+ * Lists the providers of the given models, in catalog order, with the names both model lists show.
  *
  * @param models the model catalog
  * @returns one category per provider
  */
 export function modelCategories(models: readonly ModelSummary[]): readonly PaletteCategory[] {
-  return [...new Set(models.map((model) => model.provider))].map((provider) => ({
-    id: provider,
-    label: providerIconOf(provider)?.name ?? provider,
-  }));
+  const providers = [...new Set(models.map((model) => model.provider))];
+  const names = providers.map((provider) => providerIconOf(provider)?.name ?? provider);
+
+  // Providers that share a name, such as `openai` and `openai-codex`, show their ids instead.
+  return providers.map((id, index) => {
+    const name = names[index]!;
+
+    return { id, label: names.indexOf(name) === names.lastIndexOf(name) ? name : id };
+  });
 }
 
 /**

@@ -44,11 +44,14 @@ export function slideOut(popup: HTMLElement): void {
   );
 
   // React has finished its update here, but nothing is drawn yet, so the swap is never seen.
+  // When the whole pane is gone there is nothing left to slide.
   queueMicrotask(() => {
-    if (popup.isConnected) {
+    if (popup.isConnected || !place.isConnected) {
       return;
     }
-    place.append(copy);
+
+    // The copy goes first, so a popup that opens in the same moment lies on top of it.
+    place.prepend(copy);
     for (const { element, top } of scrolled) {
       element.scrollTop = top;
     }

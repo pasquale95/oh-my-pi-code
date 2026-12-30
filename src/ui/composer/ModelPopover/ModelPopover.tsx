@@ -5,10 +5,10 @@ import * as l10n from "@vscode/l10n";
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
@@ -20,6 +20,7 @@ import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
 import { FilterRail } from "../FilterRail/FilterRail";
 import { groupModelsByProvider } from "../helpers/group-models";
+import { modelCategories } from "../helpers/palette-items";
 import { toggled } from "../helpers/toggled";
 import { providerIconOf, shortModelName, vendorOf } from "../helpers/vendor";
 import { currentModelIndex, useModelThinking } from "../hooks/use-model-thinking";
@@ -32,16 +33,6 @@ interface FlatRow {
   readonly provider: string;
   // The model this row selects.
   readonly model: ModelSummary;
-}
-
-/**
- * Names a provider the way its group header and its filter button show it.
- *
- * @param provider the provider id omp reports
- * @returns the id with a capital first letter
- */
-function providerLabel(provider: string): string {
-  return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
 /**
@@ -151,26 +142,17 @@ export function ModelPopover({
   }, [store]);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Measure the whole list: a filtered one keeps this height, so the icons stay under the pointer.
-  useLayoutEffect(() => {
-    if (models && listRef.current) {
-      setListHeight(listRef.current.offsetHeight);
-    }
-  }, [models]);
-
   // Only providers with a match have an icon, in catalog order, so typing does not shuffle them.
   const matches = useMemo(() => groupModelsByProvider(models ?? [], query), [models, query]);
   const providers = useMemo(() => {
     const matched = new Set(matches.map((group) => group.provider));
 
-    return [...new Set((models ?? []).map((model) => model.provider))].filter((provider) =>
-      matched.has(provider),
-    );
+    return modelCategories(models ?? []).filter(({ id }) => matched.has(id));
   }, [models, matches]);
 
   // A choice counts only while its icon shows, because the user could not turn it off otherwise.
   const filter = useMemo(
-    () => new Set(providers.filter((provider) => picked.has(provider))),
+    () => new Set(providers.map(({ id }) => id).filter((id) => picked.has(id))),
     [providers, picked],
   );
   const groups = useMemo(
@@ -236,15 +218,19 @@ export function ModelPopover({
       <div className="omp-model-body">
         <FilterRail
           label={l10n.t("Filter by provider")}
-          filters={providers.map((provider) => ({
-            id: provider,
-            name: providerLabel(provider),
-            title: l10n.t("Show {0} models", providerLabel(provider)),
+          filters={providers.map(({ id, label }) => ({
+            id,
+            name: label,
+            title: l10n.t("Show {0} models", label),
             // Providers without a mark would all look the same as chips, so they get a letter.
-            icon: providerIconOf(provider) ? <ProviderGlyph provider={provider} /> : undefined,
+            icon: providerIconOf(id) ? <ProviderGlyph provider={id} /> : undefined,
           }))}
           selected={filter}
           onToggle={(provider) => {
+            // The filtered list gets no shorter, so the icons stay under the pointer.
+            if (filter.size === 0) {
+              setListHeight(listRef.current?.offsetHeight);
+            }
             setPicked((prev) => toggled(prev, provider));
             setSelected(undefined);
           }}
@@ -296,7 +282,11 @@ export function ModelPopover({
           <div
             ref={listRef}
             className="omp-model-popover-list"
-            style={filter.size > 0 && listHeight ? { height: listHeight } : undefined}
+            style={
+              filter.size > 0 && listHeight
+                ? ({ "--omp-held-height": `${listHeight}px` } as CSSProperties)
+                : undefined
+            }
           >
             {error ? (
               <div className="omp-popover-empty" role="status">
@@ -313,7 +303,8 @@ export function ModelPopover({
             ) : (
               groups.map((group, groupIndex) => {
                 const isCollapsed = collapsed.has(group.provider);
-                const label = providerLabel(group.provider);
+                const label =
+                  providers.find(({ id }) => id === group.provider)?.label ?? group.provider;
 
                 // The collapse button sits between per-provider lists so no list holds a button.
                 return (
