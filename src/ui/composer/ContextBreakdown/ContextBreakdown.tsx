@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { CompactionBoundaries, ContextCategoryUsage } from "../../../protocol/omp";
 import { formatTokens } from "../../helpers/format";
 import type { HostStore } from "../../state/store";
@@ -151,21 +151,18 @@ export function ContextBreakdown({
       ? l10n.t("{0} left before auto-compaction at {1}%", formatTokens(free), compactsAt)
       : l10n.t("Past auto-compaction at {0}%", compactsAt);
 
-  // A category keeps its color when others are empty, so its place counts all of them.
+  // Empty categories have no part in the bar and no row.
   const used = (categories ?? [])
-    .map((category, index, all) => ({
+    .filter((category) => category.tokens > 0)
+    .map((category) => ({
       id: category.id as string,
       label: categoryLabel(category),
       tokens: category.tokens,
-      style: { "--omp-part-place": index / Math.max(1, all.length - 1) } as CSSProperties,
-    }))
-    .filter((part) => part.tokens > 0);
+    }));
   const parts = [
     ...used,
-    ...(marks
-      ? [{ id: BUFFER, label: l10n.t("Auto-compact buffer"), tokens: buffer, style: undefined }]
-      : []),
-    { id: FREE, label: l10n.t("Free space"), tokens: free, style: undefined },
+    ...(marks ? [{ id: BUFFER, label: l10n.t("Auto-compact buffer"), tokens: buffer }] : []),
+    { id: FREE, label: l10n.t("Free space"), tokens: free },
   ];
 
   return (
@@ -198,8 +195,9 @@ export function ContextBreakdown({
               <span
                 key={part.id}
                 className="omp-context-bar-part"
+                data-part={part.id}
                 data-pointed={pointed === part.id}
-                style={{ ...part.style, flexGrow: part.tokens }}
+                style={{ flexGrow: part.tokens }}
                 onPointerEnter={() => setPointed(part.id)}
               />
             ))}
@@ -222,7 +220,6 @@ export function ContextBreakdown({
             key={part.id}
             data-part={part.id}
             data-pointed={pointed === part.id}
-            style={part.style}
             onPointerEnter={() => setPointed(part.id)}
           >
             <span className="omp-context-swatch" />

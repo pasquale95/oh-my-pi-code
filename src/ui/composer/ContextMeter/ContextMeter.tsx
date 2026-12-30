@@ -44,14 +44,14 @@ export function ContextMeter({
     return null;
   }
 
-  // Each mark explains itself on hover, and the tooltip of the whole meter repeats both.
+  // Each mark says on hover what omp does there; the tooltip of the whole meter only says where.
   const prepare = marks?.speculationPercent ?? undefined;
   const prepares =
     prepare === undefined
       ? undefined
-      : l10n.t("omp may prepare the compaction summary from about {0}%", Math.round(prepare));
+      : l10n.t("Compaction summary starts at {0}%", Math.round(prepare));
   const compacts = marks
-    ? l10n.t("omp compacts the context at about {0}%", Math.round(marks.thresholdPercent))
+    ? l10n.t("Auto-compaction at {0}%", Math.round(marks.thresholdPercent))
     : undefined;
 
   // The tooltip gives the exact tokens, the visible figure only the share of the window.
@@ -91,7 +91,7 @@ export function ContextMeter({
         <span
           className="omp-context-mark"
           data-kind="prepare"
-          title={prepares}
+          title={`${prepares}\n${l10n.t("Prepared in the background to save time later.")}`}
           style={{ left: `${prepare}%` }}
         >
           <Icon name="sparkle" />
@@ -101,7 +101,7 @@ export function ContextMeter({
         <span
           className="omp-context-mark"
           data-kind="compact"
-          title={compacts}
+          title={`${compacts}\n${l10n.t("The conversation is condensed to free up space.")}`}
           style={{ left: `${marks.thresholdPercent}%` }}
         >
           <Icon name="fold" />

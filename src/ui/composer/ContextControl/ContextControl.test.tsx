@@ -54,14 +54,16 @@ test("the compaction marks are where omp reports them, and none without a report
   deliver({ thresholdPercent: 69, speculationPercent: 65.8 });
   const view = render(<Harness store={store} />);
 
-  // Each icon explains itself, and the tooltip of the whole meter names both positions.
+  // Each icon says where it stands and what omp does there; the whole meter names the positions.
   const marks = [...view.container.querySelectorAll<HTMLElement>(".omp-context-mark")];
   const titles = marks.map((mark) => mark.title);
   expect(titles).toEqual([
-    "omp may prepare the compaction summary from about 66%",
-    "omp compacts the context at about 69%",
+    "Compaction summary starts at 66%\nPrepared in the background to save time later.",
+    "Auto-compaction at 69%\nThe conversation is condensed to free up space.",
   ]);
-  expect(view.getByRole("button").title).toBe(["50K of 200K tokens used", ...titles].join("\n"));
+  expect(view.getByRole("button").title).toBe(
+    "50K of 200K tokens used\nCompaction summary starts at 66%\nAuto-compaction at 69%",
+  );
 
   // omp prepares no summary for this model, so only the second mark stays.
   deliver({ thresholdPercent: 69, speculationPercent: null });

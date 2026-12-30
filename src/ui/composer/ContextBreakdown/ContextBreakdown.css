@@ -3,12 +3,19 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* The categories run through the brand gradient in the order they fill the window, so the bar
-   reads as one band of color and a row is as far down the list as its color is along the band. */
+/* Each category has its own hue, and neighbours in the bar are far apart in hue or lightness, so
+   a part can be matched to its row at a glance. Yellow stays with the compaction buffer. */
 .omp-context-breakdown {
-  --omp-parts-from: #ed4abf;
-  --omp-parts-middle: var(--omp-accent-start);
-  --omp-parts-to: var(--omp-accent-end);
+  --omp-part-system-prompt: #8b45f5;
+  --omp-part-instruction-files: #ff7ac0;
+  --omp-part-skills: #2fb56a;
+  --omp-part-built-in-tools: #55a0ff;
+  --omp-part-custom-tools: #b08968;
+  --omp-part-user-messages: #b4dc4a;
+  --omp-part-assistant-messages: #f0564a;
+  --omp-part-assistant-thinking: #cdb8ff;
+  --omp-part-tool-calls: #ff9440;
+  --omp-part-tool-output: #5ad8e6;
   --omp-context-hatch: repeating-linear-gradient(
     -45deg,
     var(--omp-warning-fg) 0 2px,
@@ -17,25 +24,64 @@
   container-type: inline-size;
 }
 
-/* The light end of the band would fade into a light background. */
+/* The same hues, dark enough for a light background. */
 :is(.vscode-light, .vscode-high-contrast-light) .omp-context-breakdown {
-  --omp-parts-from: #c81e96;
-  --omp-parts-to: #0b8494;
+  --omp-part-system-prompt: #6d1fd1;
+  --omp-part-instruction-files: #e0559f;
+  --omp-part-skills: #0b8a62;
+  --omp-part-built-in-tools: #2f7bf0;
+  --omp-part-custom-tools: #8a6444;
+  --omp-part-user-messages: #8c9400;
+  --omp-part-assistant-messages: #c9352b;
+  --omp-part-assistant-thinking: #9a7de0;
+  --omp-part-tool-calls: #e0701a;
+  --omp-part-tool-output: #0a9cb0;
 }
 
-/* The place of a category, from 0 to 1, picks its color: the first half of the list mixes the
-   first two colors, the second half the last two. */
+.omp-context-breakdown [data-part="system-prompt"] {
+  --omp-part-color: var(--omp-part-system-prompt);
+}
+
+.omp-context-breakdown [data-part="instruction-files"] {
+  --omp-part-color: var(--omp-part-instruction-files);
+}
+
+.omp-context-breakdown [data-part="skills"] {
+  --omp-part-color: var(--omp-part-skills);
+}
+
+.omp-context-breakdown [data-part="built-in-tools"] {
+  --omp-part-color: var(--omp-part-built-in-tools);
+}
+
+.omp-context-breakdown [data-part="custom-tools"] {
+  --omp-part-color: var(--omp-part-custom-tools);
+}
+
+.omp-context-breakdown [data-part="user-messages"] {
+  --omp-part-color: var(--omp-part-user-messages);
+}
+
+.omp-context-breakdown [data-part="assistant-messages"] {
+  --omp-part-color: var(--omp-part-assistant-messages);
+}
+
+.omp-context-breakdown [data-part="assistant-thinking"] {
+  --omp-part-color: var(--omp-part-assistant-thinking);
+}
+
+.omp-context-breakdown [data-part="tool-calls"] {
+  --omp-part-color: var(--omp-part-tool-calls);
+}
+
+.omp-context-breakdown [data-part="tool-output"] {
+  --omp-part-color: var(--omp-part-tool-output);
+}
+
+/* A category the extension does not know yet is gray. */
 .omp-context-bar-part,
 .omp-context-swatch {
-  background: color-mix(
-    in oklab,
-    color-mix(
-      in oklab,
-      var(--omp-parts-from),
-      var(--omp-parts-middle) clamp(0%, var(--omp-part-place) * 200%, 100%)
-    ),
-    var(--omp-parts-to) clamp(0%, var(--omp-part-place) * 200% - 100%, 100%)
-  );
+  background: var(--omp-part-color, var(--omp-description-fg));
 }
 
 /* The tokens in use lead; the room left stands at the other end, or below when it does not fit. */
