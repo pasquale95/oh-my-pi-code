@@ -3,10 +3,10 @@
 
 import * as l10n from "@vscode/l10n";
 import type { CSSProperties, ReactNode } from "react";
-import type { RpcSessionState } from "../../../protocol/omp";
+import type { CompactionBoundaries, RpcSessionState } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
 import { formatTokens } from "../../helpers/format";
-import { isContextHot, type CompactionMarks } from "../helpers/compaction-marks";
+import { isContextHot } from "../helpers/compaction-marks";
 
 /**
  * How full a context window is, as the CLI reports it.
@@ -18,13 +18,13 @@ export type ContextUsage = NonNullable<RpcSessionState["contextUsage"]>;
  * composer's top edge, with the figure above its right end. Both are one
  * button, which opens the context statistics.
  *
- * Two marks on the bar show where omp may prepare and runs auto-compaction, and
+ * Two marks on the bar show where omp prepares and runs auto-compaction, and
  * the bar and its figure turn to the theme's warning color from the first one.
  * It is a readout, not a compaction control: compaction belongs to the CLI or
  * an explicit user command.
  *
  * @param usage the context usage of the session or subagent on screen, when known
- * @param marks where omp is expected to compact, when it does so on its own
+ * @param marks where omp compacts, when it does so on its own
  * @param isOpen whether the statistics popover is open
  * @param onToggle opens or closes the owning control's context statistics popover
  * @returns the bar and its figure, or null when usage is unknown
@@ -36,7 +36,7 @@ export function ContextMeter({
   onToggle,
 }: {
   usage?: ContextUsage;
-  marks?: CompactionMarks;
+  marks?: CompactionBoundaries;
   isOpen?: boolean;
   onToggle?: () => void;
 }): ReactNode {
@@ -44,14 +44,14 @@ export function ContextMeter({
     return null;
   }
 
-  // Each mark explains itself on hover, and the tooltip of the whole meter repeats both.
-  const prepare = marks?.prepare;
+  // Each mark says on hover what omp does there; the tooltip of the whole meter only says where.
+  const prepare = marks?.speculationPercent ?? undefined;
   const prepares =
     prepare === undefined
       ? undefined
-      : l10n.t("omp may prepare the compaction summary from about {0}%", Math.round(prepare));
+      : l10n.t("Compaction summary starts at {0}%", Math.round(prepare));
   const compacts = marks
-    ? l10n.t("omp compacts the context at about {0}%", Math.round(marks.compact))
+    ? l10n.t("Auto-compaction at {0}%", Math.round(marks.thresholdPercent))
     : undefined;
 
   // The tooltip gives the exact tokens, the visible figure only the share of the window.
@@ -91,7 +91,7 @@ export function ContextMeter({
         <span
           className="omp-context-mark"
           data-kind="prepare"
-          title={prepares}
+          title={`${prepares}\n${l10n.t("Prepared in the background to save time later.")}`}
           style={{ left: `${prepare}%` }}
         >
           <Icon name="sparkle" />
@@ -101,8 +101,8 @@ export function ContextMeter({
         <span
           className="omp-context-mark"
           data-kind="compact"
-          title={compacts}
-          style={{ left: `${marks.compact}%` }}
+          title={`${compacts}\n${l10n.t("The conversation is condensed to free up space.")}`}
+          style={{ left: `${marks.thresholdPercent}%` }}
         >
           <Icon name="fold" />
         </span>

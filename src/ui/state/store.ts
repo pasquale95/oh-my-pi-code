@@ -7,6 +7,7 @@ import type {
   PendingFormPayload,
   SubagentView,
 } from "../../protocol/host-state";
+import type { ContextCategoryBreakdown } from "../../protocol/omp";
 import type {
   ContextChipPush,
   ConversationIntent,
@@ -270,6 +271,7 @@ export class HostStore {
       case "issuePage":
       case "modelResults":
       case "sessionStats":
+      case "contextBreakdown":
       case "sessionResults":
       case "sessionTreeResult":
       case "btwStarted":
@@ -558,6 +560,15 @@ export class HostStore {
    */
   async requestSessionStats(): Promise<SessionStatsSummary> {
     return this.requests.requestSessionStats();
+  }
+
+  /**
+   * Requests what fills the main session's context window.
+   *
+   * @returns the window, its used tokens and every category in display order
+   */
+  async requestContextBreakdown(): Promise<ContextCategoryBreakdown> {
+    return this.requests.requestContextBreakdown();
   }
 
   /**

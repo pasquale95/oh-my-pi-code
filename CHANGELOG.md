@@ -4,10 +4,20 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Click the percentage above the message box to see what fills the context: the system prompt, tools, messages, thinking and tool output each have a color in one bar and a row with their tokens. The bar also shows the space omp keeps free for automatic compaction and how much is left before it runs ([#53](https://github.com/pasquale95/oh-my-pi-code/issues/53)). Needs omp 19.9.0.
+
 ### Changed
 
 - The `@` and `#` lists open at once: they show the files, issues and pull requests from the last time while they look for new ones, or a loading line the first time. Finding files is also much faster in projects with a large `node_modules` folder.
 - Popups slide in from the control that opens them: up from the message box and down from the header. They appear without motion when your system asks for reduced motion.
+
+### Fixed
+
+- The two compaction marks on the context bar now show where omp really prepares and runs automatic compaction, also after you change its threshold or switch models, and for subagents too. A mark is missing when omp does not take that step ([#66](https://github.com/pasquale95/oh-my-pi-code/issues/66)). Needs omp 19.9.0.
+- **Session totals** in the context popover no longer keep the numbers of the previous session when you switch sessions while it is open.
+- The chat now starts as soon as you trust the workspace, instead of showing the untrusted notice until VS Code restarts ([#61](https://github.com/pasquale95/oh-my-pi-code/issues/61)).
 
 ## [1.3.0] - 2026-12-30
 
