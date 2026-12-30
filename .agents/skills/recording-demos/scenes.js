@@ -949,6 +949,47 @@ export const scenes = {
     },
   },
 
+  // Needs `stt.enabled` and a downloaded speech model in your own omp, microphone access for VS Code,
+  // the speakers at about half volume and a quiet room: the Mac speaks the prompt and its microphone
+  // hears it.
+  dictation: {
+    play: async ({ wait, mark, until, click, glide, done, begin }) => {
+      const { execFile } = await import("node:child_process");
+      // The first dictation loads the speech model, which takes a while.
+      await click("Dictate");
+      await until("Stop dictation", true, 90000);
+      await wait(500);
+      await click("Stop dictation");
+      await until("Dictate", true, 30000);
+      await glide(250, 498, 100);
+      await wait(1500);
+
+      begin();
+      await wait(600);
+      await click("Dictate");
+      mark("zoomIn", 0, 590, 380);
+      await until("Stop dictation", true, 30000);
+      mark("cutStart", 700);
+      await wait(500);
+      // The voice needs about three seconds to start.
+      mark("cutEnd", 2300);
+      await new Promise((resolve) =>
+        execFile("say", ["-v", "Samantha", "-r", "165", "How long do three pies bake?"], resolve),
+      );
+      await wait(900);
+      await click("Stop dictation");
+      await until("Send message", true, 30000);
+      await wait(1500);
+      await click("Send message");
+      mark("zoomOut", 200);
+      mark("cutStart", 900);
+      await glide(250, 498, 600);
+      await done();
+      mark("cutEnd", -1200);
+      await wait(2800);
+    },
+  },
+
   // Needs a running Podman machine and an image with omp, named by DEMO_IMAGE in setup.sh. The
   // container uses the host login through the auth broker, so use only an image you trust.
   "container-mode": {
