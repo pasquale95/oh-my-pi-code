@@ -330,6 +330,8 @@
   "Search sessions…": "Buscar sesiones…",
   "Sessions": "Sesiones",
   "Couldn’t load sessions.": "No se pudieron cargar las sesiones.",
+  "Loading issues and pull requests…": "Cargando los problemas y las solicitudes de incorporación de cambios…",
+  "Loading files…": "Cargando los archivos…",
   "Loading sessions…": "Cargando las sesiones…",
   "No sessions found.": "No se encontró ninguna sesión.",
   "No sessions match “{0}”": "Ninguna sesión coincide con “{0}”",

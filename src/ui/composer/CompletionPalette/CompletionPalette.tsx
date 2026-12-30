@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { CompletionPaletteGroup } from "../CompletionPaletteGroup/CompletionPaletteGroup";
@@ -17,8 +18,8 @@ import type { CompletionPaletteState } from "../hooks/use-completion-palette";
  * options it accepts; each
  * entry can be chosen with the mouse or with the arrow keys and
  * Enter/Tab. Entries are grouped and groups can be collapsed with
- * their header. When a request fails, the list becomes a single
- * failure notice instead.
+ * their header. Until files or issues arrive the list holds a loading
+ * notice, and when a request fails it becomes a single failure notice.
  *
  * @param palette the palette state and selection actions
  * @returns the palette, or null when it has no content
@@ -29,6 +30,7 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     trigger,
     hasPaletteContent,
     paletteError,
+    isLoading,
     paletteRef,
     slashGroups,
     modelGroups,
@@ -68,6 +70,12 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     <div className="omp-palette" role="listbox" ref={paletteRef}>
       {paletteError ? (
         <div className="omp-popover-empty">{paletteError}</div>
+      ) : isLoading ? (
+        <div className="omp-popover-empty" role="status">
+          {trigger.kind === "issue"
+            ? l10n.t("Loading issues and pull requests…")
+            : l10n.t("Loading files…")}
+        </div>
       ) : trigger.kind === "slash" ? (
         slashGroups.map((group) => {
           const isCollapsed = collapsedSlashGroups.has(group.source);

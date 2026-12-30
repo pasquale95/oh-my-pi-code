@@ -330,6 +330,8 @@
   "Search sessions…": "搜索会话…",
   "Sessions": "会话",
   "Couldn’t load sessions.": "无法加载会话。",
+  "Loading issues and pull requests…": "正在加载问题和拉取请求…",
+  "Loading files…": "正在加载文件…",
   "Loading sessions…": "正在加载会话…",
   "No sessions found.": "未找到会话。",
   "No sessions match “{0}”": "没有匹配“{0}”的会话",

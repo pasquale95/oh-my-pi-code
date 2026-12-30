@@ -330,6 +330,8 @@
   "Search sessions…": "Поиск сеансов…",
   "Sessions": "Сеансы",
   "Couldn’t load sessions.": "Не удалось загрузить сеансы.",
+  "Loading issues and pull requests…": "Загрузка задач и запросов на включение…",
+  "Loading files…": "Загрузка файлов…",
   "Loading sessions…": "Загрузка сеансов…",
   "No sessions found.": "Сеансы не найдены.",
   "No sessions match “{0}”": "Нет сеансов, соответствующих «{0}»",

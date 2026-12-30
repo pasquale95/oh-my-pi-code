@@ -35,7 +35,7 @@ import {
   type SlashPaletteGroup,
 } from "../helpers/palette-items";
 
-const COMPLETION_PALETTE_FIELDS = ["workspaceFolders"] as const;
+const COMPLETION_PALETTE_FIELDS = ["workspaceFolders", "workingFolder", "activeFile"] as const;
 
 /** State and actions backing the composer's completion palette. */
 export interface CompletionPaletteState {
@@ -53,7 +53,9 @@ export interface CompletionPaletteState {
   readonly activeOptions: readonly PaletteOption[];
   // Failure text shown in place of options when a catalog request fails.
   readonly paletteError: string | undefined;
-  // Whether the palette has anything to show, options or an error.
+  // Whether files or issues are still loading and there is no row to show yet.
+  readonly isLoading: boolean;
+  // Whether the palette has anything to show: options, a loading notice or an error.
   readonly hasPaletteContent: boolean;
   // Selected index, clamped to the visible option count.
   readonly selectedClamped: number;
@@ -86,22 +88,27 @@ const NO_MODELS: readonly ModelSummary[] = [];
 
 /**
  * Loads one catalog while `active`, resetting to empty whenever it deactivates or reloads.
+ * The last loaded value stays available as `previous`, to show while a new load runs.
  *
  * @param active whether the catalog is currently wanted
  * @param load starts a load; `update` replaces the value while the load is current, and the
  *   optional `cancel` runs when the load is superseded
  * @param errorText failure text reported when the load rejects
  * @param deps values that restart the load when they change
- * @returns the loaded value and the failure text, each undefined until set
+ * @param scope what the value depends on; `previous` is offered only for the scope it was loaded in
+ * @returns the loaded value and the failure text, each undefined until set, and the last value
+ *   loaded in this scope unless the current load failed
  */
 function useCatalog<T>(
   active: boolean,
   load: (update: (value: T) => void) => { result: Promise<T>; cancel?: () => void },
   errorText: string,
   deps: readonly unknown[],
-): { value: T | undefined; error: string | undefined } {
+  scope = "",
+): { value: T | undefined; previous: T | undefined; error: string | undefined } {
   const [value, setValue] = useState<T>();
   const [error, setError] = useState<string>();
+  const [last, setLast] = useState<{ scope: string; value: T }>();
 
   useEffect(() => {
     // Clear the previous result so a stale catalog never shows for a new load.
@@ -113,16 +120,22 @@ function useCatalog<T>(
 
     // Start the load and ignore its outcome once this effect is cleaned up.
     let current = true;
+    let updated: T | undefined;
+    const keep = (next: T) => {
+      setValue(next);
+      setLast({ scope, value: next });
+    };
     const request = load((next) => {
       if (current) {
-        setValue(next);
+        updated = next;
+        keep(next);
       }
     });
     request.result
       .then((loaded) => {
         // An update can land before this callback runs; keep the newer value it set.
         if (current) {
-          setValue((previous) => previous ?? loaded);
+          keep(updated ?? loaded);
         }
       })
       .catch(() => {
@@ -138,7 +151,9 @@ function useCatalog<T>(
     // `load` is recreated every render; `deps` names what truly restarts it.
   }, [active, errorText, ...deps]);
 
-  return { value, error };
+  const previous = error === undefined && last?.scope === scope ? last.value : undefined;
+
+  return { value, previous, error };
 }
 
 /** Inputs `paletteView` derives the visible palette from. */
@@ -156,6 +171,8 @@ interface PaletteViewInput {
   readonly mentionError: string | undefined;
   readonly modelError: string | undefined;
   readonly issueError: string | undefined;
+  readonly isMentionLoading: boolean;
+  readonly isIssueLoading: boolean;
 }
 
 /** What the palette shows for the active trigger. */
@@ -165,6 +182,7 @@ interface PaletteView {
   readonly issueGroups: readonly IssuePaletteGroup[];
   readonly activeOptions: readonly PaletteOption[];
   readonly paletteError: string | undefined;
+  readonly isLoading: boolean;
   readonly hasPaletteContent: boolean;
 }
 
@@ -190,12 +208,15 @@ function paletteView(input: PaletteViewInput): PaletteView {
   switch (trigger?.kind) {
     case "mention": {
       const activeOptions = mentionPaletteOptions(input.mentionOptions, input.workspaceFolders);
+      const isLoading = input.isMentionLoading && activeOptions.length === 0;
 
       return {
         ...groups,
         activeOptions,
         paletteError: input.mentionError,
-        hasPaletteContent: activeOptions.length > 0 || input.mentionError !== undefined,
+        isLoading,
+        hasPaletteContent:
+          activeOptions.length > 0 || isLoading || input.mentionError !== undefined,
       };
     }
     case "argument": {
@@ -209,6 +230,7 @@ function paletteView(input: PaletteViewInput): PaletteView {
         ...groups,
         activeOptions,
         paletteError: undefined,
+        isLoading: false,
         hasPaletteContent: activeOptions.length > 0,
       };
     }
@@ -217,12 +239,14 @@ function paletteView(input: PaletteViewInput): PaletteView {
         collapsedIssueGroups.has(group.id) ? [] : group.options,
       );
       const paletteError = input.issueError ?? input.issueCatalog?.warning;
+      const isLoading = input.isIssueLoading && issueGroups.length === 0;
 
       return {
         ...groups,
         activeOptions,
         paletteError,
-        hasPaletteContent: issueGroups.length > 0 || paletteError !== undefined,
+        isLoading,
+        hasPaletteContent: issueGroups.length > 0 || isLoading || paletteError !== undefined,
       };
     }
     case "model": {
@@ -234,6 +258,7 @@ function paletteView(input: PaletteViewInput): PaletteView {
         ...groups,
         activeOptions,
         paletteError: input.modelError,
+        isLoading: false,
         hasPaletteContent: activeOptions.length > 0 || input.modelError !== undefined,
       };
     }
@@ -246,6 +271,7 @@ function paletteView(input: PaletteViewInput): PaletteView {
         ...groups,
         activeOptions,
         paletteError: undefined,
+        isLoading: false,
         hasPaletteContent: slashGroups.length > 0,
       };
     }
@@ -274,7 +300,8 @@ export function useCompletionPalette(
 ): CompletionPaletteState {
   const [trigger, setTrigger] = useState<ComposerTrigger>(undefined);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  // The `#` row the user moved to, by its unique reference, so later pages cannot move the selection.
+  // The `@` or `#` row the user moved to, by its unique reference, so rows that load later cannot
+  // move the selection.
   const [chosenValue, setChosenValue] = useState<string>();
   const [collapsedSlashGroups, setCollapsedSlashGroups] = useState<ReadonlySet<SlashCommandSource>>(
     new Set(),
@@ -290,7 +317,8 @@ export function useCompletionPalette(
     Pick<Exclude<ComposerTrigger, undefined>, "kind" | "start"> & { text: string }
   >(undefined);
   // Workspace roots keep labels distinct without changing mention values.
-  const workspaceFolders = useHostSnapshot(store, COMPLETION_PALETTE_FIELDS)?.workspaceFolders;
+  const snapshot = useHostSnapshot(store, COMPLETION_PALETTE_FIELDS);
+  const workspaceFolders = snapshot?.workspaceFolders;
   // Text before the `/` limits the list to skills, the only commands omp runs there.
   const slashOptions =
     trigger?.kind === "slash"
@@ -302,8 +330,9 @@ export function useCompletionPalette(
       : [];
   const mentionStart = trigger?.kind === "mention" ? trigger.start : undefined;
   const mentionQuery = trigger?.kind === "mention" ? trigger.query : "";
-  // One catalog load per active @ token; typing filters its snapshot locally.
-  const { value: mentionCatalog, error: mentionError } = useCatalog(
+  // One catalog load per active @ token; typing filters its snapshot locally. The files of the
+  // last load show meanwhile, as long as paths still resolve against the same folders.
+  const mentions = useCatalog(
     trigger?.kind === "mention",
     () => {
       const request = store.requestMentions();
@@ -312,7 +341,9 @@ export function useCompletionPalette(
     },
     l10n.t("Couldn’t load files."),
     [trigger?.kind, mentionStart, store],
+    JSON.stringify([snapshot?.workingFolder, workspaceFolders]),
   );
+  const mentionCatalog = mentions.value ?? mentions.previous;
   const mentionOptions = useMemo(
     () =>
       trigger?.kind === "mention" && mentionCatalog
@@ -330,7 +361,10 @@ export function useCompletionPalette(
   );
   const modelOptions = loadedModels ?? NO_MODELS;
   // One issue catalog load per active # token; later pages extend it and typing filters it locally.
-  const { value: issueCatalog, error: issueError } = useCatalog<IssueCatalog>(
+  // The active file decides the repository, so the last list shows only while that file is the same.
+  // shortcut: the fresh first page replaces the whole last list, so with more than 100 open entries
+  // the older rows leave until their page arrives; merge by number if that flicker is noticed.
+  const issues = useCatalog<IssueCatalog>(
     trigger?.kind === "issue",
     (update) => {
       const request = store.requestIssues(update);
@@ -339,7 +373,11 @@ export function useCompletionPalette(
     },
     l10n.t("Couldn’t load GitHub issues."),
     [trigger?.kind, trigger?.start, store],
+    JSON.stringify([snapshot?.workingFolder, workspaceFolders, snapshot?.activeFile]),
   );
+  // An old warning may be solved by now, so it is never shown again before the new answer.
+  const issueCatalog =
+    issues.value ?? (issues.previous?.warning === undefined ? issues.previous : undefined);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -402,22 +440,31 @@ export function useCompletionPalette(
     },
     [pickOption, store, trigger],
   );
-  const { slashGroups, modelGroups, issueGroups, activeOptions, paletteError, hasPaletteContent } =
-    paletteView({
-      trigger,
-      slashOptions,
-      modelOptions,
-      issueCatalog,
-      mentionOptions,
-      workspaceFolders,
-      availableCommands,
-      collapsedSlashGroups,
-      collapsedModelGroups,
-      collapsedIssueGroups,
-      mentionError,
-      modelError,
-      issueError,
-    });
+  const {
+    slashGroups,
+    modelGroups,
+    issueGroups,
+    activeOptions,
+    paletteError,
+    isLoading,
+    hasPaletteContent,
+  } = paletteView({
+    trigger,
+    slashOptions,
+    modelOptions,
+    issueCatalog,
+    mentionOptions,
+    workspaceFolders,
+    availableCommands,
+    collapsedSlashGroups,
+    collapsedModelGroups,
+    collapsedIssueGroups,
+    mentionError: mentions.error,
+    modelError,
+    issueError: issues.error,
+    isMentionLoading: mentions.value === undefined && mentions.error === undefined,
+    isIssueLoading: issues.value === undefined && issues.error === undefined,
+  });
   // Follow the row the user moved to; until then, or once it is gone, use the row position.
   const chosenIndex = activeOptions.findIndex((option) => option.value === chosenValue);
   const selectedClamped =
@@ -446,7 +493,11 @@ export function useCompletionPalette(
           const step = event.key === "ArrowDown" ? 1 : -1;
           const next = (selectedClamped + step + activeOptions.length) % activeOptions.length;
           setSelectedIndex(next);
-          setChosenValue(trigger.kind === "issue" ? activeOptions[next]?.value : undefined);
+          setChosenValue(
+            trigger.kind === "issue" || trigger.kind === "mention"
+              ? activeOptions[next]?.value
+              : undefined,
+          );
 
           return true;
         }
@@ -478,6 +529,7 @@ export function useCompletionPalette(
     issueGroups,
     activeOptions,
     paletteError,
+    isLoading,
     hasPaletteContent,
     selectedClamped,
     collapsedSlashGroups,

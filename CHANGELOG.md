@@ -4,6 +4,11 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- The `@` and `#` lists open at once: they show the files, issues and pull requests from the last time while they look for new ones, or a loading line the first time. Finding files is also much faster in projects with a large `node_modules` folder.
+- Popups slide in from the control that opens them: up from the message box and down from the header. They appear without motion when your system asks for reduced motion.
+
 ## [1.3.0] - 2026-12-30
 
 ### Changed

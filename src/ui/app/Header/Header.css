@@ -16,6 +16,7 @@
 }
 
 .omp-header .omp-popover {
+  --omp-floating-slide: -16px;
   top: calc(var(--omp-floating-offset, 100%) + var(--omp-floating-gap));
   bottom: auto;
   left: var(--omp-s2);

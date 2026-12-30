@@ -23,6 +23,7 @@ function fakeStore(
     requestModels: () => Promise<unknown[]>;
     requestIssues: (onUpdate: (catalog: unknown) => void) => Promise<unknown>;
     workspaceFolders: readonly string[];
+    activeFile: () => string;
   }> = {},
 ) {
   const workspaceFolders = overrides.workspaceFolders ?? ["/workspace"];
@@ -38,6 +39,7 @@ function fakeStore(
     getSnapshot: () => ({
       workingFolder: "/workspace",
       workspaceFolders,
+      activeFile: overrides.activeFile?.(),
     }),
     subscribe: () => () => {},
     onFocusComposer: () => () => {},
@@ -612,6 +614,164 @@ describe("useCompletionPalette", () => {
     });
 
     expect(requests).toHaveLength(2);
+  });
+
+  test("opens at once with a loading notice until files or issues arrive", async () => {
+    // Neither catalog answers.
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: new Promise(() => {}), cancel: () => {} }),
+      requestIssues: () => new Promise(() => {}),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await act(async () => {
+      typeDraft(textarea, "@");
+    });
+    expect(screen.getByRole("status").textContent).toBe("Loading files…");
+
+    await act(async () => {
+      typeDraft(textarea, "#");
+    });
+    expect(screen.getByRole("status").textContent).toBe("Loading issues and pull requests…");
+  });
+
+  test("closes the loading notice when nothing matches", async () => {
+    const files = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: files.promise, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+
+    await act(async () => {
+      typeDraft(screen.getByRole("textbox"), "@zzz");
+    });
+    expect(screen.getByRole("status")).toBeTruthy();
+    await act(async () => {
+      files.resolve({ paths: ["a.ts"], maxResults: 10 });
+    });
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  test("shows the last files at once and keeps the chosen row when fresh ones replace them", async () => {
+    const fresh = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const answers = [
+      Promise.resolve({ paths: ["b.ts", "c.ts", "gone.ts"], maxResults: 10 }),
+      fresh.promise,
+    ];
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const type = async (value: string) => {
+      await act(async () => {
+        typeDraft(textarea, value);
+      });
+    };
+
+    // The second palette shows the first one's files before its own request answers.
+    await type("@");
+    await type("closed");
+    await type("@");
+    expect(screen.getByText("gone.ts")).toBeTruthy();
+    fireEvent.keyDown(textarea, { key: "ArrowDown" });
+
+    // The fresh list drops the deleted file and adds one above the chosen row.
+    await act(async () => {
+      fresh.resolve({ paths: ["a.ts", "b.ts", "c.ts"], maxResults: 10 });
+    });
+    expect(screen.queryByText("gone.ts")).toBeNull();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("@c.ts ");
+  });
+
+  test("a failed refresh replaces the last files, so Enter cannot pick a hidden one", async () => {
+    const answers = [
+      Promise.resolve({ paths: ["a.ts"], maxResults: 10 }),
+      Promise.reject(new Error("failed")),
+    ];
+    answers[1]!.catch(() => {});
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    for (const value of ["@", "closed", "@"]) {
+      await act(async () => {
+        typeDraft(textarea, value);
+      });
+    }
+
+    expect(screen.getByText("Couldn’t load files.")).toBeTruthy();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).not.toContain("a.ts");
+  });
+
+  test("reuses the last issues, later pages included, only while the active file is the same", async () => {
+    let activeFile = "/workspace/a.ts";
+    let addPage: (catalog: unknown) => void = () => {};
+    const issue = (number: number) => ({
+      number,
+      title: `Entry ${number}`,
+      isPullRequest: false,
+      isDraft: false,
+    });
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "owner/repo", issues: [issue(2)] }),
+      new Promise(() => {}),
+      new Promise(() => {}),
+    ];
+    const store = fakeStore({
+      activeFile: () => activeFile,
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+        return answers.shift();
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const type = async (value: string) => {
+      await act(async () => {
+        typeDraft(textarea, value);
+      });
+    };
+
+    await type("#");
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [issue(2), issue(1)] });
+    });
+    await type("closed");
+    await type("#");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+
+    // Another file can belong to another repository, such as a submodule.
+    await type("closed");
+    activeFile = "/workspace/sub/b.ts";
+    await type("#");
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  test("does not show an old issue warning while a new request runs", async () => {
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "", issues: [], warning: "Sign in to GitHub." }),
+      new Promise(() => {}),
+    ];
+    const store = fakeStore({ requestIssues: async () => answers.shift() });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    for (const value of ["#", "closed", "#"]) {
+      await act(async () => {
+        typeDraft(textarea, value);
+      });
+    }
+
+    expect(screen.queryByText("Sign in to GitHub.")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 
   test("groups a matching provider's models without showing unrelated providers", async () => {

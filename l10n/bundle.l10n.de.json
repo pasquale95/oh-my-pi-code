@@ -330,6 +330,8 @@
   "Search sessions…": "Sitzungen durchsuchen…",
   "Sessions": "Sitzungen",
   "Couldn’t load sessions.": "Sitzungen konnten nicht geladen werden.",
+  "Loading issues and pull requests…": "Issues und Pull Requests werden geladen…",
+  "Loading files…": "Dateien werden geladen…",
   "Loading sessions…": "Sitzungen werden geladen…",
   "No sessions found.": "Keine Sitzungen gefunden.",
   "No sessions match “{0}”": "Keine Sitzungen entsprechen „{0}“",
