@@ -3,6 +3,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
+import { settledSession } from "../../../../test/fixtures/host-state";
 import { model } from "../../../../test/fixtures/webview";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { ModelSummary } from "../../../protocol/webview-messages";
@@ -15,8 +16,8 @@ import { ModelPopover } from "./ModelPopover";
  * @param active the active preset, or `null`
  * @returns a session state with `modelPresets` set
  */
-function presetsState(names: readonly string[], active: string | null = null): RpcSessionState {
-  return { modelPresets: { names, active } } as unknown as RpcSessionState;
+function presetsState(names: string[], active: string | null = null): RpcSessionState {
+  return settledSession({ modelPresets: { names, active } });
 }
 
 // happy-dom globals are registered via the preloader (see Composer.test.tsx).
@@ -43,6 +44,17 @@ const MODELS: ModelSummary[] = Array.from({ length: 12 }, (_, i) => ({
 })) as unknown as ModelSummary[];
 
 describe("ModelPopover", () => {
+  test("an older CLI without modelPresets still supports ordinary model selection", async () => {
+    const session = settledSession();
+    Reflect.deleteProperty(session, "modelPresets");
+    const store = fakeStore([model("m1", "Model 1", "anthropic")]);
+    render(<ModelPopover sessionState={session} store={store as never} onClose={() => {}} />);
+    await screen.findByRole("option");
+    expect(screen.queryByText("Model presets")).toBeNull();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "anthropic", modelId: "m1" }]);
+  });
+
   test("presets come first and arrow keys cross into the model list", async () => {
     const store = fakeStore(MODELS);
     render(
