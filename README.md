@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/gifs/overview.gif" alt="Oh My Pi Code in VS Code: several chat panes running agents side by side" width="900">
+  <img src="./docs/assets/gifs/overview.gif" alt="Oh My Pi Code in VS Code: fixing selected code, approving a plan and a command, steering the agent, following a goal, and running subagents and side-by-side chats" width="900">
 </p>
 
 ## Table of contents <!-- omit in toc -->

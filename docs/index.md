@@ -26,7 +26,7 @@ Ask about the code you’re editing, open the files omp changes, and run separat
 </div>
 <div class="omp-hero__media" markdown>
 
-![Oh My Pi Code in VS Code: several chat panes running agents side by side](assets/videos/overview.mp4)
+![Oh My Pi Code in VS Code: fixing selected code, approving a plan and a command, steering the agent, following a goal, and running subagents and side-by-side chats](assets/videos/overview.mp4)
 
 </div>
 </div>

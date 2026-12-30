@@ -52,7 +52,7 @@ Length:    11 s
 | Part | Value |
 | --- | --- |
 | Image | 1760 x 1200 px (880 x 600 on the page). The window is 800 x 520, captured at 4x so a zoom stays sharp |
-| Background | Flat `#a3b1ff`, no text on it, showing 80 px around the window (40 px on the page) |
+| Background | Flat `#a3b1ff`, no text on it except in the overview, showing 80 px around the window (40 px on the page) |
 | Window | Rounded corners, soft shadow, the same size in every clip |
 | Theme | VS Code's default dark theme, editor font size 12 |
 | Code | Word wrap on, so no line is cut off. The whole file fits in the editor |
@@ -100,6 +100,8 @@ When a scene needs a certain state, such as a failing test or an old session, pr
    ```
 
 4. Close the demo window when the clips are done.
+
+The overview is the one clip that shows several ideas. `overview.py --gif` joins the best seconds of the finished takes, without zoom, with a soft fade between them. It is also the only clip with captions below the window, because no page text explains it, and the only one without a size limit. Change its moments, captions and seconds in the `MOMENTS` list.
 
 To record two scenes at once, give the second one its own demo: run `setup.sh` and `export.sh` with `DEMO=2`, and set `process.env.DEMO = "2"` in the eval cell before the import. Run the two `setup.sh` one after the other, because both build the extension.
 
