@@ -96,10 +96,8 @@ async function findRootFiles(
   // Simple patterns share one scan, so none of them walks a directory another one skips, such as
   // node_modules. The others run alone, because a group could change what they match.
   const simple = patterns.filter((pattern) => GROUPABLE_EXCLUDE.test(pattern));
-  const excludes =
-    simple.length > 1
-      ? [`{${simple.join(",")}}`, ...patterns.filter((pattern) => !simple.includes(pattern))]
-      : patterns;
+  const others = patterns.filter((pattern) => !GROUPABLE_EXCLUDE.test(pattern));
+  const excludes = simple.length > 1 ? [`{${simple.join(",")}}`, ...others] : patterns;
 
   // A file must survive every scan.
   const [first = [], ...rest] = await Promise.all(

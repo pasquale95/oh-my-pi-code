@@ -88,14 +88,15 @@ const NO_MODELS: readonly ModelSummary[] = [];
 
 /**
  * Loads one catalog while `active`, resetting to empty whenever it deactivates or reloads.
- * The last loaded value stays available as `previous`, to show while a new load runs.
+ * With a `scope`, the last loaded value stays available as `previous`, to show while a new load runs.
  *
  * @param active whether the catalog is currently wanted
  * @param load starts a load; `update` replaces the value while the load is current, and the
  *   optional `cancel` runs when the load is superseded
  * @param errorText failure text reported when the load rejects
  * @param deps values that restart the load when they change
- * @param scope what the value depends on; `previous` is offered only for the scope it was loaded in
+ * @param scope what the value depends on; a change restarts the load, and nothing loaded in another
+ *   scope is returned. Without it no last value is kept
  * @returns the loaded value and the failure text, each undefined until set, and the last value
  *   loaded in this scope unless the current load failed
  */
@@ -104,16 +105,14 @@ function useCatalog<T>(
   load: (update: (value: T) => void) => { result: Promise<T>; cancel?: () => void },
   errorText: string,
   deps: readonly unknown[],
-  scope = "",
+  scope?: string,
 ): { value: T | undefined; previous: T | undefined; error: string | undefined } {
-  const [value, setValue] = useState<T>();
-  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<{ scope?: string; value?: T; error?: string }>();
   const [last, setLast] = useState<{ scope: string; value: T }>();
 
   useEffect(() => {
     // Clear the previous result so a stale catalog never shows for a new load.
-    setValue(undefined);
-    setError(undefined);
+    setResult(undefined);
     if (!active) {
       return;
     }
@@ -122,8 +121,10 @@ function useCatalog<T>(
     let current = true;
     let updated: T | undefined;
     const keep = (next: T) => {
-      setValue(next);
-      setLast({ scope, value: next });
+      setResult({ scope, value: next });
+      if (scope !== undefined) {
+        setLast({ scope, value: next });
+      }
     };
     const request = load((next) => {
       if (current) {
@@ -140,7 +141,7 @@ function useCatalog<T>(
       })
       .catch(() => {
         if (current) {
-          setError(errorText);
+          setResult({ scope, error: errorText });
         }
       });
 
@@ -149,11 +150,16 @@ function useCatalog<T>(
       request.cancel?.();
     };
     // `load` is recreated every render; `deps` names what truly restarts it.
-  }, [active, errorText, ...deps]);
+  }, [active, errorText, scope, ...deps]);
 
-  const previous = error === undefined && last?.scope === scope ? last.value : undefined;
+  // The effect clears an old result only after a render, so a scope change must hide it here.
+  const current = result?.scope === scope ? result : undefined;
+  const previous =
+    current?.error === undefined && last !== undefined && last.scope === scope
+      ? last.value
+      : undefined;
 
-  return { value, previous, error };
+  return { value: current?.value, previous, error: current?.error };
 }
 
 /** Inputs `paletteView` derives the visible palette from. */
@@ -361,9 +367,8 @@ export function useCompletionPalette(
   );
   const modelOptions = loadedModels ?? NO_MODELS;
   // One issue catalog load per active # token; later pages extend it and typing filters it locally.
-  // The active file decides the repository, so the last list shows only while that file is the same.
-  // shortcut: the fresh first page replaces the whole last list, so with more than 100 open entries
-  // the older rows leave until their page arrives; merge by number if that flicker is noticed.
+  // The active file decides the repository, so a list shows only while that file is the same.
+  // The fresh first page replaces the whole last list, so older rows leave until their page arrives.
   const issues = useCatalog<IssueCatalog>(
     trigger?.kind === "issue",
     (update) => {

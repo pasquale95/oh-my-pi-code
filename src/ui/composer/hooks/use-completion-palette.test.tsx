@@ -23,7 +23,7 @@ function fakeStore(
     requestModels: () => Promise<unknown[]>;
     requestIssues: (onUpdate: (catalog: unknown) => void) => Promise<unknown>;
     workspaceFolders: readonly string[];
-    activeFile: () => string;
+    snapshot: () => { workingFolder?: string; workspaceFolders?: string[]; activeFile?: string };
   }> = {},
 ) {
   const workspaceFolders = overrides.workspaceFolders ?? ["/workspace"];
@@ -39,7 +39,7 @@ function fakeStore(
     getSnapshot: () => ({
       workingFolder: "/workspace",
       workspaceFolders,
-      activeFile: overrides.activeFile?.(),
+      ...overrides.snapshot?.(),
     }),
     subscribe: () => () => {},
     onFocusComposer: () => () => {},
@@ -79,6 +79,15 @@ function CompletionPaletteHarness({
       />
     </>
   );
+}
+
+/** Replaces the draft with each value in turn, letting its requests settle in between. */
+async function type(textarea: HTMLElement, ...values: string[]): Promise<void> {
+  for (const value of values) {
+    await act(async () => {
+      typeDraft(textarea, value);
+    });
+  }
 }
 
 describe("useCompletionPalette", () => {
@@ -665,16 +674,9 @@ describe("useCompletionPalette", () => {
     });
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
-    const type = async (value: string) => {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    };
 
     // The second palette shows the first one's files before its own request answers.
-    await type("@");
-    await type("closed");
-    await type("@");
+    await type(textarea, "@", "closed", "@");
     expect(screen.getByText("gone.ts")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "ArrowDown" });
 
@@ -699,15 +701,55 @@ describe("useCompletionPalette", () => {
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
 
-    for (const value of ["@", "closed", "@"]) {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    }
+    await type(textarea, "@", "closed", "@");
 
     expect(screen.getByText("Couldn’t load files.")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(draftOf(textarea)).not.toContain("a.ts");
+  });
+
+  test("shows the loading notice while no last file matches, then the fresh match", async () => {
+    const fresh = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const answers = [Promise.resolve({ paths: ["a.ts"], maxResults: 10 }), fresh.promise];
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+
+    await type(screen.getByRole("textbox"), "@", "closed", "@new");
+    expect(screen.getByRole("status")).toBeTruthy();
+    await act(async () => {
+      fresh.resolve({ paths: ["a.ts", "new.ts"], maxResults: 10 });
+    });
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("new.ts")).toBeTruthy();
+  });
+
+  test.each([
+    ["workspace folders", { workspaceFolders: ["/workspace", "/other"] }],
+    ["working folder", { workingFolder: "/other" }],
+  ])("does not reuse the last files after the %s change", async (_name, changed) => {
+    let snapshot = {};
+    const answers = [
+      Promise.resolve({ paths: ["a.ts"], maxResults: 10 }),
+      new Promise<never>(() => {}),
+    ];
+    const store = fakeStore({
+      snapshot: () => snapshot,
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await type(textarea, "@");
+    expect(screen.getByText("a.ts")).toBeTruthy();
+    await type(textarea, "closed");
+    snapshot = changed;
+    await type(textarea, "@");
+
+    expect(screen.queryByText("a.ts")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 
   test("reuses the last issues, later pages included, only while the active file is the same", async () => {
@@ -725,34 +767,73 @@ describe("useCompletionPalette", () => {
       new Promise(() => {}),
     ];
     const store = fakeStore({
-      activeFile: () => activeFile,
+      snapshot: () => ({ activeFile }),
       requestIssues: async (onUpdate) => {
         addPage = onUpdate;
+
         return answers.shift();
       },
     });
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
-    const type = async (value: string) => {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    };
 
-    await type("#");
+    await type(textarea, "#");
     act(() => {
       addPage({ repo: "owner/repo", issues: [issue(2), issue(1)] });
     });
-    await type("closed");
-    await type("#");
+    await type(textarea, "closed", "#");
     expect(screen.getAllByRole("option")).toHaveLength(2);
 
     // Another file can belong to another repository, such as a submodule.
-    await type("closed");
+    await type(textarea, "closed");
     activeFile = "/workspace/sub/b.ts";
-    await type("#");
+    await type(textarea, "#");
     expect(screen.queryByRole("option")).toBeNull();
     expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  test("a file switch while the issue list is open hides its rows at once and drops a late reply", async () => {
+    let activeFile = "/workspace/a.ts";
+    const catalog = (number: number) => ({
+      repo: "owner/repo",
+      issues: [{ number, title: `Entry ${number}`, isPullRequest: false, isDraft: false }],
+    });
+    const late = Promise.withResolvers<unknown>();
+    const answers = [Promise.resolve(catalog(1)), late.promise];
+    // Each request starts after the first render for its file, so this counts the rows it left.
+    const rowsAtRequest: number[] = [];
+    const store = fakeStore({
+      snapshot: () => ({ activeFile }),
+      requestIssues: async () => {
+        rowsAtRequest.push(screen.queryAllByRole("option").length);
+
+        return answers.shift() ?? new Promise(() => {});
+      },
+    });
+    const { rerender } = render(<CompletionPaletteHarness store={store as never} />);
+    const switchFile = async (path: string) => {
+      activeFile = path;
+      await act(async () => {
+        rerender(<CompletionPaletteHarness store={store as never} />);
+      });
+    };
+    await type(screen.getByRole("textbox"), "#");
+    expect(screen.getByText("Entry 1")).toBeTruthy();
+
+    // The rows of the first file are gone before the second file's request starts.
+    await switchFile("/workspace/sub/b.ts");
+    expect(rowsAtRequest).toEqual([0, 0]);
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    // The second file's reply arrives when a third one is active: neither shown nor remembered.
+    await switchFile("/workspace/other/c.ts");
+    await act(async () => {
+      late.resolve(catalog(2));
+    });
+    expect(screen.queryByRole("option")).toBeNull();
+    await switchFile("/workspace/sub/b.ts");
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(rowsAtRequest).toHaveLength(4);
   });
 
   test("does not show an old issue warning while a new request runs", async () => {
@@ -764,11 +845,7 @@ describe("useCompletionPalette", () => {
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
 
-    for (const value of ["#", "closed", "#"]) {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    }
+    await type(textarea, "#", "closed", "#");
 
     expect(screen.queryByText("Sign in to GitHub.")).toBeNull();
     expect(screen.getByRole("status")).toBeTruthy();
@@ -821,24 +898,19 @@ describe("useCompletionPalette", () => {
     });
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
-    const type = async (value: string) => {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    };
 
     // Escape closes the open model search.
-    await type("$gpt");
+    await type(textarea, "$gpt");
     expect(screen.getByText("GPT-5.3")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // Typing more of the same token keeps it plain text.
-    await type("$gpt-5");
+    await type(textarea, "$gpt-5");
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // A new token after whitespace opens search again.
-    await type("$gpt-5 $gpt");
+    await type(textarea, "$gpt-5 $gpt");
     expect(screen.getByText("GPT-5.3")).toBeTruthy();
   });
 
