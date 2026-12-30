@@ -13,7 +13,7 @@ A goal is an objective the agent works toward over many turns, until it can show
 
 ## Start a goal
 
-<!-- RECORDING: goal.mp4 | start /goal with a small objective, watch the tokens in the dock, open the popover, click Continue and see the goal complete -->
+![Starting a goal, clicking Continue in the Goal popover, and seeing the goal complete](../assets/videos/goal.mp4)
 
 A session has one goal at a time. You can write the objective yourself or let the agent help you.
 

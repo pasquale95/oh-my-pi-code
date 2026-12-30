@@ -4,6 +4,7 @@
 import type { ContainerDetails } from "./container";
 import type {
   BtwTopic,
+  CompactionBoundaries,
   FormBlock,
   FormField,
   ImageContent,
@@ -213,6 +214,8 @@ export interface SubagentSnapshot {
   readonly contextWindow?: number;
   // Tokens of the worker's latest model request, as the CLI reports them.
   readonly contextTokens?: number;
+  // Where omp compacts the worker's context; null when it will not, absent until the CLI reports it.
+  readonly compactionBoundaries?: CompactionBoundaries | null;
   // Tokens the worker used over its whole run.
   readonly tokens?: number;
   // Model requests the worker made.

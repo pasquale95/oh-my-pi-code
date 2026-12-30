@@ -105,6 +105,7 @@
 @import "./composer/HoverCard/HoverCard.css";
 @import "./composer/ThinkingPopover/ThinkingPopover.css";
 @import "./composer/ContextStatsPopover/ContextStatsPopover.css";
+@import "./composer/ContextBreakdown/ContextBreakdown.css";
 @import "./app/SessionPopover/SessionPopover.css";
 @import "./composer/SessionTreePopover/SessionTreePopover.css";
 @import "./composer/SideQuestionPopover/SideQuestionPopover.css";

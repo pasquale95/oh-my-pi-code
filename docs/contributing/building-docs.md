@@ -51,10 +51,10 @@ Convert the screen capture with the command below. It caps the width at 1920 px 
 ffmpeg -i raw.mov -an -vf "fps=30,scale='min(1920,iw)':-2:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 20 -movflags +faststart docs/assets/videos/tabs-split.mp4
 ```
 
-The README is also the Marketplace page, which cannot play video, so it shows `docs/assets/gifs/overview.gif`. Rebuild that GIF from the same capture as the homepage video when the video changes. Skip dithering: it blurs text.
+The README is also the Marketplace page, which cannot play video, so it shows `docs/assets/gifs/overview.gif`. That GIF and the homepage video are the same montage of the best moments of the other recordings. The `recording-demos` skill builds both, so rebuild them together when a moment changes. Then copy them from the demo's `out` folder.
 
 ```bash
-ffmpeg -i raw.mov -vf "setpts=PTS/2,fps=15,scale=1920:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" docs/assets/gifs/overview.gif
+python3 .agents/skills/recording-demos/overview.py --gif
 ```
 
 Each README feature section shows a GIF made from that feature's video in `docs/assets/videos/`. The videos are already cropped and play at double speed, so the GIF keeps their frame and timing. Build the palette first and the GIF second: a single pass holds every frame in memory until the palette is ready. Replace `topic` and `name` with the video and GIF names:

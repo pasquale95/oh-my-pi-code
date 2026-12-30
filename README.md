@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/gifs/overview.gif" alt="Oh My Pi Code in VS Code: several chat panes running agents side by side" width="900">
+  <img src="./docs/assets/gifs/overview.gif" alt="Oh My Pi Code in VS Code: fixing selected code, approving a plan and a command, steering the agent, following a goal, and running subagents and side-by-side chats" width="900">
 </p>
 
 ## Table of contents <!-- omit in toc -->
@@ -40,7 +40,8 @@
 - [Ask on the side](#ask-on-the-side)
 - [Go back and branch](#go-back-and-branch)
 - [Use the commands you know](#use-the-commands-you-know)
-- [Also included](#also-included)
+- [Run it in a container](#run-it-in-a-container)
+- [Speak your prompt](#speak-your-prompt)
 - [Requirements](#requirements)
 - [Install](#install)
   - [From the marketplace](#from-the-marketplace)
@@ -74,7 +75,7 @@ When `omp` asks before it runs a tool, or asks you a question, the request shows
 Send the selection or the current file, mention files with `@` and GitHub issues with `#`, and review the edits in the chat. [Editor context](https://pasquale95.github.io/oh-my-pi-code/guides/editor-context/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/editor-context.gif" alt="Selected lines in the editor sent to the chat, and the answer with a diagram" width="880">
+  <img src="./docs/assets/gifs/editor-context.gif" alt="Selected lines in the editor sent to the chat with a test file, and the agent fixing the bug" width="880">
 </p>
 
 ## Run several agents side by side
@@ -82,7 +83,7 @@ Send the selection or the current file, mention files with `@` and GitHub issues
 Open more chats in tabs or split panes. Each one runs its own session. [Tabs and split panes](https://pasquale95.github.io/oh-my-pi-code/guides/tabs-and-panes/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/split-panes.gif" alt="Two chat panes side by side, each with its own conversation" width="880">
+  <img src="./docs/assets/gifs/split-panes.gif" alt="Two chat panes side by side, each running its own agent" width="880">
 </p>
 
 ## Follow the subagents
@@ -90,7 +91,7 @@ Open more chats in tabs or split panes. Each one runs its own session. [Tabs and
 See the helper agents that `omp` starts while they work, and talk to any of them directly. [Subagents](https://pasquale95.github.io/oh-my-pi-code/guides/subagents/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/subagents.gif" alt="The Subagents panel listing three helper agents, two of them still working" width="880">
+  <img src="./docs/assets/gifs/subagents.gif" alt="The Subagents panel listing three subagents and their status" width="880">
 </p>
 
 ## Ask on the side
@@ -117,19 +118,28 @@ Type `/` for the `omp` slash commands and your skills, plus some commands made f
   <img src="./docs/assets/gifs/slash-commands.gif" alt="The slash command menu open in the chat" width="880">
 </p>
 
-## Also included
+## Run it in a container
 
-The extension also has these features:
+Run `omp` and its tools in Docker or Podman, with workspace folders mounted automatically and optional extra mounts. [Container mode](https://pasquale95.github.io/oh-my-pi-code/guides/container-mode/)
 
-- **[Container mode](https://pasquale95.github.io/oh-my-pi-code/guides/container-mode/)**: run `omp` and its tools in Docker or Podman, with workspace folders mounted automatically and optional extra mounts.
-- **[Dictation](https://pasquale95.github.io/oh-my-pi-code/guides/dictation/)**: speak a prompt, check the text, send it.
+<p align="center">
+  <img src="./docs/assets/gifs/container-mode.gif" alt="Switching a chat to a Podman container, checking its mounts, and the agent answering from Linux" width="880">
+</p>
+
+## Speak your prompt
+
+Dictate a prompt with your microphone, check the text, and send it. [Dictation](https://pasquale95.github.io/oh-my-pi-code/guides/dictation/)
+
+<p align="center">
+  <img src="./docs/assets/gifs/dictation.gif" alt="A spoken question appearing as text in the message box, then sent to the agent" width="880">
+</p>
 
 ## Requirements
 
 The extension needs an editor and a working `omp`.
 
 - VS Code 1.90 or later, or VSCodium 1.90 or later.
-- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.8.15 recommended, with a model and provider already configured.
+- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.9.0 recommended, with a model and provider already configured.
 
 ## Install
 

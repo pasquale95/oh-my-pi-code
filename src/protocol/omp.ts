@@ -8,6 +8,22 @@ import type {
   RpcDictationFrame,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/rpc-types";
 import type { RpcServerFrame } from "@oh-my-pi/pi-coding-agent/modes/rpc/wire/rpc-wire.generated";
+export type {
+  /**
+   * Where omp prepares and runs auto-compaction, in percent of the context window.
+   */
+  CompactionBoundaries,
+} from "@oh-my-pi/pi-coding-agent/modes/rpc/wire/rpc-wire.generated";
+export type {
+  /**
+   * What fills the context window: its size, the used tokens and their split over the categories.
+   */
+  ContextCategoryBreakdown,
+  /**
+   * How many tokens one category, such as the system prompt, takes of the context window.
+   */
+  ContextCategoryUsage,
+} from "@oh-my-pi/pi-coding-agent/session/context-view-model";
 export type { AdvisorNote } from "@oh-my-pi/pi-coding-agent/session/transcript/messages";
 export type {
   /**

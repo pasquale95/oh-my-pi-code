@@ -156,6 +156,43 @@ describe("VscodeChatViewAdapter", () => {
     expect(contexts.get("omp.chatFocus")).toBe(false);
   });
 
+  test("a view replaced before it closes no longer reaches the chat", () => {
+    const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
+      transcriptDensity: "comfortable",
+      collapseThinking: false,
+      thinkingPreviewLines: 5,
+      autoExpandToolOutput: false,
+      toolOutputPreviewLines: 5,
+      toolInputPreviewLines: 5,
+      showStatusLine: true,
+      showTips: true,
+      showDictation: false,
+    });
+    const intents: WebviewIntent[] = [];
+    provider.onIntent((intent) => intents.push(intent));
+    const old = fakeView();
+    provider.resolveWebviewView(old.view as never);
+    const current = fakeView();
+    provider.resolveWebviewView(current.view as never);
+    current.show();
+    current.ready();
+
+    // The old page's intents are dropped, and its late close leaves the current view connected.
+    old.receive({ kind: "webviewReady" });
+    old.dispose();
+    expect(intents).toEqual([{ kind: "webviewReady" }]);
+    expect(provider.isVisible()).toBe(true);
+    const message = envelope({ kind: "focusComposer" });
+    provider.post(message);
+    expect(current.messages).toContainEqual(message);
+
+    // Resolving the same view again delivers each intent once.
+    provider.resolveWebviewView(current.view as never);
+    intents.length = 0;
+    current.ready();
+    expect(intents).toEqual([{ kind: "webviewReady" }]);
+  });
+
   test("emits a policy that only the extension's own resources and embedded images satisfy", () => {
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",

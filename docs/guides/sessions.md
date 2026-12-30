@@ -70,13 +70,13 @@ Branching goes back to an earlier message in the same session and lets you write
 
 ## Compact a session
 
-Compact a long session to free context-window space. omp writes a summary of the conversation into the same session and keeps the most recent messages. To see how much context the model has left, look at the bar on the top edge of the message box and the percentage above it. Click the percentage for the details.
+Compact a long session to free context-window space. omp writes a summary of the conversation into the same session and keeps the most recent messages. To see how much context the model has left, look at the bar on the top edge of the message box and the percentage above it. Click the percentage to see what fills the context: the system prompt, tools, messages, thinking and tool output each have a color in the bar and a row with their tokens. Point at one to pick it out in both.
 
 ![Running /compact and seeing the conversation summarized](../assets/videos/compact.mp4)
 
 - Type `/compact`, optionally followed by a mode and focus instructions, or run **Compact Session** from the Command Palette.
 - When compaction finishes, open the **Context compacted** row to read the summary. omp may also compact automatically when context fills up.
-- With automatic compaction on, two marks on the bar show about where omp may start to prepare the summary and where it compacts. They assume omp's default compaction settings, so they do not follow a threshold you changed yourself. Not every model prepares the summary ahead. Point at a mark to see what it means.
+- With automatic compaction on, two marks on the bar show where omp starts to prepare the summary and where it compacts. They follow your compaction settings and the model. The first mark is missing when omp does not prepare the summary ahead. Point at a mark to see what it means.
 
 ### Earlier history
 

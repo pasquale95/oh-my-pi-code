@@ -4,6 +4,22 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Click the percentage above the message box to see what fills the context: the system prompt, tools, messages, thinking and tool output each have a color in one bar and a row with their tokens. The bar also shows the space omp keeps free for automatic compaction and how much is left before it runs ([#53](https://github.com/pasquale95/oh-my-pi-code/issues/53)). Needs omp 19.9.0.
+
+### Changed
+
+- Approval cards show tool inputs in an expandable block, with metadata above them, using the configurable preview-line setting.
+
+### Fixed
+
+- The two compaction marks on the context bar now show where omp really prepares and runs automatic compaction, also after you change its threshold or switch models, and for subagents too. A mark is missing when omp does not take that step ([#66](https://github.com/pasquale95/oh-my-pi-code/issues/66)). Needs omp 19.9.0.
+- **Session totals** in the context popover no longer keep the numbers of the previous session when you switch sessions while it is open.
+- The chat now starts as soon as you trust the workspace, instead of showing the untrusted notice until VS Code restarts ([#61](https://github.com/pasquale95/oh-my-pi-code/issues/61)).
+
+## [1.3.0] - 2026-12-30
+
 ### Changed
 
 - The agent's steps now read as short lines, each with its tool's icon, the same one as its button in the dock, that changes color while the tool runs and turns green when it succeeds. A line such as **Worked for 8.2s** closes them once the agent answers. Click a line or its icon, which stands out as you point at it, to open or close the step. The newest step shows its whole card until the next one arrives, tools that run at the same time all stay open until they end, and longer runs hold their older steps behind a counter you can open.
@@ -19,7 +35,6 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - The focused pane, also when it is the only one, has a thin line under its title bar instead of a frame, with a soft glow that fades into the title. The selected tab has the same line ([#52](https://github.com/pasquale95/oh-my-pi-code/issues/52)).
 - In a pane that is not the focused one, the message box shrinks to one line, so the chat gets more room. The controls below it, such as the model, stay in view, and so do the start of your draft, attachments and queued messages.
 - Files, issues, pull requests, commands and skills now read as an icon and a short bold name inside your text, such as `app.ts:10-24` or `my-repo #64`, both while you type and in sent messages. Each kind has its own icon, and issues and pull requests have GitHub's green. Click an issue or pull request to open it on GitHub. In the message box, one Backspace removes a whole reference, and undo also takes back a file or selection you added from the editor. Files you mention in the text no longer show a second time as a card above it.
-- Approval cards show tool inputs in an expandable block, with metadata above them, using the configurable preview-line setting.
 
 ### Fixed
 

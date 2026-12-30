@@ -3,6 +3,7 @@
 
 import type { ImageContent } from "@oh-my-pi/pi-wire";
 import type { HostDelta, HostSnapshot, PendingForm, PendingFormPayload } from "./host-state";
+import type { ContextCategoryBreakdown } from "./omp";
 import type { ThinkingLevelSetting } from "./thinking";
 /**
  * One piece of editor context pushed from a command (`omp.addFileToChat`/
@@ -264,6 +265,14 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       requestId: string;
       // Statistics displayed in the context popup.
       stats: SessionStatsSummary;
+    }
+  | {
+      // Context breakdown reply.
+      kind: "contextBreakdown";
+      // Identifier of the originating request.
+      requestId: string;
+      // What fills the context window, with the size and the used tokens the split belongs to.
+      breakdown: ContextCategoryBreakdown;
     }
   | {
       // Session list reply.
@@ -583,6 +592,12 @@ export type ConversationIntent =
   | {
       // Requests session statistics.
       kind: "requestSessionStats";
+      // Identifier for matching the reply.
+      requestId: string;
+    }
+  | {
+      // Requests what fills the context window.
+      kind: "requestContextBreakdown";
       // Identifier for matching the reply.
       requestId: string;
     }
