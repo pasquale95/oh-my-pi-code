@@ -1139,13 +1139,14 @@ test("the display language setting loads that language's catalog at activation",
   }
 });
 
-for (const notice of ["open", "closed", "never opened"] as const) {
+for (const notice of ["open", "replaced", "closed", "never opened"] as const) {
   test(`granting trust starts the chat when the notice is ${notice}`, async () => {
     // Like VS Code, the host allows one provider per view and never re-resolves an open one.
     const noop = () => {};
     const disposable = () => ({ dispose() {} });
     type Provider = { resolveWebviewView(view: unknown): void };
     let provider: Provider | undefined;
+    const registeredOptions: unknown[] = [];
     let grantTrust: () => Promise<void> = async () => {};
     const uri = { fsPath: process.cwd(), toString: () => "file:///trust-probe" };
     testEnvironment = {
@@ -1162,11 +1163,12 @@ for (const notice of ["open", "closed", "never opened"] as const) {
           error: noop,
           dispose: noop,
         }),
-        registerWebviewViewProvider: (id: string, next: Provider) => {
+        registerWebviewViewProvider: (id: string, next: Provider, options: unknown) => {
           if (provider) {
             throw new Error(`View provider for '${id}' already registered`);
           }
           provider = next;
+          registeredOptions.push(options);
           return {
             dispose: () => {
               if (provider === next) {
@@ -1209,11 +1211,12 @@ for (const notice of ["open", "closed", "never opened"] as const) {
     /** Builds a view that records its page and messages, and can be closed. */
     const openView = () => {
       const messages: HostMessage[] = [];
-      const closeListeners: Array<() => void> = [];
+      const closeListeners = new Set<() => void>();
       let receive: (intent: WebviewIntent) => void = noop;
       const view = {
         webview: {
           html: "",
+          options: {},
           asWebviewUri: () => uri,
           postMessage: (message: HostMessage) => messages.push(message),
           onDidReceiveMessage: (listener: typeof receive) => {
@@ -1223,8 +1226,8 @@ for (const notice of ["open", "closed", "never opened"] as const) {
         },
         onDidChangeVisibility: disposable,
         onDidDispose: (listener: () => void) => {
-          closeListeners.push(listener);
-          return disposable();
+          closeListeners.add(listener);
+          return { dispose: () => closeListeners.delete(listener) };
         },
       };
       provider!.resolveWebviewView(view);
@@ -1232,6 +1235,7 @@ for (const notice of ["open", "closed", "never opened"] as const) {
       return {
         view,
         messages,
+        closeListeners,
         ready: () => receive({ kind: "webviewReady" }),
         close: () => closeListeners.forEach((listener) => listener()),
       };
@@ -1245,21 +1249,37 @@ for (const notice of ["open", "closed", "never opened"] as const) {
         extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
         workspaceState: { get: noop, update: async () => {} },
       } as never);
+      const old = notice === "replaced" ? openView() : undefined;
       const first = notice === "never opened" ? undefined : openView();
       const noticeHtml = first?.view.webview.html;
       if (notice === "closed") {
         first!.close();
       }
+      // The old view can close after its replacement opened.
+      old?.close();
       await grantTrust();
 
       // An open notice becomes the chat; a closed view is left alone and the next one is the chat.
       if (notice === "closed") {
         expect(first!.view.webview.html).toBe(noticeHtml!);
       }
-      const chat = notice === "open" ? first! : openView();
+      const chat = notice === "open" || notice === "replaced" ? first! : openView();
       expect(chat.view.webview.html).toContain("__OMP_SETTINGS__");
+      expect(chat.view.webview.options).toMatchObject({ enableScripts: true });
       chat.ready();
       expect(chat.messages.some((message) => message.kind === "layout")).toBe(true);
+
+      // The notice stops listening to the view, and both providers keep a hidden page alive.
+      expect(chat.closeListeners.size).toBe(1);
+      const kept = { webviewOptions: { retainContextWhenHidden: true } };
+      expect(registeredOptions).toEqual([kept, kept]);
+
+      // Closing the chat and opening it again shows the chat, not the notice.
+      chat.close();
+      const reopened = openView();
+      expect(reopened.view.webview.html).toContain("__OMP_SETTINGS__");
+      reopened.ready();
+      expect(reopened.messages.some((message) => message.kind === "layout")).toBe(true);
     } finally {
       for (const subscription of subscriptions) {
         subscription.dispose();

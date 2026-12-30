@@ -28,8 +28,7 @@ export class VscodeChatViewAdapter implements Disposable, vscode.WebviewViewProv
   #pendingMessages: HostMessage[] = [];
   #pendingReveal: HostMessage | undefined;
   #intentListeners = new Set<(intent: WebviewIntent) => void>();
-  #messageSubscription: Disposable | undefined;
-  #visibilitySubscription: Disposable | undefined;
+  #viewSubscriptions: Disposable[] = [];
 
   /**
    * Creates the webview adapter with its host environment and display settings.
@@ -54,6 +53,9 @@ export class VscodeChatViewAdapter implements Disposable, vscode.WebviewViewProv
    * @param webviewView the view container vscode reveals
    */
   resolveWebviewView(webviewView: vscode.WebviewView): void {
+    // Let go of the previous view, so its late events cannot reach this one.
+    this.#releaseView();
+
     // Enable scripts, restrict local resources to the bundled assets, and
     // install the HTML shell before anything is posted to the page.
     const webview = webviewView.webview;
@@ -64,11 +66,9 @@ export class VscodeChatViewAdapter implements Disposable, vscode.WebviewViewProv
     webview.html = this.#renderHtml(webview);
     this.#webview = webview;
     this.#webviewView = webviewView;
-    this.#ready = false;
-    this.#setChatFocus(false);
 
     // A reloading page must queue messages until it reports ready again.
-    this.#messageSubscription = webview.onDidReceiveMessage((intent: WebviewIntent) => {
+    const messageSubscription = webview.onDidReceiveMessage((intent: WebviewIntent) => {
       if (intent.kind === "pageUnloading") {
         this.#ready = false;
         this.#setChatFocus(false);
@@ -106,24 +106,34 @@ export class VscodeChatViewAdapter implements Disposable, vscode.WebviewViewProv
     });
 
     // A hidden webview cannot retain shortcuts even if its blur message is lost.
-    this.#visibilitySubscription = webviewView.onDidChangeVisibility(() => {
+    const visibilitySubscription = webviewView.onDidChangeVisibility(() => {
       if (!webviewView.visible) {
         this.#setChatFocus(false);
       }
     });
 
-    // On dispose the webview is gone; drop the subscription so a later
+    // On dispose the webview is gone; drop the subscriptions so a later
     // re-reveal starts from a clean slate.
-    webviewView.onDidDispose(() => {
-      this.#messageSubscription?.dispose();
-      this.#visibilitySubscription?.dispose();
-      this.#visibilitySubscription = undefined;
-      this.#setChatFocus(false);
-      this.#messageSubscription = undefined;
-      this.#ready = false;
-      this.#webview = undefined;
-      this.#webviewView = undefined;
-    });
+    this.#viewSubscriptions = [
+      messageSubscription,
+      visibilitySubscription,
+      webviewView.onDidDispose(() => this.#releaseView()),
+    ];
+  }
+
+  /**
+   * Stops listening to the current view and forgets it.
+   *
+   * @returns nothing
+   */
+  #releaseView(): void {
+    for (const subscription of this.#viewSubscriptions.splice(0)) {
+      subscription.dispose();
+    }
+    this.#setChatFocus(false);
+    this.#webview = undefined;
+    this.#webviewView = undefined;
+    this.#ready = false;
   }
 
   /**
@@ -278,12 +288,7 @@ export class VscodeChatViewAdapter implements Disposable, vscode.WebviewViewProv
    * Releases the message subscriptions and cached webview state.
    */
   dispose(): void {
-    this.#messageSubscription?.dispose();
-    this.#visibilitySubscription?.dispose();
-    this.#setChatFocus(false);
-    this.#webview = undefined;
-    this.#webviewView = undefined;
-    this.#ready = false;
+    this.#releaseView();
     this.#intentListeners.clear();
     this.#pendingMessages = [];
     this.#pendingReveal = undefined;
