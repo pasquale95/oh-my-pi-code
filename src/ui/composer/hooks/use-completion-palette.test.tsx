@@ -159,8 +159,79 @@ describe("useCompletionPalette", () => {
     typeDraft(screen.getByRole("textbox"), "/");
 
     const rows = screen.getAllByRole("option");
-    expect(rows[0]?.querySelector(".codicon-terminal")).toBeTruthy();
-    expect(rows[1]?.querySelector(".codicon-zap")).toBeTruthy();
+    expect(rows[0]?.querySelector('.codicon-terminal[data-kind="command"]')).toBeTruthy();
+    expect(rows[1]?.querySelector('.codicon-zap[data-kind="skill"]')).toBeTruthy();
+  });
+
+  test("category icons filter the commands for one search, and Enter never sends a filtered-out one", () => {
+    const store = fakeStore();
+    render(
+      <CompletionPaletteHarness
+        store={store as never}
+        availableCommands={[
+          { name: "compact", source: "builtin" },
+          { name: "skill:review", source: "skill" },
+          { name: "deploy", source: "extension" },
+        ]}
+      />,
+    );
+    const textarea = screen.getByRole("textbox");
+    const names = () => screen.queryAllByRole("option").map((row) => row.textContent);
+    const icon = (name: string) => screen.getByRole("button", { name: `Show ${name}` });
+
+    // Icons add up, and a second click turns one off.
+    typeDraft(textarea, "/");
+    fireEvent.click(icon("Skills"));
+    expect(names()).toEqual(["skill:review"]);
+    fireEvent.click(icon("Extensions"));
+    expect(names()).toEqual(["skill:review", "deploy"]);
+    fireEvent.click(icon("Skills"));
+    expect(names()).toEqual(["deploy"]);
+
+    // A search the filter hides keeps the list open and the Enter key harmless.
+    typeDraft(textarea, "/comp");
+    expect(screen.getByRole("status").textContent).toBe("No commands match “comp”");
+    expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(false);
+    expect(draftOf(textarea)).toBe("/comp");
+    fireEvent.click(icon("Extensions"));
+    expect(names()).toEqual(["compact"]);
+
+    // The next search starts with the whole list.
+    fireEvent.click(icon("Skills"));
+    typeDraft(textarea, "closed");
+    typeDraft(textarea, "/");
+    expect(names()).toHaveLength(3);
+  });
+
+  test("provider icons filter the models, and a collapsed provider keeps the list open", async () => {
+    const model = (id: string, provider: string) => ({
+      id,
+      name: id,
+      provider,
+      contextWindow: null,
+      reasoning: false,
+      cost: { input: 0, output: 0 },
+    });
+    const store = fakeStore({
+      requestModels: async () => [model("one", "anthropic"), model("two", "custom")],
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    await type(textarea, "$");
+
+    // A provider without a mark shows its first letter.
+    const custom = screen.getByRole("button", { name: "Show custom models" });
+    expect(custom.textContent).toBe("c");
+    fireEvent.click(custom);
+    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["two"]);
+
+    // Without any visible row, the header is still there to expand the group again.
+    fireEvent.click(screen.getByRole("button", { name: "custom" }));
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "custom" }));
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "custom", modelId: "two" }]);
   });
 
   test("collapses a slash group and selects only visible commands", () => {
@@ -460,13 +531,101 @@ describe("useCompletionPalette", () => {
       typeDraft(screen.getByRole("textbox"), "#");
     });
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Pull requests",
-      "Issues",
-    ]);
+    const headers = screen.getAllByRole("button", { expanded: true });
+    expect(headers.map((button) => button.textContent)).toEqual(["Pull requests", "Issues"]);
     const draft = screen.getByText("Try layout").closest("[role=option]");
     expect(draft?.getAttribute("data-open")).toBe("false");
     expect(draft?.querySelector(".codicon-git-pull-request-draft")).toBeTruthy();
+  });
+
+  test("kind icons filter the issue list, start again from its first row and survive a later page", async () => {
+    const entry = (number: number, isPullRequest: boolean) => ({
+      number,
+      title: `Entry ${number}`,
+      isPullRequest,
+      isDraft: false,
+    });
+    let addPage: (catalog: unknown) => void = () => {};
+    const store = fakeStore({
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+        return { repo: "owner/repo", issues: [entry(9, true), entry(8, false), entry(7, false)] };
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const numbers = () =>
+      screen.queryAllByRole("option").map((row) => /#\d+/.exec(row.textContent!)?.[0]);
+    const icon = (name: string) => screen.getByRole("button", { name: `Show ${name}` });
+
+    // Move to the last row, then filter: the selection goes back to the first one.
+    await type(textarea, "#");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    fireEvent.click(icon("Issues"));
+    expect(numbers()).toEqual(["#8", "#7"]);
+    expect(screen.getAllByRole("option")[0]?.getAttribute("aria-selected")).toBe("true");
+
+    // A later page is filtered too.
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [entry(9, true), entry(8, false), entry(6, true)] });
+    });
+    expect(numbers()).toEqual(["#8"]);
+
+    // A search the filter hides keeps the list open, and Enter does not send it.
+    await type(textarea, "#9");
+    expect(screen.getByRole("status").textContent).toBe("No issues or pull requests match “9”");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("#9");
+    fireEvent.click(icon("Issues"));
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("pr://owner/repo/9 ");
+  });
+
+  test("a filter stops counting when fresh issues drop its kind, and counts again when it is back", async () => {
+    const pull = { number: 9, title: "Pull", isPullRequest: true, isDraft: false };
+    const issue = { number: 8, title: "Issue", isPullRequest: false, isDraft: false };
+    const fresh = Promise.withResolvers<unknown>();
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "owner/repo", issues: [pull, issue] }),
+      fresh.promise,
+    ];
+    let addPage: (catalog: unknown) => void = () => {};
+    const store = fakeStore({
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+
+        return answers.shift();
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
+
+    // Filter the last list while the fresh one loads.
+    await type(textarea, "#", "closed", "#");
+    fireEvent.click(screen.getByRole("button", { name: "Show Pull requests" }));
+    expect(rows()).toEqual(["Pull#9"]);
+
+    // The fresh first page has no pull request: there is no icon left, so nothing is filtered.
+    await act(async () => {
+      fresh.resolve({ repo: "owner/repo", issues: [issue] });
+    });
+    expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
+    expect(rows()).toEqual(["Issue#8"]);
+
+    // A later page brings the kind back, together with its icon and the user's choice.
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [issue, pull] });
+    });
+    expect(rows()).toEqual(["Pull#9"]);
+    const icon = screen.getByRole("button", { name: "Show Pull requests" });
+    expect(icon.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(icon);
+    expect(rows()).toEqual(["Pull#9", "Issue#8"]);
+
+    // Enter picks from the visible rows.
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("pr://owner/repo/9 ");
   });
 
   test("wrapping back to the first row also reveals its group header", async () => {
@@ -544,10 +703,8 @@ describe("useCompletionPalette", () => {
       addPage({ repo: "owner/repo", issues: [pullRequest, issue] });
     });
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Issues",
-      "Pull requests",
-    ]);
+    const headers = screen.getAllByRole("button", { expanded: true });
+    expect(headers.map((button) => button.textContent)).toEqual(["Issues", "Pull requests"]);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(draftOf(textarea)).toBe("fix issue://owner/repo/12 ");
   });

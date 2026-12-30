@@ -39,7 +39,7 @@ export function CompletionPaletteOption({
       ) : vendor ? (
         <VendorMark mark={vendor.mark} />
       ) : (
-        <Icon name={option.icon} />
+        <Icon name={option.icon} kind={option.kind} />
       )}
       <span className="omp-palette-primary">{option.primary}</span>
       {option.hint ? <span className="omp-palette-hint">{option.hint}</span> : null}

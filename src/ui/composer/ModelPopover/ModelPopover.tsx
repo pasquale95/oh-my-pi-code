@@ -18,7 +18,9 @@ import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { formatTokens } from "../../helpers/format";
 import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
+import { FilterRail } from "../FilterRail/FilterRail";
 import { groupModelsByProvider } from "../helpers/group-models";
+import { toggled } from "../helpers/toggled";
 import { providerIconOf, shortModelName, vendorOf } from "../helpers/vendor";
 import { RoleChip } from "../RoleChip/RoleChip";
 
@@ -53,22 +55,6 @@ function groupModels(
       group.models.map((model) => ({ provider: group.provider, model })),
     ),
   };
-}
-
-/**
- * Adds a value to a set, or removes it when it is already there.
- *
- * @param values the set to start from
- * @param value the value to switch
- * @returns the changed copy
- */
-function toggled(values: ReadonlySet<string>, value: string): ReadonlySet<string> {
-  const next = new Set(values);
-  if (!next.delete(value)) {
-    next.add(value);
-  }
-
-  return next;
 }
 
 /**
@@ -229,37 +215,21 @@ export function ModelPopover({
       aria-label={l10n.t("Pick a model")}
       tabIndex={-1}
     >
-      {providers.length > 1 ? (
-        <div className="omp-model-rail" role="group" aria-label={l10n.t("Filter by provider")}>
-          {providers.map((provider) => {
-            const label = l10n.t("Show {0} models", providerLabel(provider));
-
-            return (
-              <button
-                key={provider}
-                type="button"
-                className="omp-model-rail-button"
-                aria-label={label}
-                aria-pressed={filter.has(provider)}
-                title={label}
-                // A click filters without taking the focus from the search box.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setFilter((prev) => toggled(prev, provider));
-                  setSelected(0);
-                }}
-              >
-                {providerIconOf(provider) ? (
-                  <ProviderGlyph provider={provider} />
-                ) : (
-                  // Providers without a mark would all look the same as chips.
-                  <span aria-hidden>{providerLabel(provider).charAt(0)}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <FilterRail
+        label={l10n.t("Filter by provider")}
+        filters={providers.map((provider) => ({
+          id: provider,
+          name: providerLabel(provider),
+          title: l10n.t("Show {0} models", providerLabel(provider)),
+          // Providers without a mark would all look the same as chips, so they get a letter.
+          icon: providerIconOf(provider) ? <ProviderGlyph provider={provider} /> : undefined,
+        }))}
+        selected={filter}
+        onToggle={(provider) => {
+          setFilter((prev) => toggled(prev, provider));
+          setSelected(0);
+        }}
+      />
       <div className="omp-model-main">
         <input
           className="omp-popover-search"

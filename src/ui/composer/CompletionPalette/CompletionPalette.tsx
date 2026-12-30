@@ -2,12 +2,19 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { slideOutRef } from "../../helpers/motion";
 import { CompletionPaletteGroup } from "../CompletionPaletteGroup/CompletionPaletteGroup";
 import { CompletionPaletteOption } from "../CompletionPaletteOption/CompletionPaletteOption";
-import { paletteReplacement, slashCommandIcon, type PaletteOption } from "../helpers/palette-items";
+import { FilterRail } from "../FilterRail/FilterRail";
+import {
+  paletteReplacement,
+  slashCommandIcon,
+  slashCommandKind,
+  type PaletteOption,
+} from "../helpers/palette-items";
+import { toggled } from "../helpers/toggled";
 import { providerIconOf } from "../helpers/vendor";
 import type { CompletionPaletteState } from "../hooks/use-completion-palette";
 
@@ -19,7 +26,8 @@ import type { CompletionPaletteState } from "../hooks/use-completion-palette";
  * options it accepts; each
  * entry can be chosen with the mouse or with the arrow keys and
  * Enter/Tab. Entries are grouped and groups can be collapsed with
- * their header. Until files or issues arrive the list holds a loading
+ * their header. Next to every list but the files a column of icons filters
+ * it by group. Until files or issues arrive the list holds a loading
  * notice, and when a request fails it becomes a single failure notice.
  *
  * @param palette the palette state and selection actions
@@ -41,12 +49,16 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     collapsedModelGroups,
     collapsedIssueGroups,
     issueGroups,
+    categories,
+    filter,
+    toggleFilter,
     setCollapsedSlashGroups,
     setCollapsedModelGroups,
     setCollapsedIssueGroups,
     pickOption,
     pickModel,
   } = palette;
+  const [fullHeight, setFullHeight] = useState<number>();
   const rootRef = useCallback(
     (root: HTMLDivElement | null) => {
       paletteRef.current = root;
@@ -79,92 +91,110 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     />
   );
 
+  // Every group can be filtered by its icon: a codicon, or the brand mark of a model provider.
+  const isModel = trigger.kind === "model";
+  const filters = categories.map(({ id, label, icon, kind }) => {
+    const provider = isModel ? providerIconOf(id) : undefined;
+
+    return {
+      id,
+      name: label,
+      title: isModel ? l10n.t("Show {0} models", label) : l10n.t("Show {0}", label),
+      icon: provider ? (
+        <VendorMark mark={provider.mark} />
+      ) : icon ? (
+        <Icon name={icon} kind={kind} />
+      ) : undefined,
+    };
+  });
+  const isFilteredOut =
+    filter.size > 0 && [slashGroups, modelGroups, issueGroups].every((groups) => !groups.length);
+
   return (
-    <div className="omp-palette" role="listbox" ref={rootRef}>
-      {paletteError ? (
-        <div className="omp-popover-empty">{paletteError}</div>
-      ) : isLoading ? (
-        <div className="omp-popover-empty" role="status">
-          {trigger.kind === "issue"
-            ? l10n.t("Loading issues and pull requests…")
-            : l10n.t("Loading files…")}
-        </div>
-      ) : trigger.kind === "slash" ? (
-        slashGroups.map((group) => {
-          const isCollapsed = collapsedSlashGroups.has(group.source);
-          return (
+    <div
+      className="omp-palette"
+      ref={rootRef}
+      style={filter.size > 0 && fullHeight ? { height: fullHeight } : undefined}
+    >
+      <FilterRail
+        label={isModel ? l10n.t("Filter by provider") : l10n.t("Filter by category")}
+        filters={filters}
+        selected={filter}
+        onToggle={(id) => {
+          // The filtered palette keeps its height, so the icons stay under the pointer.
+          if (filter.size === 0) {
+            setFullHeight(paletteRef.current?.offsetHeight);
+          }
+          toggleFilter(id);
+        }}
+      />
+      <div className="omp-palette-list" role="listbox">
+        {paletteError ? (
+          <div className="omp-popover-empty">{paletteError}</div>
+        ) : isLoading ? (
+          <div className="omp-popover-empty" role="status">
+            {trigger.kind === "issue"
+              ? l10n.t("Loading issues and pull requests…")
+              : l10n.t("Loading files…")}
+          </div>
+        ) : isFilteredOut ? (
+          <div className="omp-popover-empty" role="status">
+            {isModel
+              ? l10n.t("No models match “{0}”", trigger.query)
+              : trigger.kind === "issue"
+                ? l10n.t("No issues or pull requests match “{0}”", trigger.query)
+                : l10n.t("No commands match “{0}”", trigger.query)}
+          </div>
+        ) : trigger.kind === "slash" ? (
+          slashGroups.map((group) => (
             <CompletionPaletteGroup
               key={group.source}
               label={group.label}
-              icon={<Icon name={slashCommandIcon(group.source)} />}
-              isCollapsed={isCollapsed}
+              icon={
+                <Icon name={slashCommandIcon(group.source)} kind={slashCommandKind(group.source)} />
+              }
+              isCollapsed={collapsedSlashGroups.has(group.source)}
               onToggle={() =>
-                setCollapsedSlashGroups((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(group.source)) {
-                    next.delete(group.source);
-                  } else {
-                    next.add(group.source);
-                  }
-                  return next;
-                })
+                setCollapsedSlashGroups((previous) => toggled(previous, group.source))
               }
             >
               {group.options.map((option) => renderOption(option, activeOptions.indexOf(option)))}
             </CompletionPaletteGroup>
-          );
-        })
-      ) : trigger.kind === "model" ? (
-        modelGroups.map((group) => {
-          const isCollapsed = collapsedModelGroups.has(group.provider);
-          const provider = providerIconOf(group.provider);
-          return (
-            <CompletionPaletteGroup
-              key={group.provider}
-              label={provider?.name ?? group.provider}
-              icon={provider ? <VendorMark mark={provider.mark} /> : <Icon name="chip" />}
-              isCollapsed={isCollapsed}
-              onToggle={() =>
-                setCollapsedModelGroups((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(group.provider)) {
-                    next.delete(group.provider);
-                  } else {
-                    next.add(group.provider);
-                  }
-                  return next;
-                })
-              }
-            >
-              {group.options.map((option) => renderOption(option, activeOptions.indexOf(option)))}
-            </CompletionPaletteGroup>
-          );
-        })
-      ) : trigger.kind === "issue" ? (
-        issueGroups.map((group) => (
-          <CompletionPaletteGroup
-            key={group.id}
-            label={group.label}
-            icon={<Icon name={group.icon} />}
-            isCollapsed={collapsedIssueGroups.has(group.id)}
-            onToggle={() =>
-              setCollapsedIssueGroups((previous) => {
-                const next = new Set(previous);
-                if (next.has(group.id)) {
-                  next.delete(group.id);
-                } else {
-                  next.add(group.id);
+          ))
+        ) : trigger.kind === "model" ? (
+          modelGroups.map((group) => {
+            const provider = providerIconOf(group.provider);
+
+            return (
+              <CompletionPaletteGroup
+                key={group.provider}
+                label={provider?.name ?? group.provider}
+                icon={provider ? <VendorMark mark={provider.mark} /> : <Icon name="chip" />}
+                isCollapsed={collapsedModelGroups.has(group.provider)}
+                onToggle={() =>
+                  setCollapsedModelGroups((previous) => toggled(previous, group.provider))
                 }
-                return next;
-              })
-            }
-          >
-            {group.options.map((option) => renderOption(option, activeOptions.indexOf(option)))}
-          </CompletionPaletteGroup>
-        ))
-      ) : (
-        activeOptions.map(renderOption)
-      )}
+              >
+                {group.options.map((option) => renderOption(option, activeOptions.indexOf(option)))}
+              </CompletionPaletteGroup>
+            );
+          })
+        ) : trigger.kind === "issue" ? (
+          issueGroups.map((group) => (
+            <CompletionPaletteGroup
+              key={group.id}
+              label={group.label}
+              icon={<Icon name={group.icon} kind={group.kind} />}
+              isCollapsed={collapsedIssueGroups.has(group.id)}
+              onToggle={() => setCollapsedIssueGroups((previous) => toggled(previous, group.id))}
+            >
+              {group.options.map((option) => renderOption(option, activeOptions.indexOf(option)))}
+            </CompletionPaletteGroup>
+          ))
+        ) : (
+          activeOptions.map(renderOption)
+        )}
+      </div>
     </div>
   );
 }

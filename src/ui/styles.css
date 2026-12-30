@@ -91,6 +91,7 @@
 @import "./composer/MessageInput/MessageInput.css";
 @import "./composer/references.css";
 @import "./composer/CompletionPalette/CompletionPalette.css";
+@import "./composer/FilterRail/FilterRail.css";
 @import "./composer/FixedModel/FixedModel.css";
 @import "./composer/RoleChip/RoleChip.css";
 @import "./composer/ProfileChip/ProfileChip.css";

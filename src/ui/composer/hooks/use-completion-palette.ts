@@ -25,15 +25,20 @@ import {
   groupIssueOptions,
   groupModelOptions,
   groupSlashCommands,
+  issueCategories,
   mentionPaletteOptions,
+  modelCategories,
   paletteReplacement,
+  slashCategories,
   subcommandOptions,
   type IssuePaletteGroup,
   type ModelPaletteGroup,
+  type PaletteCategory,
   type PaletteOption,
   type SlashCommandSource,
   type SlashPaletteGroup,
 } from "../helpers/palette-items";
+import { toggled } from "../helpers/toggled";
 
 const COMPLETION_PALETTE_FIELDS = ["workspaceFolders", "workingFolder", "activeFile"] as const;
 
@@ -49,6 +54,12 @@ export interface CompletionPaletteState {
   readonly modelGroups: readonly ModelPaletteGroup[];
   // Issue and pull request groups matching the active "#" trigger.
   readonly issueGroups: readonly IssuePaletteGroup[];
+  // Command sources, model providers or issue kinds the open palette can be filtered by.
+  readonly categories: readonly PaletteCategory[];
+  // Ids of the categories to show; empty shows all of them.
+  readonly filter: ReadonlySet<string>;
+  // Turns one category of the filter on or off.
+  readonly toggleFilter: (id: string) => void;
   // Options selectable right now, respecting collapsed groups.
   readonly activeOptions: readonly PaletteOption[];
   // Failure text shown in place of options when a catalog request fails.
@@ -167,6 +178,7 @@ interface PaletteViewInput {
   readonly trigger: ComposerTrigger;
   readonly slashOptions: readonly RpcAvailableSlashCommand[];
   readonly modelOptions: readonly ModelSummary[];
+  readonly filter: ReadonlySet<string>;
   readonly issueCatalog: IssueCatalog | undefined;
   readonly mentionOptions: readonly string[];
   readonly workspaceFolders: readonly string[] | undefined;
@@ -204,9 +216,12 @@ function paletteView(input: PaletteViewInput): PaletteView {
   const slashGroups = trigger?.kind === "slash" ? groupSlashCommands(input.slashOptions) : [];
   const modelGroups =
     trigger?.kind === "model" ? groupModelOptions(input.modelOptions, trigger.query) : [];
+  const isFiltered = input.filter.size > 0;
   const issueGroups =
     trigger?.kind === "issue" && input.issueCatalog
-      ? groupIssueOptions(input.issueCatalog, trigger.query)
+      ? groupIssueOptions(input.issueCatalog, trigger.query).filter(
+          (group) => !isFiltered || input.filter.has(group.id),
+        )
       : [];
   const groups = { slashGroups, modelGroups, issueGroups };
 
@@ -252,7 +267,8 @@ function paletteView(input: PaletteViewInput): PaletteView {
         activeOptions,
         paletteError,
         isLoading,
-        hasPaletteContent: issueGroups.length > 0 || isLoading || paletteError !== undefined,
+        hasPaletteContent:
+          issueGroups.length > 0 || isFiltered || isLoading || paletteError !== undefined,
       };
     }
     case "model": {
@@ -265,7 +281,8 @@ function paletteView(input: PaletteViewInput): PaletteView {
         activeOptions,
         paletteError: input.modelError,
         isLoading: false,
-        hasPaletteContent: activeOptions.length > 0 || input.modelError !== undefined,
+        // A filter that leaves no row keeps the palette open, so it can be turned off again.
+        hasPaletteContent: modelGroups.length > 0 || isFiltered || input.modelError !== undefined,
       };
     }
     default: {
@@ -278,7 +295,7 @@ function paletteView(input: PaletteViewInput): PaletteView {
         activeOptions,
         paletteError: undefined,
         isLoading: false,
-        hasPaletteContent: slashGroups.length > 0,
+        hasPaletteContent: slashGroups.length > 0 || (trigger !== undefined && isFiltered),
       };
     }
   }
@@ -316,6 +333,7 @@ export function useCompletionPalette(
   const [collapsedIssueGroups, setCollapsedIssueGroups] = useState<
     ReadonlySet<IssuePaletteGroup["id"]>
   >(new Set());
+  const [pickedCategories, setPickedCategories] = useState<ReadonlySet<string>>(new Set());
   const paletteRef = useRef<HTMLDivElement>(null);
   // The trigger closed with Escape stays closed while the user keeps typing its token. It
   // remembers the draft it was made in, so a draft replaced by sending or restoring drops it.
@@ -326,13 +344,9 @@ export function useCompletionPalette(
   const snapshot = useHostSnapshot(store, COMPLETION_PALETTE_FIELDS);
   const workspaceFolders = snapshot?.workspaceFolders;
   // Text before the `/` limits the list to skills, the only commands omp runs there.
-  const slashOptions =
+  const offeredCommands =
     trigger?.kind === "slash"
-      ? availableCommands.filter(
-          (command) =>
-            (!trigger.isSkillOnly || command.source === "skill") &&
-            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
-        )
+      ? availableCommands.filter((command) => !trigger.isSkillOnly || command.source === "skill")
       : [];
   const mentionStart = trigger?.kind === "mention" ? trigger.start : undefined;
   const mentionQuery = trigger?.kind === "mention" ? trigger.query : "";
@@ -365,7 +379,7 @@ export function useCompletionPalette(
     l10n.t("Couldn’t load models."),
     [trigger?.kind, store],
   );
-  const modelOptions = loadedModels ?? NO_MODELS;
+  const allModels = loadedModels ?? NO_MODELS;
   // One issue catalog load per active # token; later pages extend it and typing filters it locally.
   // The active file decides the repository, so a list shows only while that file is the same.
   // The fresh first page replaces the whole last list, so older rows leave until their page arrives.
@@ -384,10 +398,48 @@ export function useCompletionPalette(
   const issueCatalog =
     issues.value ?? (issues.previous?.warning === undefined ? issues.previous : undefined);
 
+  // The categories come from the whole list, so the icons stay while the user types.
+  const categories =
+    trigger?.kind === "model"
+      ? modelCategories(allModels)
+      : trigger?.kind === "issue" && issueCatalog
+        ? issueCategories(issueCatalog)
+        : slashCategories(offeredCommands);
+
+  // A choice counts only while its icon shows, because a list that loads again can drop a category
+  // and the user could not turn it off. With fewer than two categories there are no icons.
+  const filter = new Set(
+    categories.length < 2
+      ? []
+      : categories.map(({ id }) => id).filter((id) => pickedCategories.has(id)),
+  );
+  const slashOptions =
+    trigger?.kind === "slash"
+      ? offeredCommands.filter(
+          (command) =>
+            (filter.size === 0 || filter.has(command.source)) &&
+            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
+        )
+      : [];
+  const modelOptions =
+    filter.size === 0 ? allModels : allModels.filter((model) => filter.has(model.provider));
+
   useEffect(() => {
     setSelectedIndex(0);
     setChosenValue(undefined);
   }, [trigger]);
+
+  // A filter lasts for one search: the next trigger starts with the whole list.
+  useEffect(() => {
+    setPickedCategories(new Set());
+  }, [trigger?.kind, trigger?.start]);
+
+  // Filters by one more or one less category, starting again from the first row.
+  const toggleFilter = useCallback((id: string) => {
+    setPickedCategories((previous) => toggled(previous, id));
+    setSelectedIndex(0);
+    setChosenValue(undefined);
+  }, []);
 
   // Applies an edit and re-detects the trigger at the resulting cursor.
   const applyText = useCallback(
@@ -457,6 +509,7 @@ export function useCompletionPalette(
     trigger,
     slashOptions,
     modelOptions,
+    filter,
     issueCatalog,
     mentionOptions,
     workspaceFolders,
@@ -521,9 +574,16 @@ export function useCompletionPalette(
         }
       }
 
+      // With every match filtered out, Enter must not send the unfinished search as a message.
+      if (trigger && filter.size > 0 && (event.key === "Tab" || event.key === "Enter")) {
+        event.preventDefault();
+
+        return true;
+      }
+
       return false;
     },
-    [activeOptions, pickModel, pickOption, selectedClamped, text, trigger],
+    [activeOptions, filter, pickModel, pickOption, selectedClamped, text, trigger],
   );
 
   return {
@@ -532,6 +592,9 @@ export function useCompletionPalette(
     slashGroups,
     modelGroups,
     issueGroups,
+    categories,
+    filter,
+    toggleFilter,
     activeOptions,
     paletteError,
     isLoading,
