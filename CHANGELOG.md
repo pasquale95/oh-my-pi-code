@@ -11,6 +11,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Fixed
 
 - The two compaction marks on the context bar now show where omp really prepares and runs automatic compaction, also after you change its threshold or switch models, and for subagents too. A mark is missing when omp does not take that step ([#66](https://github.com/pasquale95/oh-my-pi-code/issues/66)). Needs omp 19.9.0.
+- **Session totals** in the context popover no longer keep the numbers of the previous session when you switch sessions while it is open.
 
 ## [1.3.0] - 2026-12-30
 

@@ -77,6 +77,53 @@ test("the compaction marks are where omp reports them, and none without a report
   expect(view.container.querySelectorAll(".omp-context-mark")).toHaveLength(0);
 });
 
+test("the session totals follow the session opened behind the popover", async () => {
+  // The popover shows what the first session cost.
+  const store = new HostStore();
+  const intents: ConversationIntent[] = [];
+  store.sendIntent = (intent) => intents.push(intent);
+  const statsRequests = () => intents.filter((intent) => intent.kind === "requestSessionStats");
+  const answerLast = (cost: number) =>
+    act(async () =>
+      store.handleMessage({
+        kind: "sessionStats",
+        requestId: statsRequests().at(-1)!.requestId,
+        stats: {
+          userMessages: 1,
+          assistantMessages: 1,
+          toolCalls: 0,
+          totalMessages: 2,
+          tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0, cacheWrite: 0, total: 2 },
+          cost,
+        },
+      }),
+    );
+  act(() => store.handleMessage({ kind: "snapshot", state: SNAPSHOT }));
+  const view = render(<Harness store={store} />);
+  fireEvent.click(view.getByRole("button"));
+  await answerLast(1.23);
+  expect(view.getByText("$1.2300")).toBeTruthy();
+
+  // New state of the same session keeps the totals on screen and asks for nothing.
+  const open = (sessionId: string) =>
+    act(() =>
+      store.handleMessage({
+        kind: "snapshot",
+        state: { ...SNAPSHOT, sessionState: { ...SNAPSHOT.sessionState!, sessionId } },
+      }),
+    );
+  open(SNAPSHOT.sessionState!.sessionId);
+  expect(view.getByText("$1.2300")).toBeTruthy();
+  expect(statsRequests()).toHaveLength(1);
+
+  // Another session opens: the old cost goes away and its own arrives.
+  open("session-2");
+  expect(view.queryByText("$1.2300")).toBeNull();
+  expect(statsRequests()).toHaveLength(2);
+  await answerLast(4.56);
+  expect(view.getByText("$4.5600")).toBeTruthy();
+});
+
 test("an open subagent's context uses its own figures, and other workers do not render it", () => {
   // Explore is open next to another worker; every message is copied as the VS Code bridge does.
   const store = new HostStore();

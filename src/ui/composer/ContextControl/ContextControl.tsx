@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { HostStore } from "../../state/store";
@@ -129,20 +129,21 @@ export function ContextControl({
       <ContextMeter usage={usage} marks={marks} isOpen={isOpen} onToggle={onToggle} />
       {isOpen ? (
         <ContextStatsPopover onClose={onClose}>
-          {usage ? (
-            <ContextBreakdown
-              // Another conversation starts empty instead of showing the categories of the last one.
-              key={selection.session?.sessionId ?? "subagent"}
-              usage={usage}
-              marks={marks}
-              store={selection.isSubagent ? undefined : store}
-            />
-          ) : null}
-          {selection.isSubagent ? (
-            <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
-          ) : (
-            <SessionTotals store={store} />
-          )}
+          {/* Another conversation loads its own figures instead of showing those of the last one. */}
+          <Fragment key={selection.session?.sessionId ?? "subagent"}>
+            {usage ? (
+              <ContextBreakdown
+                usage={usage}
+                marks={marks}
+                store={selection.isSubagent ? undefined : store}
+              />
+            ) : null}
+            {selection.isSubagent ? (
+              <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
+            ) : (
+              <SessionTotals store={store} />
+            )}
+          </Fragment>
         </ContextStatsPopover>
       ) : null}
     </>
