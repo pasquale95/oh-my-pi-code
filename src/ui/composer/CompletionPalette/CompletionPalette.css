@@ -23,6 +23,15 @@
   min-height: 0;
 }
 
+/* The `$` list is as tall as the one in the model picker; the slider comes on top of that. */
+.omp-palette:has(.omp-thinking-bar) {
+  --omp-floating-limit: 100vh;
+}
+
+.omp-palette:has(.omp-thinking-bar) .omp-palette-list {
+  max-height: var(--omp-model-list-height);
+}
+
 /* The list scrolls on its own, so the icons next to it stay in place. */
 .omp-palette-list {
   flex: 1 1 0;

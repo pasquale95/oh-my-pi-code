@@ -28,10 +28,10 @@ import { ThinkingBar } from "../ThinkingBar/ThinkingBar";
  * entry can be chosen with the mouse or with the arrow keys and
  * Enter/Tab. Entries are grouped and groups can be collapsed with
  * their header. Next to every list but the files a column of icons filters
- * it by group. The `$` list has the thinking slider of the highlighted
- * model at its foot, like the model picker. Until files or issues arrive
- * the list holds a loading notice, and when a request fails it becomes a
- * single failure notice.
+ * it by group, with one icon for each group that has a match. The `$`
+ * list has the thinking slider of the highlighted model at its foot, like
+ * the model picker. Until files or issues arrive the list holds a loading
+ * notice, and when a request fails it becomes a single failure notice.
  *
  * @param palette the palette state and selection actions
  * @returns the palette, or null when it has no content
@@ -98,7 +98,7 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     />
   );
 
-  // Every group can be filtered by its icon: a codicon, or the brand mark of a model provider.
+  // Every matching group can be filtered by its icon: a codicon, or the brand mark of a provider.
   const isModel = trigger.kind === "model";
   const filters = categories.map(({ id, label, icon, kind }) => {
     const provider = isModel ? providerIconOf(id) : undefined;
@@ -114,8 +114,6 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
       ) : undefined,
     };
   });
-  const isFilteredOut =
-    filter.size > 0 && [slashGroups, modelGroups, issueGroups].every((groups) => !groups.length);
 
   return (
     <div
@@ -124,18 +122,20 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
       style={filter.size > 0 && fullHeight ? { height: fullHeight } : undefined}
     >
       <div className="omp-palette-body">
-        <FilterRail
-          label={isModel ? l10n.t("Filter by provider") : l10n.t("Filter by category")}
-          filters={filters}
-          selected={filter}
-          onToggle={(id) => {
-            // The filtered palette keeps its height, so the icons stay under the pointer.
-            if (filter.size === 0) {
-              setFullHeight(paletteRef.current?.offsetHeight);
-            }
-            toggleFilter(id);
-          }}
-        />
+        {filters.length > 0 ? (
+          <FilterRail
+            label={isModel ? l10n.t("Filter by provider") : l10n.t("Filter by category")}
+            filters={filters}
+            selected={filter}
+            onToggle={(id) => {
+              // The filtered palette keeps its height, so the icons stay under the pointer.
+              if (filter.size === 0) {
+                setFullHeight(paletteRef.current?.offsetHeight);
+              }
+              toggleFilter(id);
+            }}
+          />
+        ) : null}
         <div className="omp-palette-list" role="listbox">
           {paletteError ? (
             <div className="omp-popover-empty">{paletteError}</div>
@@ -144,14 +144,6 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
               {trigger.kind === "issue"
                 ? l10n.t("Loading issues and pull requests…")
                 : l10n.t("Loading files…")}
-            </div>
-          ) : isFilteredOut ? (
-            <div className="omp-popover-empty" role="status">
-              {isModel
-                ? l10n.t("No models match “{0}”", trigger.query)
-                : trigger.kind === "issue"
-                  ? l10n.t("No issues or pull requests match “{0}”", trigger.query)
-                  : l10n.t("No commands match “{0}”", trigger.query)}
             </div>
           ) : trigger.kind === "slash" ? (
             slashGroups.map((group) => (

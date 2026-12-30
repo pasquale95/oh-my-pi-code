@@ -168,7 +168,7 @@ describe("useCompletionPalette", () => {
     expect(rows[1]?.querySelector('.codicon-zap[data-kind="skill"]')).toBeTruthy();
   });
 
-  test("category icons filter the commands for one search, and Enter never sends a filtered-out one", () => {
+  test("category icons filter the commands for one search, and only matching ones show", () => {
     const store = fakeStore();
     render(
       <CompletionPaletteHarness
@@ -193,16 +193,17 @@ describe("useCompletionPalette", () => {
     fireEvent.click(icon("Skills"));
     expect(names()).toEqual(["deploy"]);
 
-    // A search the filter hides keeps the list open and the Enter key harmless.
+    // An icon without a match hides, and its choice waits until it is back.
+    const icons = () =>
+      [...screen.getByRole("group").querySelectorAll("button")].map((button) => button.title);
     typeDraft(textarea, "/comp");
-    expect(screen.getByRole("status").textContent).toBe("No commands match “comp”");
-    expect(fireEvent.keyDown(textarea, { key: "Enter" })).toBe(false);
-    expect(draftOf(textarea)).toBe("/comp");
-    fireEvent.click(icon("Extensions"));
+    expect(icons()).toEqual(["Show Oh My Pi commands"]);
     expect(names()).toEqual(["compact"]);
+    typeDraft(textarea, "/e");
+    expect(icons()).toEqual(["Show Skills", "Show Extensions"]);
+    expect(names()).toEqual(["deploy"]);
 
     // The next search starts with the whole list.
-    fireEvent.click(icon("Skills"));
     typeDraft(textarea, "closed");
     typeDraft(textarea, "/");
     expect(names()).toHaveLength(3);
@@ -674,12 +675,10 @@ describe("useCompletionPalette", () => {
     });
     expect(numbers()).toEqual(["#8"]);
 
-    // A search the filter hides keeps the list open, and Enter does not send it.
+    // Only the pull request matches now, so the icon for issues hides and stops filtering.
     await type(textarea, "#9");
-    expect(screen.getByRole("status").textContent).toBe("No issues or pull requests match “9”");
-    fireEvent.keyDown(textarea, { key: "Enter" });
-    expect(draftOf(textarea)).toBe("#9");
-    fireEvent.click(icon("Issues"));
+    expect(screen.queryByRole("button", { name: "Show Issues" })).toBeNull();
+    expect(numbers()).toEqual(["#9"]);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(draftOf(textarea)).toBe("pr://owner/repo/9 ");
   });

@@ -244,8 +244,6 @@
   "Show {0} models": "Modelle von {0} anzeigen",
   "Show {0}": "{0} anzeigen",
   "Filter by category": "Nach Kategorie filtern",
-  "No commands match “{0}”": "Keine Befehle entsprechen „{0}“",
-  "No issues or pull requests match “{0}”": "Keine Issues oder Pull Requests entsprechen „{0}“",
   "{0} ctx": "{0} Kontext",
   "Model": "Modell",
   "Provider": "Anbieter",

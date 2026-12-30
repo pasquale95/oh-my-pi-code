@@ -60,7 +60,7 @@ export interface CompletionPaletteState {
   readonly modelGroups: readonly ModelPaletteGroup[];
   // Issue and pull request groups matching the active "#" trigger.
   readonly issueGroups: readonly IssuePaletteGroup[];
-  // Command sources, model providers or issue kinds the open palette can be filtered by.
+  // Command sources, model providers or issue kinds with a match, which the palette can be filtered by.
   readonly categories: readonly PaletteCategory[];
   // Ids of the categories to show; empty shows all of them.
   readonly filter: ReadonlySet<string>;
@@ -188,10 +188,10 @@ function useCatalog<T>(
 /** Inputs `paletteView` derives the visible palette from. */
 interface PaletteViewInput {
   readonly trigger: ComposerTrigger;
-  readonly slashOptions: readonly RpcAvailableSlashCommand[];
-  readonly modelOptions: readonly ModelSummary[];
-  readonly filter: ReadonlySet<string>;
-  readonly issueCatalog: IssueCatalog | undefined;
+  readonly slashGroups: readonly SlashPaletteGroup[];
+  readonly modelGroups: readonly ModelPaletteGroup[];
+  readonly issueGroups: readonly IssuePaletteGroup[];
+  readonly issueWarning: string | undefined;
   readonly mentionOptions: readonly string[];
   readonly workspaceFolders: readonly string[] | undefined;
   readonly availableCommands: readonly RpcAvailableSlashCommand[];
@@ -207,9 +207,6 @@ interface PaletteViewInput {
 
 /** What the palette shows for the active trigger. */
 interface PaletteView {
-  readonly slashGroups: readonly SlashPaletteGroup[];
-  readonly modelGroups: readonly ModelPaletteGroup[];
-  readonly issueGroups: readonly IssuePaletteGroup[];
   readonly activeOptions: readonly PaletteOption[];
   readonly paletteError: string | undefined;
   readonly isLoading: boolean;
@@ -217,25 +214,14 @@ interface PaletteView {
 }
 
 /**
- * Derives groups, selectable options, error text, and emptiness for the active trigger.
+ * Derives selectable options, error text, and emptiness for the active trigger.
  *
- * @param input trigger, loaded catalogs, collapsed groups, and catalog errors
+ * @param input trigger, groups to show, collapsed groups, and catalog errors
  * @returns the palette content to render
  */
 function paletteView(input: PaletteViewInput): PaletteView {
-  const { trigger, collapsedSlashGroups, collapsedModelGroups, collapsedIssueGroups } = input;
-  // Groups exist only for the trigger kind that owns them.
-  const slashGroups = trigger?.kind === "slash" ? groupSlashCommands(input.slashOptions) : [];
-  const modelGroups =
-    trigger?.kind === "model" ? groupModelOptions(input.modelOptions, trigger.query) : [];
-  const isFiltered = input.filter.size > 0;
-  const issueGroups =
-    trigger?.kind === "issue" && input.issueCatalog
-      ? groupIssueOptions(input.issueCatalog, trigger.query).filter(
-          (group) => !isFiltered || input.filter.has(group.id),
-        )
-      : [];
-  const groups = { slashGroups, modelGroups, issueGroups };
+  const { trigger, slashGroups, modelGroups, issueGroups } = input;
+  const { collapsedSlashGroups, collapsedModelGroups, collapsedIssueGroups } = input;
 
   // Options, error, and emptiness follow the trigger kind; collapsed groups hide their options.
   switch (trigger?.kind) {
@@ -244,7 +230,6 @@ function paletteView(input: PaletteViewInput): PaletteView {
       const isLoading = input.isMentionLoading && activeOptions.length === 0;
 
       return {
-        ...groups,
         activeOptions,
         paletteError: input.mentionError,
         isLoading,
@@ -260,7 +245,6 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: undefined,
         isLoading: false,
@@ -271,16 +255,14 @@ function paletteView(input: PaletteViewInput): PaletteView {
       const activeOptions = issueGroups.flatMap((group) =>
         collapsedIssueGroups.has(group.id) ? [] : group.options,
       );
-      const paletteError = input.issueError ?? input.issueCatalog?.warning;
+      const paletteError = input.issueError ?? input.issueWarning;
       const isLoading = input.isIssueLoading && issueGroups.length === 0;
 
       return {
-        ...groups,
         activeOptions,
         paletteError,
         isLoading,
-        hasPaletteContent:
-          issueGroups.length > 0 || isFiltered || isLoading || paletteError !== undefined,
+        hasPaletteContent: issueGroups.length > 0 || isLoading || paletteError !== undefined,
       };
     }
     case "model": {
@@ -289,12 +271,10 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: input.modelError,
         isLoading: false,
-        // A filter that leaves no row keeps the palette open, so it can be turned off again.
-        hasPaletteContent: modelGroups.length > 0 || isFiltered || input.modelError !== undefined,
+        hasPaletteContent: modelGroups.length > 0 || input.modelError !== undefined,
       };
     }
     default: {
@@ -303,11 +283,10 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: undefined,
         isLoading: false,
-        hasPaletteContent: slashGroups.length > 0 || (trigger !== undefined && isFiltered),
+        hasPaletteContent: slashGroups.length > 0,
       };
     }
   }
@@ -412,27 +391,41 @@ export function useCompletionPalette(
   const issueCatalog =
     issues.value ?? (issues.previous?.warning === undefined ? issues.previous : undefined);
 
-  // The categories come from the whole list, so the icons stay while the user types.
-  const categories =
+  // Group everything the typed text matches. Groups exist only for the trigger kind that owns them.
+  const matchedSlash =
+    trigger?.kind === "slash"
+      ? groupSlashCommands(
+          offeredCommands.filter((command) =>
+            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
+          ),
+        )
+      : [];
+  const matchedModels =
+    trigger?.kind === "model" ? groupModelOptions(allModels, trigger.query) : [];
+  const matchedIssues =
+    trigger?.kind === "issue" && issueCatalog ? groupIssueOptions(issueCatalog, trigger.query) : [];
+
+  // Only categories with a match have an icon. They keep the order of the whole list, so typing
+  // does not shuffle them.
+  const matchedIds = new Set<string>([
+    ...matchedSlash.map((group) => group.source),
+    ...matchedModels.map((group) => group.provider),
+    ...matchedIssues.map((group) => group.id),
+  ]);
+  const categories = (
     trigger?.kind === "model"
       ? modelCategories(allModels)
       : trigger?.kind === "issue" && issueCatalog
         ? issueCategories(issueCatalog)
-        : slashCategories(offeredCommands);
+        : slashCategories(offeredCommands)
+  ).filter(({ id }) => matchedIds.has(id));
 
-  // A choice counts only while its icon shows, because a list that loads again can drop a category
-  // and the user could not turn it off.
+  // A choice counts only while its icon shows, because the user could not turn it off otherwise.
   const filter = new Set(categories.map(({ id }) => id).filter((id) => pickedCategories.has(id)));
-  const slashOptions =
-    trigger?.kind === "slash"
-      ? offeredCommands.filter(
-          (command) =>
-            (filter.size === 0 || filter.has(command.source)) &&
-            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
-        )
-      : [];
-  const modelOptions =
-    filter.size === 0 ? allModels : allModels.filter((model) => filter.has(model.provider));
+  const isShown = (id: string) => filter.size === 0 || filter.has(id);
+  const slashGroups = matchedSlash.filter((group) => isShown(group.source));
+  const modelGroups = matchedModels.filter((group) => isShown(group.provider));
+  const issueGroups = matchedIssues.filter((group) => isShown(group.id));
 
   useEffect(() => {
     setSelectedIndex(undefined);
@@ -491,20 +484,12 @@ export function useCompletionPalette(
     [inputRef, trigger],
   );
 
-  const {
+  const { activeOptions, paletteError, isLoading, hasPaletteContent } = paletteView({
+    trigger,
     slashGroups,
     modelGroups,
     issueGroups,
-    activeOptions,
-    paletteError,
-    isLoading,
-    hasPaletteContent,
-  } = paletteView({
-    trigger,
-    slashOptions,
-    modelOptions,
-    filter,
-    issueCatalog,
+    issueWarning: issueCatalog?.warning,
     mentionOptions,
     workspaceFolders,
     availableCommands,
@@ -621,16 +606,9 @@ export function useCompletionPalette(
         }
       }
 
-      // With every match filtered out, Enter must not send the unfinished search as a message.
-      if (trigger && filter.size > 0 && (event.key === "Tab" || event.key === "Enter")) {
-        event.preventDefault();
-
-        return true;
-      }
-
       return false;
     },
-    [activeOptions, filter, pickModel, pickOption, selectedClamped, text, trigger],
+    [activeOptions, pickModel, pickOption, selectedClamped, text, trigger],
   );
 
   return {

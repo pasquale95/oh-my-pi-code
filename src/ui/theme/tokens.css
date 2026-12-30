@@ -100,6 +100,9 @@
   --omp-icon-column: 24px;
   --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
 
+  /* Both model lists, in the picker and after `$`, show the same number of rows. */
+  --omp-model-list-height: min(240px, 36vh);
+
   --omp-tool-font-size: 11.5px;
   --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);
 

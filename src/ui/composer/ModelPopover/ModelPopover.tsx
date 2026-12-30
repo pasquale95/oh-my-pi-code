@@ -35,31 +35,6 @@ interface FlatRow {
 }
 
 /**
- * Derives the popover's grouped rows and flat display order from the shared
- * provider grouping.
- *
- * @param models the narrowed catalog
- * @param query the search text
- * @returns provider-grouped rows and their displayed flat order
- */
-function groupModels(
-  models: readonly ModelSummary[],
-  query: string,
-): {
-  groups: readonly { provider: string; models: readonly ModelSummary[] }[];
-  flat: readonly FlatRow[];
-} {
-  const groups = groupModelsByProvider(models, query);
-
-  return {
-    groups,
-    flat: groups.flatMap((group) =>
-      group.models.map((model) => ({ provider: group.provider, model })),
-    ),
-  };
-}
-
-/**
  * Names a provider the way its group header and its filter button show it.
  *
  * @param provider the provider id omp reports
@@ -107,6 +82,7 @@ function ProviderGlyph({ provider }: { provider: string }): ReactNode {
  *
  * A column of provider icons on the left filters the list: a click turns a
  * provider on or off, several can be on, and with none on every model shows.
+ * Only providers with a match for the search have an icon.
  *
  * It opens with the current model highlighted. The slider at the foot sets the
  * thinking level of the highlighted model: at once when that is the current
@@ -146,8 +122,8 @@ export function ModelPopover({
   // The row the arrow keys moved to; until then the default row is highlighted.
   const [selected, setSelected] = useState<number>();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  // The providers whose models show; empty means all of them.
-  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set());
+  // The providers the user turned on.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [listHeight, setListHeight] = useState<number>();
   const { ref, close } = usePopover<HTMLDivElement>(onClose, takeFocus);
   const stepRef = useRef<((delta: number) => void) | null>(null);
@@ -182,21 +158,36 @@ export function ModelPopover({
     }
   }, [models]);
 
-  const providers = useMemo(
-    () => [...new Set((models ?? []).map((model) => model.provider))],
-    [models],
-  );
-  const { groups, flat } = useMemo(() => {
-    const shown = (models ?? []).filter((model) => filter.size === 0 || filter.has(model.provider));
+  // Only providers with a match have an icon, in catalog order, so typing does not shuffle them.
+  const matches = useMemo(() => groupModelsByProvider(models ?? [], query), [models, query]);
+  const providers = useMemo(() => {
+    const matched = new Set(matches.map((group) => group.provider));
 
-    return groupModels(shown, query);
-  }, [models, filter, query]);
+    return [...new Set((models ?? []).map((model) => model.provider))].filter((provider) =>
+      matched.has(provider),
+    );
+  }, [models, matches]);
+
+  // A choice counts only while its icon shows, because the user could not turn it off otherwise.
+  const filter = useMemo(
+    () => new Set(providers.filter((provider) => picked.has(provider))),
+    [providers, picked],
+  );
+  const groups = useMemo(
+    () => matches.filter((group) => filter.size === 0 || filter.has(group.provider)),
+    [matches, filter],
+  );
 
   // Collapsed groups hide their model rows everywhere: render, keyboard
   // navigation, and Enter/Tab pick all read from the visible list only.
   const visibleFlat = useMemo(
-    () => flat.filter((row) => !collapsed.has(row.provider)),
-    [flat, collapsed],
+    () =>
+      groups.flatMap((group): readonly FlatRow[] =>
+        collapsed.has(group.provider)
+          ? []
+          : group.models.map((model) => ({ provider: group.provider, model })),
+      ),
+    [groups, collapsed],
   );
   const active = sessionState?.model;
 
@@ -254,7 +245,7 @@ export function ModelPopover({
           }))}
           selected={filter}
           onToggle={(provider) => {
-            setFilter((prev) => toggled(prev, provider));
+            setPicked((prev) => toggled(prev, provider));
             setSelected(undefined);
           }}
         />
@@ -315,7 +306,7 @@ export function ModelPopover({
               <div className="omp-popover-empty" role="status">
                 {l10n.t("Loading models…")}
               </div>
-            ) : flat.length === 0 ? (
+            ) : groups.length === 0 ? (
               <div className="omp-popover-empty" role="status">
                 {l10n.t("No models match “{0}”", query)}
               </div>

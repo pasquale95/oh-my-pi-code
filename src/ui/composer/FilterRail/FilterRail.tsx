@@ -18,13 +18,14 @@ interface RailFilter {
 /**
  * A column of icons that filters the grouped list next to it. A click turns a
  * group on or off, several can be on, and with none on the whole list shows.
- * A list with one group has the column too, so all lists look the same.
+ * A list with one group has the column too, so all lists look the same, and
+ * without any icon the column keeps its place, so nothing next to it moves.
  *
  * @param label accessible name of the column
  * @param filters the groups to choose from
  * @param selected ids of the groups that are on
  * @param onToggle called with the id of the clicked group
- * @returns the column, or null for a list without groups
+ * @returns the column
  */
 export function FilterRail({
   label,
@@ -37,10 +38,6 @@ export function FilterRail({
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }): ReactNode {
-  if (filters.length === 0) {
-    return null;
-  }
-
   return (
     <div className="omp-filter-rail" role="group" aria-label={label}>
       {filters.map(({ id, name, title, icon }) => (

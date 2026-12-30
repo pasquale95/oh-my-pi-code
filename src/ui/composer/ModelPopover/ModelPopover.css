@@ -78,11 +78,9 @@ body:not(.vscode-high-contrast, .vscode-high-contrast-light) .omp-popover-search
 
 .omp-model-popover-list {
   min-height: 2em;
-  max-height: min(45vh, 420px);
+  max-height: var(--omp-model-list-height);
+  margin-top: var(--omp-s2);
   overflow-y: auto;
-  padding-top: var(--omp-s2);
-  /* Rows scrolled into view keep the same inset as the list's padding. */
-  scroll-padding-top: var(--omp-s2);
 }
 
 .omp-popover-group {

@@ -150,6 +150,12 @@ describe("ModelPopover", () => {
     const input = screen.getByRole("combobox");
     fireEvent.change(input, { target: { value: "one" } });
     expect(names()).toEqual(["Omega One", "Extra One"]);
+
+    // Only providers with a match keep their icon, and a hidden one does not filter.
+    fireEvent.change(input, { target: { value: "alpha" } });
+    expect(screen.queryByRole("button", { name: "Show Openai models" })).toBeNull();
+    expect(icon("Anthropic").getAttribute("aria-pressed")).toBe("false");
+    expect(names()).toEqual(["Alpha One"]);
     fireEvent.change(input, { target: { value: "" } });
 
     // A second click turns a provider off; with none on, all models are back.
