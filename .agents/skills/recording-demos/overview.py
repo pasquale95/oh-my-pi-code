@@ -15,7 +15,8 @@ OUT = "/Users/Shared/omp-demo/out"
 COMPOSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "compose.py")
 FADE, SIZE, INK = 0.4, (1760, 1200), "#1a1033"
 
-# Each moment: the take, its caption, and the seconds to keep of the clip without zoom.
+# Each moment: the take, its caption, and the seconds to keep of the clip without zoom. The seconds were
+# chosen by eye and fit one take only, so choose them again after a retake.
 MOMENTS = [
     ("editor-context", "Fix the code you select", [(1.0, 3.2), (8.6, 10.2), (12.8, 15.0)]),
     ("plan-mode", "Review the plan before any edit", [(10.8, 16.6)]),

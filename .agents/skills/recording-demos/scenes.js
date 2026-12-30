@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+// Examples: how each clip was made, in the UI of its day. Copy from them, and check every label,
+// selector and position against the current UI before you record.
+//
 // One entry for each clip, named like its video. recorder.js runs `play` next to the page, so a scene
 // uses only the helpers it receives. Positions are CSS pixels in the 800 x 520 window.
 
