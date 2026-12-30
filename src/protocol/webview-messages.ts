@@ -3,7 +3,7 @@
 
 import type { ImageContent } from "@oh-my-pi/pi-wire";
 import type { HostDelta, HostSnapshot, PendingForm, PendingFormPayload } from "./host-state";
-import type { ContextCategoryBreakdown } from "./omp";
+import type { ContextCategoryBreakdown, ModelPickerRole } from "./omp";
 import type { ThinkingLevelSetting } from "./thinking";
 /**
  * One piece of editor context pushed from a command (`omp.addFileToChat`/
@@ -854,6 +854,8 @@ export interface ModelSummary {
   };
   // Supported thinking effort values, from least to most intensive.
   readonly thinkingEfforts?: readonly string[];
+  // Roles omp gives the model, built-in ones first; absent when it holds none.
+  readonly roles?: readonly ModelPickerRole[];
 }
 
 /**

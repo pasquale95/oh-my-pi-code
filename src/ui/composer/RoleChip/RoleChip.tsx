@@ -11,18 +11,33 @@ import { rolePresentation } from "../helpers/model-roles";
  * built-in role has its own colour; hovering explains the role.
  *
  * @param role the role id omp reported
+ * @param label shorter text to show instead, such as omp's own tag for the role
+ * @param isAuto whether omp chose the model because the role has none set, drawn with a dashed line
  * @returns the role chip
  */
-export function RoleChip({ role }: { role: string }): ReactNode {
+export function RoleChip({
+  role,
+  label,
+  isAuto = false,
+}: {
+  role: string;
+  label?: string;
+  isAuto?: boolean;
+}): ReactNode {
   const { name, description, builtIn } = rolePresentation(role);
 
   return (
     <span
       className="omp-agent-chip omp-role-chip"
       data-role={role}
-      title={l10n.t("{0} role: {1}", name, description)}
+      data-auto={isAuto}
+      title={
+        isAuto
+          ? l10n.t("{0} role: {1} omp chose this model, because none is set.", name, description)
+          : l10n.t("{0} role: {1}", name, description)
+      }
     >
-      {builtIn ? `${name} (${role})` : name}
+      {label ?? (builtIn ? `${name} (${role})` : name)}
     </span>
   );
 }

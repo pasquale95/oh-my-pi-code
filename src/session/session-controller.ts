@@ -45,17 +45,21 @@ import { TranscriptStore } from "./transcript-store";
  * provider-routing internals.
  *
  * @param model the catalog model to narrow
+ * @param roles the roles the model holds, if any
  * @returns the protocol model summary
  */
-function toModelSummary(model: {
-  id: string;
-  name: string;
-  provider: string;
-  contextWindow: number | null;
-  reasoning: boolean;
-  cost: { input: number; output: number };
-  thinking?: { efforts: readonly string[] };
-}): ModelSummary {
+function toModelSummary(
+  model: {
+    id: string;
+    name: string;
+    provider: string;
+    contextWindow: number | null;
+    reasoning: boolean;
+    cost: { input: number; output: number };
+    thinking?: { efforts: readonly string[] };
+  },
+  roles: ModelSummary["roles"],
+): ModelSummary {
   return {
     id: model.id,
     name: model.name,
@@ -64,6 +68,7 @@ function toModelSummary(model: {
     reasoning: model.reasoning,
     cost: { input: model.cost.input, output: model.cost.output },
     thinkingEfforts: model.thinking?.efforts,
+    roles,
   };
 }
 
@@ -1123,11 +1128,24 @@ export class SessionController implements Disposable {
 
         return;
       case "requestModels": {
-        const models = await this.getAvailableModels();
+        // Roles only decorate the list, so the models still arrive when omp cannot name them.
+        const [models, rows] = await Promise.all([
+          this.getAvailableModels(),
+          this.#commands.getModelRoles().catch((error: unknown) => {
+            this.logger.warn(`Could not read the model roles: ${errorMessage(error)}`);
+
+            return [];
+          }),
+        ]);
+
+        // Several providers can serve the same model id, so both name a model.
+        const roles = new Map(rows.map((row) => [`${row.provider}/${row.id}`, row.roles]));
         this.#emitOutbound({
           kind: "modelResults",
           requestId: intent.requestId,
-          models: models.map(toModelSummary),
+          models: models.map((model) =>
+            toModelSummary(model, roles.get(`${model.provider}/${model.id}`)),
+          ),
         });
 
         return;

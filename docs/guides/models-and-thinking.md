@@ -15,6 +15,8 @@ The controls below the message box let you choose which model answers and how mu
 The model and thinking controls sit in the dock below the message box and apply to the focused pane. If no models appear, [set up a model in omp](../reference/troubleshooting.md#sign-in-and-models).
 
 - To switch models, click the model control, run **Pick Model** from the Command Palette, or type ++dollar++ or `/switch` in the message box.
+- In the model list, click a provider's icon on the left to see only its models. You can turn on several; click an icon again to turn it off. With none on, all models show.
+- The labels next to a model, such as **default** or **slow**, are the omp roles it holds. A dashed label means that omp chose the model itself, because none is set for that role. Point at a label to see what the role is for.
 - To set the thinking level, click the thinking control or run **Pick Thinking Level**, then move the slider. Higher levels can improve reasoning, but take longer and cost more. The slider offers only the levels the model supports.
 - Turn on **Auto** to let omp pick a level for each message. Choosing a level yourself turns Auto off.
 - Press ++shift+tab++ in the message box to cycle through **Off** (when the model can turn thinking off), **Auto** and the model's thinking levels, in the same order as in the omp terminal, without moving focus out of the input.

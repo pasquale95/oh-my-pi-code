@@ -3,7 +3,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { useRef, useState } from "react";
 import { draftOf, typeDraft } from "../../../../test/message-input";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
@@ -13,6 +13,20 @@ import { CompletionPalette } from "../CompletionPalette/CompletionPalette";
 import { MessageInput } from "../MessageInput/MessageInput";
 import type { MessageInputHandle } from "../helpers/message-editor";
 import { useCompletionPalette } from "./use-completion-palette";
+
+// Under reduced motion a closed palette leaves at once, so no outgoing copy shows its old rows.
+const { matchMedia } = window;
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    ...matchMedia(query),
+    matches: query.includes("reduce"),
+    addEventListener() {},
+    removeEventListener() {},
+  })) as typeof matchMedia;
+});
+afterAll(() => {
+  window.matchMedia = matchMedia;
+});
 
 function fakeStore(
   overrides: Partial<{

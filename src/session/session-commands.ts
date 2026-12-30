@@ -526,6 +526,21 @@ export class SessionCommands {
   }
 
   /**
+   * Reads which models hold a role, such as `default` or `slow`.
+   *
+   * @returns every model omp's own picker lists, with the roles it holds
+   */
+  async getModelRoles(): Promise<ResponseDataFor<"get_model_picker">["rows"]> {
+    // omp returns only the first rows unless told otherwise, and a role can sit on any model.
+    const data = await this.client.send({
+      type: "get_model_picker",
+      limit: Number.MAX_SAFE_INTEGER,
+    });
+
+    return data.rows;
+  }
+
+  /**
    * Sets the model for the current session and re-reads the resulting state.
    *
    * @param provider the provider id

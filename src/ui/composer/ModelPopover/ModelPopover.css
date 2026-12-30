@@ -3,13 +3,90 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* Model picker: search on top, scrollable grouped list below. */
+/* Model picker: provider icons on the left; search on top of a scrollable grouped list. */
 .omp-model-popover {
   left: 0;
   right: 0;
   max-width: 100%;
   display: flex;
+  gap: var(--omp-s2);
+}
+
+.omp-model-main {
+  display: flex;
+  flex: 1 1 0;
   flex-direction: column;
+  min-width: 0;
+}
+
+/* Many providers scroll on their own and never make the picker taller than its list can be. */
+.omp-model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--omp-s1);
+  max-height: min(45vh, 420px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* The line sits on the list's side, which is as tall as the whole picker. */
+.omp-model-rail + .omp-model-main {
+  padding-left: var(--omp-s2);
+  border-left: 1px solid var(--omp-border);
+}
+
+.omp-model-rail-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.omp-model-rail-button:focus-visible {
+  outline-offset: -1px;
+}
+
+.omp-model-rail-button:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-model-rail-button[aria-pressed="true"] {
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+/* While a filter is on, the providers it leaves out step back. */
+.omp-model-rail:has([aria-pressed="true"]) [aria-pressed="false"]:not(:hover, :focus-visible) {
+  opacity: 0.5;
+}
+
+/* The roles follow the name, and go under it when the row is too narrow. */
+.omp-model-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--omp-s1);
+  min-width: 0;
+}
+
+.omp-model-name .omp-popover-label {
+  flex: 0 1 auto;
+}
+
+.omp-model-name .omp-role-chip {
+  height: 18px;
+  line-height: 16px;
 }
 
 .omp-popover-search {
@@ -27,6 +104,12 @@
 .omp-popover-search:focus-visible {
   outline: 1px solid var(--omp-focus-border);
   outline-offset: -1px;
+}
+
+/* A search box takes the focus as its popup opens, and the caret shows it, so it has no frame.
+   High contrast themes keep one. */
+body:not(.vscode-high-contrast, .vscode-high-contrast-light) .omp-popover-search:focus {
+  outline: none;
 }
 
 .omp-model-popover-list {

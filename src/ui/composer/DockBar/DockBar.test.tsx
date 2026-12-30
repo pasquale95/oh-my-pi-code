@@ -854,8 +854,8 @@ describe("DockBar", () => {
     await screen.findAllByRole("option"); // wait for the catalog fetch
 
     const before = screen.getAllByRole("option").length;
-    const head = screen.getByRole("button", { name: /OpenAI/i });
-    expect(head.getAttribute("aria-expanded")).toBe("true");
+    // The provider's filter icon carries its name too; only the group header opens and closes.
+    const head = screen.getByRole("button", { name: /OpenAI/i, expanded: true });
     fireEvent.click(head);
     expect(head.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getAllByRole("option").length).toBeLessThan(before);

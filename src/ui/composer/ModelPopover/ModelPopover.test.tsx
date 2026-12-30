@@ -127,6 +127,77 @@ describe("ModelPopover", () => {
     ]);
   });
 
+  test("provider icons filter the list, add up, and show every model again when all are off", async () => {
+    const store = fakeStore([
+      model("a1", "Alpha One", "anthropic"),
+      model("o1", "Omega One", "openai"),
+      model("o2", "Omega Two", "openai"),
+      model("x1", "Extra One", "custom"),
+    ]);
+    render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+    await act(async () => {});
+    const names = () => screen.getAllByRole("option").map((row) => row.textContent);
+    const icon = (name: string) => screen.getByRole("button", { name: `Show ${name} models` });
+
+    // One provider, then a second one next to it.
+    fireEvent.click(icon("Openai"));
+    expect(names()).toEqual(["Omega One", "Omega Two"]);
+    expect(icon("Openai").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(icon("Custom"));
+    expect(names()).toEqual(["Omega One", "Omega Two", "Extra One"]);
+
+    // The search narrows the filtered list, and Enter picks from what is left.
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "one" } });
+    expect(names()).toEqual(["Omega One", "Extra One"]);
+    fireEvent.change(input, { target: { value: "" } });
+
+    // A second click turns a provider off; with none on, all models are back.
+    fireEvent.click(icon("Openai"));
+    expect(names()).toEqual(["Extra One"]);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "custom", modelId: "x1" }]);
+    fireEvent.click(icon("Custom"));
+    expect(names()).toHaveLength(4);
+  });
+
+  test("a single provider needs no icons to filter by", async () => {
+    render(
+      <ModelPopover
+        sessionState={undefined}
+        store={fakeStore(MODELS) as never}
+        onClose={() => {}}
+      />,
+    );
+    await act(async () => {});
+
+    expect(screen.queryByRole("group", { name: "Filter by provider" })).toBeNull();
+  });
+
+  test("shows omp's roles next to the model that holds them, also when it chose them itself", async () => {
+    // Two providers serve the same model id, and only one of them holds roles.
+    const store = fakeStore([
+      model("m1", "Model 1", "anthropic"),
+      {
+        ...model("m1", "Model 1", "openai"),
+        roles: [
+          { role: "default", label: "default" },
+          { role: "slow", label: "slow", auto: true },
+        ],
+      },
+    ]);
+    render(<ModelPopover sessionState={undefined} store={store as never} onClose={() => {}} />);
+    await act(async () => {});
+
+    const [plain, held] = screen.getAllByRole("option");
+    expect(plain!.querySelector(".omp-role-chip")).toBeNull();
+    const chips = [...held!.querySelectorAll<HTMLElement>(".omp-role-chip")];
+    expect(chips.map((chip) => [chip.textContent, chip.dataset.auto])).toEqual([
+      ["default", "false"],
+      ["slow", "true"],
+    ]);
+  });
+
   test("Enter that accepts an IME candidate does not pick a model, and Escape does not close", async () => {
     // Render a picker with one model and track closing.
     const store = fakeStore([model("m1", "Model 1", "anthropic")]);

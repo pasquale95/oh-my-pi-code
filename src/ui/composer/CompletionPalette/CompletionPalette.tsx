@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
+import { slideOutRef } from "../../helpers/motion";
 import { CompletionPaletteGroup } from "../CompletionPaletteGroup/CompletionPaletteGroup";
 import { CompletionPaletteOption } from "../CompletionPaletteOption/CompletionPaletteOption";
 import { paletteReplacement, slashCommandIcon, type PaletteOption } from "../helpers/palette-items";
@@ -46,6 +47,18 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
     pickOption,
     pickModel,
   } = palette;
+  const rootRef = useCallback(
+    (root: HTMLDivElement | null) => {
+      paletteRef.current = root;
+      const slideOut = slideOutRef(root);
+
+      return () => {
+        paletteRef.current = null;
+        slideOut?.();
+      };
+    },
+    [paletteRef],
+  );
   if (!trigger || !hasPaletteContent) {
     return null;
   }
@@ -67,7 +80,7 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
   );
 
   return (
-    <div className="omp-palette" role="listbox" ref={paletteRef}>
+    <div className="omp-palette" role="listbox" ref={rootRef}>
       {paletteError ? (
         <div className="omp-popover-empty">{paletteError}</div>
       ) : isLoading ? (

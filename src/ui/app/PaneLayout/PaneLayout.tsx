@@ -12,15 +12,12 @@ import {
 import { paneConversationIds } from "../../../protocol/pane-tree";
 import type { Pane, Tab } from "../../../protocol/webview-messages";
 import type { WebviewSettings } from "../../ConversationView";
+import { MOTION_MARGIN_MS, MOTION_MS, prefersReducedMotion } from "../../helpers/motion";
 import type { ConversationStores } from "../../state/conversation-stores";
 import type { HostStore } from "../../state/store";
 import { closingGeometry, paneGeometry } from "../helpers/pane-geometry";
 import { PaneDivider } from "../PaneDivider/PaneDivider";
 import { PaneLeaf } from "../PaneLeaf/PaneLeaf";
-
-// How long panes move when one opens or closes, and the spare time that lets the last frame show.
-const MOTION_MS = 280;
-const MOTION_MARGIN_MS = 50;
 
 /** Panes on their way to their new places after one opened or closed. */
 interface PaneMotion {
@@ -79,8 +76,7 @@ export function PaneLayout({
     if (before.join() !== after.join()) {
       const isClose = after.length < before.length && after.every((id) => before.includes(id));
       const isOpen = after.length > before.length && before.every((id) => after.includes(id));
-      const moves =
-        (isClose || isOpen) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const moves = (isClose || isOpen) && !prefersReducedMotion();
       setMotion(moves ? { kind: isClose ? "close" : "open", from: seenRoot } : undefined);
       // A ratio from an unfinished drag no longer fits the new tree.
       setOverride(undefined);

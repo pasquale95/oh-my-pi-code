@@ -11,7 +11,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Changed
 
 - The `@` and `#` lists open at once: they show the files, issues and pull requests from the last time while they look for new ones, or a loading line the first time. Finding files is also much faster in projects with a large `node_modules` folder.
-- Popups slide in from the control that opens them: up from the message box and down from the header. They appear without motion when your system asks for reduced motion.
+- Popups slide out from under the control that opens them and back when they close, with the same motion as a pane: up from the message box and down from the header. Nothing slides when your system asks for reduced motion.
+- The model picker has a column with the icons of your providers: click one or more to see only their models, and click again to turn them off. Next to each model you now see the omp roles it holds, such as **default** or **slow**; a dashed label means omp chose the model itself.
+- The search boxes of the model picker, the session list and the session tree no longer have a frame around them.
+- The hint in the empty message box now also names `#` for issues. When tips are off, the start page shows the same four characters, `@`, `#`, `/` and `$`, in place of the shortcut that adds the selection.
 
 ### Fixed
 

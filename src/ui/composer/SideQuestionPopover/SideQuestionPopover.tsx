@@ -7,6 +7,7 @@ import { isCommandPrompt, splitInject } from "../../../protocol/btw-inject";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { BtwTopic, BtwTurn, ToolResultMessage } from "../../../protocol/omp";
 import { Icon } from "../../components/Icon/Icon";
+import { slideOutRef } from "../../helpers/motion";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
 import { ActivityIndicator } from "../../transcript/ActivityIndicator/ActivityIndicator";
@@ -180,6 +181,7 @@ export function SideQuestionPopover({
 
   return (
     <div
+      ref={slideOutRef}
       className="omp-popover omp-side-question-popover"
       role="dialog"
       aria-label={l10n.t("Side question")}
