@@ -3,19 +3,23 @@
 
 import * as l10n from "@vscode/l10n";
 import { useEffect, useState, type ReactNode } from "react";
-import type { CompactionBoundaries, ContextCategoryUsage } from "../../../protocol/omp";
+import type {
+  CompactionBoundaries,
+  ContextCategoryBreakdown,
+  ContextCategoryUsage,
+} from "../../../protocol/omp";
 import { formatTokens } from "../../helpers/format";
 import type { HostStore } from "../../state/store";
 import type { ContextUsage } from "../ContextMeter/ContextMeter";
 import { isContextHot } from "../helpers/compaction-marks";
 
 /**
- * What loading the categories has led to so far; empty until the first reply.
+ * What loading the breakdown has led to so far; empty until the first reply.
  */
-interface CategoriesResult {
-  // Every category omp reported, in display order.
-  readonly categories?: readonly ContextCategoryUsage[];
-  // Whether omp could not supply them.
+interface BreakdownResult {
+  // The window, its used tokens and every category, as omp reported them together.
+  readonly breakdown?: ContextCategoryBreakdown;
+  // Whether omp could not supply it.
   readonly hasFailed?: boolean;
 }
 
@@ -70,24 +74,25 @@ function formatShare(tokens: number, contextWindow: number): string {
 }
 
 /**
- * Loads what fills the main session's context window, and loads it again when
- * the usage changes while it is on screen.
+ * Loads what fills the main session's context window, and loads it again each
+ * time omp reports the session's usage while it is on screen. A model switch is
+ * such a report too, also when the token count stays the same.
  *
  * @param store used to ask the host; absent for a subagent, which omp has no breakdown for
- * @param tokens the tokens in use, whose change makes the loaded categories outdated
- * @returns the categories once loaded, and whether loading them failed
+ * @param usage the reported usage, a new object with each report
+ * @returns the breakdown once loaded, and whether loading it failed
  */
-function useCategories(store: HostStore | undefined, tokens: number): CategoriesResult {
-  const [result, setResult] = useState<CategoriesResult>({});
+function useBreakdown(store: HostStore | undefined, usage: ContextUsage): BreakdownResult {
+  const [result, setResult] = useState<BreakdownResult>({});
 
-  // The last categories stay until the new ones arrive; a reply for older usage is dropped.
+  // The last breakdown stays until the new one arrives; a reply to an older request is dropped.
   useEffect(() => {
     let active = true;
     store
       ?.requestContextBreakdown()
-      .then((categories) => {
+      .then((breakdown) => {
         if (active) {
-          setResult({ categories });
+          setResult({ breakdown });
         }
       })
       .catch(() => {
@@ -99,7 +104,7 @@ function useCategories(store: HostStore | undefined, tokens: number): Categories
     return () => {
       active = false;
     };
-  }, [store, tokens]);
+  }, [store, usage]);
 
   return result;
 }
@@ -112,7 +117,7 @@ function useCategories(store: HostStore | undefined, tokens: number): Categories
  * @param props the breakdown inputs
  * @param props.usage the live context usage
  * @param props.marks where omp compacts, when it does so on its own
- * @param props.store loads the categories; absent for a subagent, whose bar has one color
+ * @param props.store loads the breakdown; absent for a subagent, whose bar has one color
  * @returns the figures, the bar and its list
  */
 export function ContextBreakdown({
@@ -124,26 +129,36 @@ export function ContextBreakdown({
   marks: CompactionBoundaries | undefined;
   store: HostStore | undefined;
 }): ReactNode {
-  const { categories, hasFailed } = useCategories(store, usage.tokens);
+  const { breakdown, hasFailed } = useBreakdown(store, usage);
   const [pointed, setPointed] = useState<string>();
-  const { tokens, contextWindow } = usage;
+
+  // A breakdown brings its own token count, which is newer than the reported one during a turn, so
+  // the figures and the rows always add up. One for another window belongs to the previous model.
+  const { contextWindow } = usage;
+  const loaded = breakdown?.contextWindow === contextWindow ? breakdown : undefined;
+  const tokens = loaded?.usedTokens ?? usage.tokens;
 
   // Without a window there is nothing to take a share of.
   if (!contextWindow) {
     return (
-      <p className="omp-context-headline">
-        <strong>{formatTokens(tokens)}</strong>
-      </p>
+      <div className="omp-context-breakdown">
+        <p className="omp-context-headline">
+          <strong>{formatTokens(tokens)}</strong>
+        </p>
+      </div>
     );
   }
 
-  // The parts add up to the window: past the threshold, the used tokens eat into the buffer.
-  const threshold = marks ? (contextWindow * marks.thresholdPercent) / 100 : contextWindow;
+  // The parts are whole tokens that add up to the window: past the threshold, the used tokens eat
+  // into the buffer.
+  const threshold = marks
+    ? Math.round((contextWindow * marks.thresholdPercent) / 100)
+    : contextWindow;
   const buffer = Math.max(0, contextWindow - Math.max(threshold, tokens));
   const free = Math.max(0, contextWindow - tokens - buffer);
 
   // Say how much room is left before omp steps in, or in the window when it never does.
-  const percent = Math.max(0, Math.min(100, usage.percent));
+  const percent = Math.max(0, Math.min(100, (tokens / contextWindow) * 100));
   const compactsAt = Math.round(marks?.thresholdPercent ?? 100);
   const room = !marks
     ? l10n.t("{0} free", formatTokens(free))
@@ -152,7 +167,7 @@ export function ContextBreakdown({
       : l10n.t("Past auto-compaction at {0}%", compactsAt);
 
   // Empty categories have no part in the bar and no row.
-  const used = (categories ?? [])
+  const used = (loaded?.categories ?? [])
     .filter((category) => category.tokens > 0)
     .map((category) => ({
       id: category.id as string,
@@ -170,7 +185,6 @@ export function ContextBreakdown({
       className="omp-context-breakdown"
       data-hot={isContextHot(percent, marks)}
       data-pointing={pointed !== undefined}
-      onPointerLeave={() => setPointed(undefined)}
     >
       <div className="omp-context-headline">
         <span>
@@ -180,17 +194,22 @@ export function ContextBreakdown({
         <span className="omp-context-room">{room}</span>
       </div>
 
-      <div className="omp-context-bar" aria-hidden>
+      <div className="omp-context-bar" aria-hidden onPointerLeave={() => setPointed(undefined)}>
         <div className="omp-context-bar-track">
+          <span className="omp-context-bar-free" onPointerEnter={() => setPointed(FREE)} />
           {marks ? (
             <span
               className="omp-context-bar-buffer"
               data-pointed={pointed === BUFFER}
-              style={{ left: `${marks.thresholdPercent}%` }}
+              style={{ left: `${Math.max(marks.thresholdPercent, percent)}%` }}
               onPointerEnter={() => setPointed(BUFFER)}
             />
           ) : null}
-          <span className="omp-context-bar-used" style={{ width: `${percent}%` }}>
+          <span
+            className="omp-context-bar-used"
+            style={{ width: `${percent}%` }}
+            onPointerEnter={() => setPointed(undefined)}
+          >
             {used.map((part) => (
               <span
                 key={part.id}
@@ -214,7 +233,7 @@ export function ContextBreakdown({
       {hasFailed ? (
         <div className="omp-popover-empty">{l10n.t("Couldn’t load the breakdown.")}</div>
       ) : null}
-      <ul className="omp-context-legend">
+      <ul className="omp-context-legend" onPointerLeave={() => setPointed(undefined)}>
         {parts.map((part) => (
           <li
             key={part.id}
@@ -224,7 +243,7 @@ export function ContextBreakdown({
           >
             <span className="omp-context-swatch" />
             <span className="omp-stat-label">{part.label}</span>
-            <span className="omp-stat-value">{formatTokens(Math.round(part.tokens))}</span>
+            <span className="omp-stat-value">{formatTokens(part.tokens)}</span>
             <span className="omp-context-share">{formatShare(part.tokens, contextWindow)}</span>
           </li>
         ))}

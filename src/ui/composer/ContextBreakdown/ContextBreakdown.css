@@ -122,13 +122,21 @@
   overflow: hidden;
 }
 
+/* Lies below the other parts, so it is under the pointer only where the window is free. */
+.omp-context-bar-free {
+  position: absolute;
+  inset: 0;
+}
+
 /* One color until the categories arrive, and for a subagent. */
 .omp-context-bar-used {
   position: absolute;
   inset: 0 auto 0 0;
   display: flex;
   background: var(--omp-accent-gradient);
-  transition: width 300ms ease-out;
+  transition:
+    width 300ms ease-out,
+    opacity 150ms ease-out;
 }
 
 .omp-context-breakdown[data-hot="true"] .omp-context-bar-used {
@@ -160,6 +168,7 @@
   border-radius: 1px;
   background: var(--omp-warning-fg);
   translate: -50% 0;
+  pointer-events: none;
 }
 
 /* The part under the pointer keeps its color while the rest of the bar steps back. */
@@ -169,7 +178,11 @@
 }
 
 .omp-context-breakdown[data-pointing="true"]
-  :is(.omp-context-bar-part, .omp-context-bar-buffer)[data-pointed="false"] {
+  :is(
+    .omp-context-bar-part[data-pointed="false"],
+    .omp-context-bar-buffer[data-pointed="false"],
+    .omp-context-bar-used:not(:has(.omp-context-bar-part))
+  ) {
   opacity: 0.25;
 }
 

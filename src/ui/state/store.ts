@@ -7,7 +7,7 @@ import type {
   PendingFormPayload,
   SubagentView,
 } from "../../protocol/host-state";
-import type { ContextCategoryUsage } from "../../protocol/omp";
+import type { ContextCategoryBreakdown } from "../../protocol/omp";
 import type {
   ContextChipPush,
   ConversationIntent,
@@ -565,9 +565,9 @@ export class HostStore {
   /**
    * Requests what fills the main session's context window.
    *
-   * @returns every category in display order
+   * @returns the window, its used tokens and every category in display order
    */
-  async requestContextBreakdown(): Promise<readonly ContextCategoryUsage[]> {
+  async requestContextBreakdown(): Promise<ContextCategoryBreakdown> {
     return this.requests.requestContextBreakdown();
   }
 

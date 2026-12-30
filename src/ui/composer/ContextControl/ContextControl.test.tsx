@@ -5,7 +5,11 @@ import { act, fireEvent, render } from "@testing-library/react";
 import { expect, test } from "bun:test";
 import { Profiler, useState } from "react";
 import { readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
-import type { CompactionBoundaries } from "../../../protocol/omp";
+import type {
+  CompactionBoundaries,
+  ContextCategoryBreakdown,
+  ContextCategoryUsage,
+} from "../../../protocol/omp";
 import type { ConversationIntent, ConversationMessage } from "../../../protocol/webview-messages";
 import { HostStore } from "../../state/store";
 import { ContextControl } from "./ContextControl";
@@ -15,6 +19,28 @@ const SNAPSHOT = readySnapshot({
     contextUsage: { tokens: 50000, contextWindow: 200000, percent: 25 },
   }),
 });
+
+/**
+ * Builds omp's reply for a window that these categories fill.
+ *
+ * @param contextWindow the size of the window in tokens
+ * @param categories the categories, whose tokens add up to the used ones
+ * @returns the breakdown
+ */
+function breakdownOf(
+  contextWindow: number,
+  categories: ContextCategoryUsage[],
+): ContextCategoryBreakdown {
+  const usedTokens = categories.reduce((sum, category) => sum + category.tokens, 0);
+
+  return {
+    contextWindow,
+    usedTokens,
+    autoCompactBufferTokens: 0,
+    freeTokens: contextWindow - usedTokens,
+    categories,
+  };
+}
 
 /**
  * Renders the control with its own open state, as the dock does.
@@ -191,7 +217,9 @@ test("a conversation opened behind the popover does not keep the last one's cate
       store.handleMessage({
         kind: "contextBreakdown",
         requestId: breakdownRequests().at(-1)!.requestId,
-        categories: [{ id: "system-prompt", label: "System Prompt", tokens: 50000 }],
+        breakdown: breakdownOf(200000, [
+          { id: "system-prompt", label: "System Prompt", tokens: 50000 },
+        ]),
       }),
     );
   act(() => store.handleMessage({ kind: "snapshot", state: SNAPSHOT }));
@@ -276,12 +304,12 @@ test("the popover breaks the window down by omp's categories and follows the usa
     store.handleMessage({
       kind: "contextBreakdown",
       requestId: breakdownRequests()[0]!.requestId,
-      categories: [
+      breakdown: breakdownOf(200000, [
         { id: "system-prompt", label: "System Prompt", tokens: 9900 },
         { id: "skills", label: "Skills", tokens: 0 },
         { id: "tool-output", label: "Tool Output", tokens: 40000 },
         { id: "future" as never, label: "Future Category", tokens: 100 },
-      ],
+      ]),
     }),
   );
   expect(rows()).toEqual([
@@ -297,9 +325,8 @@ test("the popover breaks the window down by omp's categories and follows the usa
   const pointed = view.container.querySelectorAll('.omp-context-bar-part[data-pointed="true"]');
   expect([...pointed].map((part) => (part as HTMLElement).style.flexGrow)).toEqual(["40000"]);
 
-  // New usage past the threshold asks again and leaves no room; a failed reply says so.
+  // New usage past the threshold asks again. The reply fails: the reported usage leaves no room.
   deliver(180000);
-  expect(view.getByText("Past auto-compaction at 85%")).toBeTruthy();
   expect(breakdownRequests()).toHaveLength(2);
   await act(async () =>
     store.handleMessage({
@@ -308,5 +335,112 @@ test("the popover breaks the window down by omp's categories and follows the usa
     }),
   );
   expect(view.getByText("Couldn’t load the breakdown.")).toBeTruthy();
+  expect(view.getByText("Past auto-compaction at 85%")).toBeTruthy();
   expect(rows()).toEqual(["Auto-compact buffer20K10.0%", "Free space00.0%"]);
+});
+
+test("the popover's figures and rows come from the same reply, also after a model switch", async () => {
+  // The popover is open on a session at 25% of its window.
+  const store = new HostStore();
+  const intents: ConversationIntent[] = [];
+  store.sendIntent = (intent) => intents.push(intent);
+  const breakdownRequests = () =>
+    intents.filter((intent) => intent.kind === "requestContextBreakdown");
+  const deliver = (contextWindow: number) =>
+    act(() =>
+      store.handleMessage({
+        kind: "snapshot",
+        state: readySnapshot({
+          sessionState: settledSession({
+            contextUsage: { tokens: 50000, contextWindow, percent: 5000000 / contextWindow },
+          }),
+        }),
+      }),
+    );
+  const answerLast = (contextWindow: number, tokens: number) =>
+    act(async () =>
+      store.handleMessage({
+        kind: "contextBreakdown",
+        requestId: breakdownRequests().at(-1)!.requestId,
+        breakdown: breakdownOf(contextWindow, [
+          { id: "tool-output", label: "Tool Output", tokens },
+        ]),
+      }),
+    );
+  deliver(200000);
+  const view = render(<Harness store={store} />);
+  fireEvent.click(view.getByRole("button"));
+  const rows = () => [...view.container.querySelectorAll("li")].map((row) => row.textContent);
+
+  // During a turn omp has counted more than the last reported state says.
+  await answerLast(200000, 80000);
+  expect(view.getByText("of 200K tokens · 40%")).toBeTruthy();
+  expect(view.getByText("120K free")).toBeTruthy();
+  expect(rows()).toEqual(["Tool output80K40.0%", "Free space120K60.0%"]);
+
+  // A model with a smaller window and the same count: the old rows go away until the reply.
+  deliver(100000);
+  expect(breakdownRequests()).toHaveLength(2);
+  expect(view.getByText("of 100K tokens · 50%")).toBeTruthy();
+  expect(rows()).toEqual(["Free space50K50.0%"]);
+  await answerLast(100000, 60000);
+  expect(view.getByText("of 100K tokens · 60%")).toBeTruthy();
+  expect(rows()).toEqual(["Tool output60K60.0%", "Free space40K40.0%"]);
+
+  // A model with the same window and count asks again too.
+  deliver(100000);
+  expect(breakdownRequests()).toHaveLength(3);
+});
+
+test("the room left before compaction is a whole number of tokens", async () => {
+  // The threshold of this window falls between two tokens, at 111,411.2.
+  const store = new HostStore();
+  store.sendIntent = () => {};
+  const deliver = (tokens: number) =>
+    act(async () =>
+      store.handleMessage({
+        kind: "snapshot",
+        state: readySnapshot({
+          sessionState: settledSession({
+            contextUsage: { tokens, contextWindow: 131072, percent: (tokens / 131072) * 100 },
+            compactionBoundaries: { thresholdPercent: 85, speculationPercent: null },
+          }),
+        }),
+      }),
+    );
+  await deliver(111000);
+  const view = render(<Harness store={store} />);
+  fireEvent.click(view.getByRole("button"));
+  expect(view.getByText("411 left before auto-compaction at 85%")).toBeTruthy();
+
+  // Less than one token is no room.
+  await deliver(111411);
+  expect(view.getByText("Past auto-compaction at 85%")).toBeTruthy();
+  expect(view.getByText("Free space").closest("li")!.textContent).toBe("Free space00.0%");
+});
+
+test("pointing at the bar picks out the free space, and nothing after the pointer leaves", () => {
+  // A bar in one color: the categories have not arrived.
+  const store = new HostStore();
+  store.sendIntent = () => {};
+  act(() => store.handleMessage({ kind: "snapshot", state: SNAPSHOT }));
+  const view = render(<Harness store={store} />);
+  fireEvent.click(view.getByRole("button"));
+  const part = (name: string) => view.container.querySelector(`.omp-context-${name}`)!;
+  const pointed = () => view.container.querySelector('li[data-pointed="true"]')?.textContent;
+
+  // The free part of the bar picks out its row, and the used part has none to pick out.
+  fireEvent.pointerEnter(part("bar-free"));
+  expect(pointed()).toBe("Free space150K75.0%");
+  fireEvent.pointerEnter(part("bar-used"));
+  expect(pointed()).toBeUndefined();
+
+  // Leaving the bar or the list, such as for the headline, clears the highlight.
+  fireEvent.pointerEnter(part("bar-free"));
+  fireEvent.pointerLeave(part("bar"));
+  expect(pointed()).toBeUndefined();
+  fireEvent.pointerEnter(view.getByText("Free space").closest("li")!);
+  expect(pointed()).toBe("Free space150K75.0%");
+  fireEvent.pointerLeave(part("legend"));
+  expect(pointed()).toBeUndefined();
 });

@@ -3,7 +3,7 @@
 
 import type { ImageContent } from "@oh-my-pi/pi-wire";
 import type { HostDelta, HostSnapshot, PendingForm, PendingFormPayload } from "./host-state";
-import type { ContextCategoryUsage } from "./omp";
+import type { ContextCategoryBreakdown } from "./omp";
 import type { ThinkingLevelSetting } from "./thinking";
 /**
  * One piece of editor context pushed from a command (`omp.addFileToChat`/
@@ -271,8 +271,8 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       kind: "contextBreakdown";
       // Identifier of the originating request.
       requestId: string;
-      // What fills the context window, in display order, empty categories included.
-      categories: readonly ContextCategoryUsage[];
+      // What fills the context window, with the size and the used tokens the split belongs to.
+      breakdown: ContextCategoryBreakdown;
     }
   | {
       // Session list reply.
