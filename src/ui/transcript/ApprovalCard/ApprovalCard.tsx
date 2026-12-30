@@ -46,15 +46,9 @@ export function ApprovalCard({
   };
 
   // Keep input lines together while rendering all content as text.
-  const {
-    toolLine,
-    detailLines,
-    metas,
-    input: inputBlock,
-    trailingLines,
-  } = splitApprovalTitle(approval.title);
+  const { toolLine, rows, input: inputBlock } = splitApprovalTitle(approval.title);
   const { planFilePath } = approval;
-  // A plan approval hides its preview; parsed metadata and input go with it.
+  // A plan approval hides its preview; parsed rows and input go with it.
   const showInput = planFilePath === undefined;
   const preferences = useContext(TranscriptPreferencesContext);
   const collapsible = preferences.inputPreviewLines !== null;
@@ -105,10 +99,18 @@ export function ApprovalCard({
             {toolLine}
           </div>
           {/* A plan approval hides the plan preview; Open plan shows it in full. */}
-          {detailLines.length > 0 && planFilePath === undefined ? (
+          {showInput && rows.length > 0 ? (
             <div className="omp-approval-detail">
-              {detailLines.map((line, index) => (
-                <div key={index}>{line}</div>
+              {rows.map((row, index) => (
+                <div key={index}>
+                  {row.kind === "text" ? (
+                    row.text
+                  ) : (
+                    <>
+                      <span>{row.label}:</span> <code>{row.value}</code>
+                    </>
+                  )}
+                </div>
               ))}
             </div>
           ) : null}
@@ -124,15 +126,6 @@ export function ApprovalCard({
           <Icon name="close" />
         </button>
       </div>
-      {showInput && metas.length > 0 ? (
-        <div className="omp-approval-detail">
-          {metas.map((meta, index) => (
-            <div key={index}>
-              <span>{meta.label}:</span> <code>{meta.value}</code>
-            </div>
-          ))}
-        </div>
-      ) : null}
       {showInput && inputBlock !== undefined ? (
         <div className="omp-approval-panel">
           <pre
@@ -152,13 +145,6 @@ export function ApprovalCard({
               />
             </div>
           ) : null}
-        </div>
-      ) : null}
-      {showInput && trailingLines.length > 0 ? (
-        <div className="omp-approval-detail">
-          {trailingLines.map((line, index) => (
-            <div key={index}>{line}</div>
-          ))}
         </div>
       ) : null}
       <div className="omp-approval-actions">

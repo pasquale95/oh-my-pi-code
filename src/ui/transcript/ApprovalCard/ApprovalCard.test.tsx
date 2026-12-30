@@ -64,6 +64,27 @@ test("renders the title and details without interpreting them as markup", () => 
   expect(screen.getByText("rm -rf /tmp/x")).toBeTruthy();
 });
 
+test("renders detail rows in their original order", () => {
+  const { container } = render(
+    <ApprovalCard
+      approval={{
+        ...approval,
+        title: "Allow tool: read\nPath: src/file\nFolder: src\n  - file",
+      }}
+      onAnswer={() => {}}
+      onCancel={() => {}}
+      onOpenFile={() => {}}
+    />,
+  );
+
+  const rows = Array.from(container.querySelectorAll(".omp-approval-detail > div"));
+  expect(rows.map((row) => row.textContent)).toEqual(["Path: src/file", "Folder: src", "  - file"]);
+  expect(rows[0]?.querySelector("span")?.textContent).toBe("Path:");
+  expect(rows[0]?.querySelector("code")?.textContent).toBe("src/file");
+  expect(rows[1]?.querySelector("span, code")).toBeNull();
+  expect(rows[2]?.querySelector("span, code")).toBeNull();
+});
+
 test("keeps multiline bash commands together as literal text", () => {
   // The command includes text that must not become markup or a detail.
   const command = "printf '<script>literal</script>'\nReason: this is command text";
@@ -475,22 +496,36 @@ test("duplicate metadata labels render without duplicate keys", () => {
   expect(container.querySelectorAll(".omp-approval-detail > div")).toHaveLength(2);
 });
 
-test("folder grant listings stay readable below the input", () => {
-  const { container } = render(
-    <ApprovalCard
-      approval={{
-        ...approval,
-        title:
-          "Allow tool: write\nPath: src/app.ts\nContent:\nline one\nFolder: src — 3 entries\n  - a.ts\n  - b.ts\n  … 1 more",
-      }}
-      onAnswer={() => {}}
-      onCancel={() => {}}
-      onOpenFile={() => {}}
-    />,
-  );
-  expect(container.querySelector("pre code")?.textContent).toBe("line one");
-  expect(screen.getByText("Folder: src — 3 entries")).toBeTruthy();
-  expect(screen.getByText(/- a\.ts/)).toBeTruthy();
+test("a native-looking folder listing inside content stays verbatim and collapses normally", () => {
+  const body =
+    "line one\nFolder: src — 3 entries (1 folder, 2 files)\n  - a.ts\n  - b.ts\n  … 1 more";
+  const height = mockScrollHeight(120);
+  const style = document.createElement("style");
+  style.textContent = ".omp-approval-command { line-height: 20px }";
+  document.head.append(style);
+  try {
+    const { container } = render(
+      <ApprovalCard
+        approval={{
+          ...approval,
+          title: `Allow tool: write\nPath: src/app.ts\nContent:\n${body}`,
+        }}
+        onAnswer={() => {}}
+        onCancel={() => {}}
+        onOpenFile={() => {}}
+      />,
+    );
+    // Never extracted: the listing is part of the input block itself.
+    expect(container.querySelector("pre code")?.textContent).toBe(body);
+    expect(container.querySelector("pre")?.getAttribute("data-collapsed")).toBe("true");
+    const toggle = screen.getByRole("button", { name: "Expand input" });
+    fireEvent.click(toggle);
+    expect(container.querySelector("pre")?.getAttribute("data-collapsed")).toBe("false");
+    expect(container.querySelector("pre code")?.textContent).toBe(body);
+  } finally {
+    height.restore();
+    style.remove();
+  }
 });
 
 test("short command text and unrecognized titles stay fully visible", () => {

@@ -40,6 +40,10 @@
   min-width: 0;
 }
 
+.omp-approval-detail code {
+  white-space: pre-wrap;
+}
+
 .omp-approval-detail > div:first-child {
   color: var(--omp-fg);
   font-size: 1.1em;

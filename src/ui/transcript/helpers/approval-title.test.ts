@@ -7,10 +7,8 @@ import { splitApprovalTitle } from "./approval-title";
 test("bash command becomes an input block", () => {
   expect(splitApprovalTitle("Allow tool: bash\nCommand: rm -rf /tmp/x")).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: [],
-    metas: [],
+    rows: [],
     input: { label: "Command", text: "rm -rf /tmp/x" },
-    trailingLines: [],
   });
 });
 
@@ -19,10 +17,8 @@ test("eval keeps language as metadata and code as input", () => {
     splitApprovalTitle("Allow tool: eval\nLanguage: python\nCode:\nprint(1)\nprint(2)"),
   ).toEqual({
     toolLine: "Allow tool: eval",
-    detailLines: [],
-    metas: [{ label: "Language", value: "python" }],
+    rows: [{ kind: "meta", label: "Language", value: "python" }],
     input: { label: "Code", text: "print(1)\nprint(2)" },
-    trailingLines: [],
   });
 });
 
@@ -30,10 +26,8 @@ test("eval accepts a Source input", () => {
   expect(splitApprovalTitle("Allow tool: eval\nLanguage: javascript\nSource:\nlet x = 1;")).toEqual(
     {
       toolLine: "Allow tool: eval",
-      detailLines: [],
-      metas: [{ label: "Language", value: "javascript" }],
+      rows: [{ kind: "meta", label: "Language", value: "javascript" }],
       input: { label: "Source", text: "let x = 1;" },
-      trailingLines: [],
     },
   );
 });
@@ -43,47 +37,71 @@ test("write keeps path as metadata and content as input", () => {
     splitApprovalTitle("Allow tool: write\nPath: src/app.ts\nContent:\nline one\n\nline three"),
   ).toEqual({
     toolLine: "Allow tool: write",
-    detailLines: [],
-    metas: [{ label: "Path", value: "src/app.ts" }],
+    rows: [{ kind: "meta", label: "Path", value: "src/app.ts" }],
     input: { label: "Content", text: "line one\n\nline three" },
-    trailingLines: [],
   });
 });
 
 test("read and glob keep paths as metadata without an input block", () => {
   expect(splitApprovalTitle("Allow tool: read\nPath: src/app.ts")).toEqual({
     toolLine: "Allow tool: read",
-    detailLines: [],
-    metas: [{ label: "Path", value: "src/app.ts" }],
-    trailingLines: [],
+    rows: [{ kind: "meta", label: "Path", value: "src/app.ts" }],
   });
   expect(splitApprovalTitle("Allow tool: glob\nPath: src/**/*.ts")).toEqual({
     toolLine: "Allow tool: glob",
-    detailLines: [],
-    metas: [{ label: "Path", value: "src/**/*.ts" }],
-    trailingLines: [],
+    rows: [{ kind: "meta", label: "Path", value: "src/**/*.ts" }],
   });
 });
 
 test("grep keeps pattern and path as metadata in order", () => {
   expect(splitApprovalTitle("Allow tool: grep\nPattern: foo\nPath: src; docs")).toEqual({
     toolLine: "Allow tool: grep",
-    detailLines: [],
-    metas: [
-      { label: "Pattern", value: "foo" },
-      { label: "Path", value: "src; docs" },
+    rows: [
+      { kind: "meta", label: "Pattern", value: "foo" },
+      { kind: "meta", label: "Path", value: "src; docs" },
     ],
-    trailingLines: [],
+  });
+});
+
+test("ast_grep keeps pattern and path metadata in order", () => {
+  expect(splitApprovalTitle("Allow tool: ast_grep\nPattern: foo\nPath: src")).toEqual({
+    toolLine: "Allow tool: ast_grep",
+    rows: [
+      { kind: "meta", label: "Pattern", value: "foo" },
+      { kind: "meta", label: "Path", value: "src" },
+    ],
+  });
+});
+
+test("ast_edit keeps pattern, replacement, and paths metadata in order", () => {
+  expect(
+    splitApprovalTitle("Allow tool: ast_edit\nPattern: foo\nReplacement: bar\nPaths: src"),
+  ).toEqual({
+    toolLine: "Allow tool: ast_edit",
+    rows: [
+      { kind: "meta", label: "Pattern", value: "foo" },
+      { kind: "meta", label: "Replacement", value: "bar" },
+      { kind: "meta", label: "Paths", value: "src" },
+    ],
+  });
+});
+
+test("read preserves mixed metadata and text rows in original order", () => {
+  expect(splitApprovalTitle("Allow tool: read\nPath: src/file\nFolder: src\n  - file")).toEqual({
+    toolLine: "Allow tool: read",
+    rows: [
+      { kind: "meta", label: "Path", value: "src/file" },
+      { kind: "text", text: "Folder: src" },
+      { kind: "text", text: "  - file" },
+    ],
   });
 });
 
 test("MCP arguments become an input block", () => {
   expect(splitApprovalTitle('Allow tool: mcp__server__tool\nArguments:\n{"a": 1}')).toEqual({
     toolLine: "Allow tool: mcp__server__tool",
-    detailLines: [],
-    metas: [],
+    rows: [],
     input: { label: "Arguments", text: '{"a": 1}' },
-    trailingLines: [],
   });
 });
 
@@ -94,10 +112,8 @@ test("descriptions and reasons stay above the input", () => {
     ),
   ).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: ["Reason: writes outside the workspace"],
-    metas: [],
+    rows: [{ kind: "text", text: "Reason: writes outside the workspace" }],
     input: { label: "Command", text: "printf 'hi'\nPath: /tmp" },
-    trailingLines: [],
   });
 });
 
@@ -108,13 +124,11 @@ test("marker-like lines inside input stay part of the input", () => {
     ),
   ).toEqual({
     toolLine: "Allow tool: eval",
-    detailLines: [],
-    metas: [],
+    rows: [],
     input: {
       label: "Code",
       text: "# Path: not metadata\nprint('Command: also not a marker')",
     },
-    trailingLines: [],
   });
 });
 
@@ -123,69 +137,83 @@ test("unrecognized details are preserved verbatim", () => {
     splitApprovalTitle("Allow tool: bash\nScope: workspace\nWarning: slow\nCommand: pwd"),
   ).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: ["Scope: workspace", "Warning: slow"],
-    metas: [],
+    rows: [
+      { kind: "text", text: "Scope: workspace" },
+      { kind: "text", text: "Warning: slow" },
+    ],
     input: { label: "Command", text: "pwd" },
-    trailingLines: [],
   });
 });
 
 test("markers outside their tool context stay verbatim", () => {
   expect(splitApprovalTitle("Allow tool: custom\nCode:\nprint('hi')\nPath: /tmp")).toEqual({
     toolLine: "Allow tool: custom",
-    detailLines: ["Code:", "print('hi')", "Path: /tmp"],
-    metas: [],
-    trailingLines: [],
+    rows: [
+      { kind: "text", text: "Code:" },
+      { kind: "text", text: "print('hi')" },
+      { kind: "text", text: "Path: /tmp" },
+    ],
   });
   expect(splitApprovalTitle("Allow tool: bash\nCode: print('hi')")).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: ["Code: print('hi')"],
-    metas: [],
-    trailingLines: [],
+    rows: [{ kind: "text", text: "Code: print('hi')" }],
   });
   expect(splitApprovalTitle("Allow tool: eval\nPath: /tmp\nCode: print('hi')")).toEqual({
     toolLine: "Allow tool: eval",
-    detailLines: ["Path: /tmp"],
-    metas: [],
+    rows: [{ kind: "text", text: "Path: /tmp" }],
     input: { label: "Code", text: "print('hi')" },
-    trailingLines: [],
   });
 });
 
-test("folder grant listings end the input and stay readable", () => {
-  expect(
-    splitApprovalTitle(
-      "Allow tool: write\nPath: src/app.ts\nContent:\nline one\nFolder: src — 3 entries\n  - a.ts\n  - b.ts\n  … 1 more",
-    ),
-  ).toEqual({
+test("a native-looking folder listing inside file content stays verbatim", () => {
+  const body =
+    "line one\nFolder: src — 3 entries (1 folder, 2 files)\n  - a.ts\n  - b.ts\n  … 1 more";
+  expect(splitApprovalTitle("Allow tool: write\nPath: src/app.ts\nContent:\n" + body)).toEqual({
     toolLine: "Allow tool: write",
-    detailLines: [],
-    metas: [{ label: "Path", value: "src/app.ts" }],
-    input: { label: "Content", text: "line one" },
-    trailingLines: ["Folder: src — 3 entries", "  - a.ts", "  - b.ts", "  … 1 more"],
+    rows: [{ kind: "meta", label: "Path", value: "src/app.ts" }],
+    input: { label: "Content", text: body },
   });
 });
 
-test("provider safety checks end the input and stay readable", () => {
+test("safety-check-like lines inside a command stay verbatim", () => {
   expect(
     splitApprovalTitle(
       "Allow tool: bash\nCommand: rm -rf /tmp/x\nProvider safety checks:\n1. check passed",
     ),
   ).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: [],
-    metas: [],
-    input: { label: "Command", text: "rm -rf /tmp/x" },
-    trailingLines: ["Provider safety checks:", "1. check passed"],
+    rows: [],
+    input: {
+      label: "Command",
+      text: "rm -rf /tmp/x\nProvider safety checks:\n1. check passed",
+    },
   });
 });
 
 test("ambiguous empty input falls back to the original text", () => {
   expect(splitApprovalTitle("Allow tool: bash\nCommand:")).toEqual({
     toolLine: "Allow tool: bash",
-    detailLines: ["Command:"],
-    metas: [],
-    trailingLines: [],
+    rows: [{ kind: "text", text: "Command:" }],
+  });
+});
+
+test("empty metadata falls back to text rows for the original lines", () => {
+  expect(splitApprovalTitle("Allow tool: read\nPath:\nFolder: src")).toEqual({
+    toolLine: "Allow tool: read",
+    rows: [
+      { kind: "text", text: "Path:" },
+      { kind: "text", text: "Folder: src" },
+    ],
+  });
+});
+
+test("empty input after metadata falls back to text rows for all original lines", () => {
+  expect(splitApprovalTitle("Allow tool: eval\nLanguage: python\nCode:")).toEqual({
+    toolLine: "Allow tool: eval",
+    rows: [
+      { kind: "text", text: "Language: python" },
+      { kind: "text", text: "Code:" },
+    ],
   });
 });
 
@@ -194,36 +222,49 @@ test("titles without recognized markers stay verbatim", () => {
     splitApprovalTitle('Approve plan "Refactor" and start implementation?\n\n# Refactor'),
   ).toEqual({
     toolLine: 'Approve plan "Refactor" and start implementation?',
-    detailLines: ["", "# Refactor"],
-    metas: [],
-    trailingLines: [],
+    rows: [
+      { kind: "text", text: "" },
+      { kind: "text", text: "# Refactor" },
+    ],
   });
 });
 
-test("literal appendix headings and incomplete listings stay inside file content", () => {
+test("appendix-like lines inside input stay verbatim", () => {
   for (const body of [
     "intro\nFolder: docs\nmore",
     "intro\nFolder: docs",
     "intro\nFolder: docs — 1 entry\n  - example\nmore",
     "intro\nProvider safety checks:\n1. example\nmore",
     "intro\nProvider safety checks: example",
+    "intro\nCommand: echo hi\nPath: /tmp\nContent: literal",
   ]) {
     const result = splitApprovalTitle(`Allow tool: write\nContent:\n${body}`);
     expect(result.input?.text).toBe(body);
-    expect(result.trailingLines).toEqual([]);
   }
 });
 
-test("only a terminal folder listing and numbered safety checks leave the input", () => {
-  const body = "intro\nFolder: docs\nmore";
-  const footer = [
-    "Folder: src — 1 entry (0 folders, 1 file)",
-    "  - app.ts",
-    "Provider safety checks:",
-    "1. first",
-    "2. second",
-  ];
-  const result = splitApprovalTitle(`Allow tool: write\nContent:\n${body}\n${footer.join("\n")}`);
-  expect(result.input?.text).toBe(body);
-  expect(result.trailingLines).toEqual(footer);
+test("glob recognizes a separate pattern and path", () => {
+  expect(splitApprovalTitle("Allow tool: glob\nPattern: *.md\nPath: docs").rows).toEqual([
+    { kind: "meta", label: "Pattern", value: "*.md" },
+    { kind: "meta", label: "Path", value: "docs" },
+  ]);
+});
+
+test("grep preserves multiline patterns before the search path", () => {
+  expect(
+    splitApprovalTitle(
+      "Allow tool: grep\nPattern: first  line\n\n  second\nPath: docs\nNote: extra",
+    ).rows,
+  ).toEqual([
+    { kind: "meta", label: "Pattern", value: "first  line\n\n  second" },
+    { kind: "meta", label: "Path", value: "docs" },
+    { kind: "text", text: "Note: extra" },
+  ]);
+});
+
+test("eval recognizes Code and Language on CRLF lines", () => {
+  expect(
+    splitApprovalTitle("Allow tool: eval\r\nLanguage: javascript\r\nCode:\r\nlet x = 1;\r\n  x++;")
+      .input?.text,
+  ).toBe("let x = 1;\n  x++;");
 });
