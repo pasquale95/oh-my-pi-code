@@ -4,6 +4,14 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Click the percentage above the message box to see what fills the context: the system prompt, tools, messages, thinking and tool output each have a color in one bar and a row with their tokens. The bar also shows the space omp keeps free for automatic compaction and how much is left before it runs ([#53](https://github.com/pasquale95/oh-my-pi-code/issues/53)). Needs omp 19.9.0.
+
+### Fixed
+
+- The two compaction marks on the context bar now show where omp really prepares and runs automatic compaction, also after you change its threshold or switch models, and for subagents too. A mark is missing when omp does not take that step ([#66](https://github.com/pasquale95/oh-my-pi-code/issues/66)). Needs omp 19.9.0.
+
 ## [1.3.0] - 2026-12-30
 
 ### Changed

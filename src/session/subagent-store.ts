@@ -3,6 +3,7 @@
 
 import type { HostDelta, SubagentSnapshot } from "../protocol/host-state";
 import { isRecord } from "../protocol/json";
+import type { CompactionBoundaries } from "../protocol/omp";
 
 /**
  * Converts a CLI subagent payload into the webview snapshot shape when it has the required fields.
@@ -45,6 +46,7 @@ export function subagentSnapshotFromPayload(
 
   // Live frames nest the run figures under progress; saved Task results carry them directly.
   const figures = runFigures(progress ?? payload);
+  const compactionBoundaries = boundariesOrUndefined(payload.compactionBoundaries);
 
   return {
     id,
@@ -59,6 +61,28 @@ export function subagentSnapshotFromPayload(
     // Every progress frame sets the programs, so a finished bash call does not leave its names behind.
     ...(progress ? { currentCommands } : {}),
     ...figures,
+    ...(compactionBoundaries === undefined ? {} : { compactionBoundaries }),
+  };
+}
+
+/**
+ * Narrows the compaction positions a worker's frame carries.
+ *
+ * @param value the raw `compactionBoundaries` field
+ * @returns the positions, null when omp will not compact the worker, or undefined when not reported
+ */
+function boundariesOrUndefined(value: unknown): CompactionBoundaries | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  const thresholdPercent = isRecord(value) ? numberOrUndefined(value.thresholdPercent) : undefined;
+  if (!isRecord(value) || thresholdPercent === undefined) {
+    return undefined;
+  }
+
+  return {
+    thresholdPercent,
+    speculationPercent: numberOrUndefined(value.speculationPercent) ?? null,
   };
 }
 

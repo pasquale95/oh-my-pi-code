@@ -1,0 +1,197 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The categories run through the brand gradient in the order they fill the window, so the bar
+   reads as one band of color and a row is as far down the list as its color is along the band. */
+.omp-context-breakdown {
+  --omp-parts-from: #ed4abf;
+  --omp-parts-middle: var(--omp-accent-start);
+  --omp-parts-to: var(--omp-accent-end);
+  --omp-context-hatch: repeating-linear-gradient(
+    -45deg,
+    var(--omp-warning-fg) 0 2px,
+    color-mix(in srgb, var(--omp-warning-fg) 30%, var(--omp-widget-bg)) 2px 5px
+  );
+  container-type: inline-size;
+}
+
+/* The light end of the band would fade into a light background. */
+:is(.vscode-light, .vscode-high-contrast-light) .omp-context-breakdown {
+  --omp-parts-from: #c81e96;
+  --omp-parts-to: #0b8494;
+}
+
+/* The place of a category, from 0 to 1, picks its color: the first half of the list mixes the
+   first two colors, the second half the last two. */
+.omp-context-bar-part,
+.omp-context-swatch {
+  background: color-mix(
+    in oklab,
+    color-mix(
+      in oklab,
+      var(--omp-parts-from),
+      var(--omp-parts-middle) clamp(0%, var(--omp-part-place) * 200%, 100%)
+    ),
+    var(--omp-parts-to) clamp(0%, var(--omp-part-place) * 200% - 100%, 100%)
+  );
+}
+
+/* The tokens in use lead; the room left stands at the other end, or below when it does not fit. */
+.omp-context-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--omp-s3);
+  margin: 0;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.omp-context-headline strong {
+  color: var(--omp-fg);
+  font-size: 2em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.omp-context-breakdown[data-hot="true"] .omp-context-room {
+  color: var(--omp-warning-fg);
+}
+
+.omp-context-bar {
+  position: relative;
+  margin: var(--omp-s2) 0 var(--omp-s3);
+}
+
+.omp-context-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--omp-r-pill);
+  background: color-mix(in srgb, var(--omp-fg) 14%, var(--omp-widget-bg));
+  overflow: hidden;
+}
+
+/* One color until the categories arrive, and for a subagent. */
+.omp-context-bar-used {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  background: var(--omp-accent-gradient);
+  transition: width 300ms ease-out;
+}
+
+.omp-context-breakdown[data-hot="true"] .omp-context-bar-used {
+  background: var(--omp-warning-fg);
+}
+
+/* The surface shows through a part that steps back, not the single color below it. */
+.omp-context-breakdown .omp-context-bar-used:has(.omp-context-bar-part) {
+  background: var(--omp-widget-bg);
+}
+
+.omp-context-bar-part {
+  flex: 1 1 0;
+  min-width: 1px;
+}
+
+.omp-context-bar-buffer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: var(--omp-context-hatch);
+}
+
+/* Where omp compacts: a tick taller than the bar. */
+.omp-context-bar-threshold {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--omp-warning-fg);
+  translate: -50% 0;
+}
+
+/* The part under the pointer keeps its color while the rest of the bar steps back. */
+.omp-context-bar-part,
+.omp-context-bar-buffer {
+  transition: opacity 150ms ease-out;
+}
+
+.omp-context-breakdown[data-pointing="true"]
+  :is(.omp-context-bar-part, .omp-context-bar-buffer)[data-pointed="false"] {
+  opacity: 0.25;
+}
+
+.omp-context-legend {
+  margin: 0 calc(-1 * var(--omp-s2));
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.omp-context-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  padding: 3px var(--omp-s2);
+  border-radius: var(--omp-r-sm);
+  break-inside: avoid;
+}
+
+.omp-context-legend li[data-pointed="true"] {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-context-swatch {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.omp-context-legend [data-part="buffer"] .omp-context-swatch {
+  background: var(--omp-context-hatch);
+}
+
+.omp-context-legend [data-part="free"] .omp-context-swatch {
+  border: 1px solid var(--omp-description-fg);
+  background: transparent;
+}
+
+/* Shares line up in their own column. */
+.omp-context-share {
+  flex: 0 0 auto;
+  min-width: 3.6em;
+  color: var(--omp-description-fg);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A wide pane has room for the list in two columns. */
+@container (min-width: 520px) {
+  .omp-context-legend {
+    columns: 2;
+    column-gap: var(--omp-s4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-context-bar-used,
+  .omp-context-bar-part,
+  .omp-context-bar-buffer {
+    transition: none;
+  }
+}
+
+/* Forced colors would paint every part the same. */
+@media (forced-colors: active) {
+  .omp-context-bar,
+  .omp-context-swatch {
+    forced-color-adjust: none;
+  }
+}
