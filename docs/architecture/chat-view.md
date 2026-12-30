@@ -101,7 +101,7 @@ flowchart TD
 - The header and composer stay fixed around a scrollable transcript. Header buttons always act on their own pane's conversation.
 - The activity row stays fixed above the composer, so a tall step or a reader who scrolled up never hides that the agent works or waits. It counts from the first message after the last reply that ended a run. The transcript shrinks to make room for it.
 - Each pane owns its header, transcript, requests, popovers and composer. A pane's draft, scroll and disclosures survive tab switches, splits, resizes and the closing of other panes.
-- The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal.
+- The dock forwards model, thinking and mode choices to the CLI and shows the thinking level, Auto and the selectable efforts as the CLI reports them. The thinking-cycle key asks the CLI for its next level instead of computing one, so the order matches the terminal. The model picker holds the thinking slider of its highlighted model, with the levels the CLI offers for that model. A level for the current model is set at once; one for another model travels with the request that picks it, so the two cannot arrive apart.
 - The context meter refreshes from the CLI after each completed message. While disconnected it still opens the last reported usage; loading the context breakdown and session totals needs a live connection. The compaction marks are the positions the CLI reports for the session or subagent on screen, and a position it does not report has no mark. The breakdown counts every message, so it is requested only while the popover is open. The CLI has none for subagents, which show their usage in one color.
 
 ## Transcript rendering
@@ -154,7 +154,7 @@ flowchart LR
 | --- | --- | --- |
 | `/` | The CLI's commands | Opens at the start of the text or after whitespace, so a path stays text. A command runs only when it starts the message, where the palette lists every command; after other text it lists only skills, which omp also runs mid-message; after a leading command it does not open, because the rest is that command's arguments |
 | `@` | Workspace paths | Opens where omp would read a file mention: start of text, or after whitespace, an opening bracket or a quote, so an email stays text. A file shows as a reference only after the host confirms it exists |
-| `$` | Model picker | Same matching as the dock's model picker |
+| `$` | Model picker | Same matching, starting row and thinking slider as the dock's model picker |
 | `#` | Open issues and pull requests of the workspace's GitHub repository | Opens only at the start or after whitespace, so `C#` stays text. Inserts omp's own `pr://owner/repo/123` or `issue://owner/repo/123`, which omp reads directly and which keeps the kind. Data comes from the host (see [GitHub access](security.md#github-access)) |
 
 - **Matching.** Palettes ignore case and separators and let typed characters match in order with gaps; exact matches rank before prefixes, contiguous matches and gapped matches, and smaller gaps rank higher. Model search also matches whole words in another order across one provider, name or id; a single term never combines fields, every term must match the same model, and models stay grouped by provider with the best match deciding a group's position.

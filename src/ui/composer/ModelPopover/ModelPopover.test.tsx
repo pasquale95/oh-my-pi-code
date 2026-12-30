@@ -161,7 +161,97 @@ describe("ModelPopover", () => {
     expect(names()).toHaveLength(4);
   });
 
-  test("a single provider needs no icons to filter by", async () => {
+  test("opens on the current model, and the slider sets its level at once", async () => {
+    const levels = ["off", "auto", "low", "high"];
+    const store = fakeStore([
+      { ...model("a", "Alpha", "p"), thinkingLevels: levels },
+      { ...model("b", "Beta", "p"), thinkingLevels: levels },
+    ]);
+    const sessionState = {
+      model: model("b", "Beta", "p"),
+      thinkingLevels: levels,
+      thinkingLevel: "low",
+    };
+    let closed = 0;
+    render(
+      <ModelPopover
+        sessionState={sessionState as never}
+        store={store as never}
+        onClose={() => closed++}
+      />,
+    );
+    await act(async () => {});
+    const highlighted = () => screen.getByRole("option", { selected: true }).textContent;
+    expect(highlighted()).toBe("Beta");
+
+    // The mouse passing over a row on its way to the slider keeps the slider's model.
+    fireEvent.mouseMove(screen.getAllByRole("option")[0]!);
+    expect(highlighted()).toBe("Beta");
+
+    // The arrows step from Low to High and stop at the end.
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowRight" });
+    fireEvent.keyDown(input, { key: "ArrowRight" });
+    expect(store.sentIntents).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
+
+    // While searching they belong to the text.
+    fireEvent.change(input, { target: { value: "beta" } });
+    fireEvent.keyDown(input, { key: "ArrowLeft" });
+    expect(store.sentIntents).toHaveLength(1);
+
+    // Enter on the current model, from the search or the slider, only closes the picker.
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Thinking level" }), { key: "Enter" });
+    expect(closed).toBe(2);
+    expect(store.sentIntents).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
+  });
+
+  test("a level chosen for another model is sent only when that model is picked", async () => {
+    const store = fakeStore([
+      { ...model("a", "Alpha", "p"), thinkingLevels: ["off", "auto", "low"] },
+      {
+        ...model("b", "Beta", "p"),
+        thinkingLevels: ["auto", "medium", "high"],
+        thinkingLevel: "medium",
+      },
+      model("c", "Gamma", "p"),
+    ]);
+    const sessionState = {
+      model: model("a", "Alpha", "p"),
+      thinkingLevels: ["off", "auto", "low"],
+      thinkingLevel: "low",
+    };
+    render(
+      <ModelPopover
+        sessionState={sessionState as never}
+        store={store as never}
+        onClose={() => {}}
+      />,
+    );
+    await act(async () => {});
+    const input = screen.getByRole("combobox");
+    const slider = () => screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
+
+    // Beta has no Low, so its slider starts at the level omp maps the session's one to.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(slider().getAttribute("aria-valuetext")).toBe("Medium");
+    fireEvent.keyDown(input, { key: "ArrowRight" });
+    expect(slider().getAttribute("aria-valuetext")).toBe("High");
+
+    // Gamma cannot think. Back on Beta the choice is still there, and nothing was sent.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(slider().disabled).toBe(true);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(slider().getAttribute("aria-valuetext")).toBe("High");
+    expect(store.sentIntents).toEqual([]);
+
+    fireEvent.keyDown(slider(), { key: "Enter" });
+    expect(store.sentIntents).toEqual([
+      { kind: "setModel", provider: "p", modelId: "b", thinkingLevel: "high" },
+    ]);
+  });
+
+  test("a single provider has its icon too", async () => {
     render(
       <ModelPopover
         sessionState={undefined}
@@ -171,7 +261,7 @@ describe("ModelPopover", () => {
     );
     await act(async () => {});
 
-    expect(screen.queryByRole("group", { name: "Filter by provider" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show P models" })).toBeTruthy();
   });
 
   test("shows omp's roles next to the model that holds them, also when it chose them itself", async () => {

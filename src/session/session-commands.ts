@@ -545,10 +545,21 @@ export class SessionCommands {
    *
    * @param provider the provider id
    * @param modelId the model id within that provider
+   * @param thinkingLevel the level to use with the model; omp keeps the session's one without it
    * @returns resolves once the state has been refreshed
    */
-  async setModel(provider: string, modelId: string): Promise<void> {
-    await this.client.send({ type: "set_model", provider, modelId });
+  async setModel(
+    provider: string,
+    modelId: string,
+    thinkingLevel?: ThinkingLevelSetting,
+  ): Promise<void> {
+    // The declared level type is const-enum-backed; the wire accepts these strings.
+    await this.client.send({
+      type: "set_model",
+      provider,
+      modelId,
+      ...(thinkingLevel ? { thinkingLevel: thinkingLevel as never } : {}),
+    });
     await this.refresh();
   }
 

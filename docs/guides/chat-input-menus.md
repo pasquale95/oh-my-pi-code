@@ -16,7 +16,7 @@ Type one of these characters in the message box to open a menu. Start typing to 
 | --- | --- |
 | ++slash++ | [Commands and skills](../reference/slash-commands.md). After other text, only skills appear. |
 | ++at++ | Workspace files. Select a file to add it to the message. |
-| ++dollar++ | Models. Select a model to switch to it. |
+| ++dollar++ | Models. Select a model to switch to it, or [set its thinking level](models-and-thinking.md#pick-a-model-and-thinking-level) with the slider. |
 | ++hash++ | Open GitHub issues and pull requests for the workspace repository (requires VS Code signed-in in github.com) |
 
 The icons on the left of a menu filter it: providers for models, categories for commands, and pull requests or issues. Click one or more to see only those, and click again to turn them off. The filter ends when the menu closes.

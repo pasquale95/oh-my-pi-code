@@ -3,13 +3,27 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* Model picker: provider icons on the left; search on top of a scrollable grouped list. */
+/* Model picker: provider icons on the left, search on top of a scrollable grouped list, and the
+   thinking slider at the foot. */
 .omp-model-popover {
   left: 0;
   right: 0;
   max-width: 100%;
   display: flex;
+  flex-direction: column;
+}
+
+/* In a short pane the list gives way, so the slider stays in view. */
+.omp-model-body {
+  display: flex;
+  flex: 0 1 auto;
   gap: var(--omp-s2);
+  min-height: 0;
+}
+
+/* The mouse only tints a row; the highlight, which the slider follows, moves with the keys. */
+.omp-model-popover .omp-popover-row:hover:not([data-selected="true"]) {
+  background: var(--omp-list-hover-bg);
 }
 
 .omp-model-main {
@@ -29,8 +43,9 @@
   min-width: 0;
 }
 
-.omp-model-name .omp-popover-label {
+.omp-model-name :is(.omp-popover-label, .omp-palette-primary) {
   flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .omp-model-name .omp-role-chip {

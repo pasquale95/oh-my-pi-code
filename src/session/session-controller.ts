@@ -45,7 +45,7 @@ import { TranscriptStore } from "./transcript-store";
  * provider-routing internals.
  *
  * @param model the catalog model to narrow
- * @param roles the roles the model holds, if any
+ * @param row what omp's own picker says about the model, if anything
  * @returns the protocol model summary
  */
 function toModelSummary(
@@ -56,9 +56,8 @@ function toModelSummary(
     contextWindow: number | null;
     reasoning: boolean;
     cost: { input: number; output: number };
-    thinking?: { efforts: readonly string[] };
   },
-  roles: ModelSummary["roles"],
+  row: ResponseDataFor<"get_model_picker">["rows"][number] | undefined,
 ): ModelSummary {
   return {
     id: model.id,
@@ -67,8 +66,9 @@ function toModelSummary(
     contextWindow: model.contextWindow,
     reasoning: model.reasoning,
     cost: { input: model.cost.input, output: model.cost.output },
-    thinkingEfforts: model.thinking?.efforts,
-    roles,
+    thinkingLevels: row?.thinking,
+    thinkingLevel: row?.thinkingLevel,
+    roles: row?.roles,
   };
 }
 
@@ -806,10 +806,15 @@ export class SessionController implements Disposable {
    *
    * @param provider the provider id
    * @param modelId the model id within that provider
+   * @param thinkingLevel the level to use with the model; omp keeps the session's one without it
    * @returns resolves once the state has been refreshed
    */
-  async setModel(provider: string, modelId: string): Promise<void> {
-    return this.#commands.setModel(provider, modelId);
+  async setModel(
+    provider: string,
+    modelId: string,
+    thinkingLevel?: ThinkingLevelSetting,
+  ): Promise<void> {
+    return this.#commands.setModel(provider, modelId, thinkingLevel);
   }
 
   /**
@@ -1139,19 +1144,19 @@ export class SessionController implements Disposable {
         ]);
 
         // Several providers can serve the same model id, so both name a model.
-        const roles = new Map(rows.map((row) => [`${row.provider}/${row.id}`, row.roles]));
+        const rowOf = new Map(rows.map((row) => [`${row.provider}/${row.id}`, row]));
         this.#emitOutbound({
           kind: "modelResults",
           requestId: intent.requestId,
           models: models.map((model) =>
-            toModelSummary(model, roles.get(`${model.provider}/${model.id}`)),
+            toModelSummary(model, rowOf.get(`${model.provider}/${model.id}`)),
           ),
         });
 
         return;
       }
       case "setModel":
-        await this.setModel(intent.provider, intent.modelId);
+        await this.setModel(intent.provider, intent.modelId, intent.thinkingLevel);
 
         return;
       case "requestSessionStats": {

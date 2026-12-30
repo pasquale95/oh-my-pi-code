@@ -39,8 +39,14 @@ import {
   type SlashPaletteGroup,
 } from "../helpers/palette-items";
 import { toggled } from "../helpers/toggled";
+import { currentModelIndex, useModelThinking, type ModelThinking } from "./use-model-thinking";
 
-const COMPLETION_PALETTE_FIELDS = ["workspaceFolders", "workingFolder", "activeFile"] as const;
+const COMPLETION_PALETTE_FIELDS = [
+  "workspaceFolders",
+  "workingFolder",
+  "activeFile",
+  "sessionState",
+] as const;
 
 /** State and actions backing the composer's completion palette. */
 export interface CompletionPaletteState {
@@ -90,6 +96,12 @@ export interface CompletionPaletteState {
   readonly pickOption: (replacement: string) => void;
   // Picks a model, closing the trigger and switching without sending.
   readonly pickModel: (model: ModelSummary) => void;
+  // Thinking slider of the highlighted model in the "$" list.
+  readonly thinking: ModelThinking;
+  // Receives the function that moves the slider while it shows.
+  readonly thinkingStepRef: RefObject<((delta: number) => void) | null>;
+  // Returns the focus to the message box.
+  readonly focusInput: () => void;
   // Handles a palette key; returns whether the key was consumed.
   readonly onPaletteKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
 }
@@ -322,7 +334,8 @@ export function useCompletionPalette(
   allowModelPicker = true,
 ): CompletionPaletteState {
   const [trigger, setTrigger] = useState<ComposerTrigger>(undefined);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  // The row the arrow keys moved to; until then the default row is highlighted.
+  const [selectedIndex, setSelectedIndex] = useState<number>();
   // The `@` or `#` row the user moved to, by its unique reference, so rows that load later cannot
   // move the selection.
   const [chosenValue, setChosenValue] = useState<string>();
@@ -335,6 +348,7 @@ export function useCompletionPalette(
   >(new Set());
   const [pickedCategories, setPickedCategories] = useState<ReadonlySet<string>>(new Set());
   const paletteRef = useRef<HTMLDivElement>(null);
+  const thinkingStepRef = useRef<((delta: number) => void) | null>(null);
   // The trigger closed with Escape stays closed while the user keeps typing its token. It
   // remembers the draft it was made in, so a draft replaced by sending or restoring drops it.
   const dismissedRef = useRef<
@@ -407,12 +421,8 @@ export function useCompletionPalette(
         : slashCategories(offeredCommands);
 
   // A choice counts only while its icon shows, because a list that loads again can drop a category
-  // and the user could not turn it off. With fewer than two categories there are no icons.
-  const filter = new Set(
-    categories.length < 2
-      ? []
-      : categories.map(({ id }) => id).filter((id) => pickedCategories.has(id)),
-  );
+  // and the user could not turn it off.
+  const filter = new Set(categories.map(({ id }) => id).filter((id) => pickedCategories.has(id)));
   const slashOptions =
     trigger?.kind === "slash"
       ? offeredCommands.filter(
@@ -425,19 +435,14 @@ export function useCompletionPalette(
     filter.size === 0 ? allModels : allModels.filter((model) => filter.has(model.provider));
 
   useEffect(() => {
-    setSelectedIndex(0);
+    setSelectedIndex(undefined);
     setChosenValue(undefined);
   }, [trigger]);
 
-  // A filter lasts for one search: the next trigger starts with the whole list.
-  useEffect(() => {
-    setPickedCategories(new Set());
-  }, [trigger?.kind, trigger?.start]);
-
-  // Filters by one more or one less category, starting again from the first row.
+  // Filters by one more or one less category, starting again from the default row.
   const toggleFilter = useCallback((id: string) => {
     setPickedCategories((previous) => toggled(previous, id));
-    setSelectedIndex(0);
+    setSelectedIndex(undefined);
     setChosenValue(undefined);
   }, []);
 
@@ -486,17 +491,6 @@ export function useCompletionPalette(
     [inputRef, trigger],
   );
 
-  // Removes the $ selector and switches the model without sending a prompt.
-  const pickModel = useCallback(
-    (model: ModelSummary) => {
-      if (!trigger) {
-        return;
-      }
-      pickOption("");
-      store.sendIntent({ kind: "setModel", provider: model.provider, modelId: model.id });
-    },
-    [pickOption, store, trigger],
-  );
   const {
     slashGroups,
     modelGroups,
@@ -523,10 +517,49 @@ export function useCompletionPalette(
     isMentionLoading: mentions.value === undefined && mentions.error === undefined,
     isIssueLoading: issues.value === undefined && issues.error === undefined,
   });
+  // The model list starts from the current model, and every search from its best match.
+  const defaultIndex =
+    trigger?.kind === "model" && !trigger.query
+      ? Math.max(
+          0,
+          currentModelIndex(
+            activeOptions.map((option) => option.model),
+            snapshot?.sessionState,
+          ),
+        )
+      : 0;
+
   // Follow the row the user moved to; until then, or once it is gone, use the row position.
   const chosenIndex = activeOptions.findIndex((option) => option.value === chosenValue);
   const selectedClamped =
-    chosenIndex >= 0 ? chosenIndex : Math.min(selectedIndex, Math.max(0, activeOptions.length - 1));
+    chosenIndex >= 0
+      ? chosenIndex
+      : Math.min(selectedIndex ?? defaultIndex, Math.max(0, activeOptions.length - 1));
+  const thinking = useModelThinking(
+    store,
+    snapshot?.sessionState,
+    activeOptions[selectedClamped]?.model,
+  );
+  const { switchTo, clearPending } = thinking;
+
+  // A filter and an unused thinking level last for one search: the next trigger starts afresh.
+  useEffect(() => {
+    setPickedCategories(new Set());
+    clearPending();
+  }, [trigger?.kind, trigger?.start, clearPending]);
+
+  // Removes the $ selector and switches the model without sending a prompt.
+  const pickModel = useCallback(
+    (model: ModelSummary) => {
+      if (!trigger) {
+        return;
+      }
+      pickOption("");
+      switchTo(model);
+    },
+    [pickOption, switchTo, trigger],
+  );
+  const focusInput = useCallback(() => inputRef.current?.focus(), [inputRef]);
   // Keep the selected row, and its group header when it opens the group, visible in the palette.
   useEffect(() => {
     revealOption(paletteRef.current?.querySelector(`[aria-selected="true"]`));
@@ -540,6 +573,20 @@ export function useCompletionPalette(
         event.stopPropagation();
         dismissedRef.current = { kind: trigger.kind, start: trigger.start, text };
         setTrigger(undefined);
+
+        return true;
+      }
+
+      // Right after `$` there is no search text to move through, so the arrows move the slider.
+      if (
+        trigger?.kind === "model" &&
+        !trigger.query &&
+        thinkingStepRef.current &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+        !(event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
+      ) {
+        event.preventDefault();
+        thinkingStepRef.current(event.key === "ArrowRight" ? 1 : -1);
 
         return true;
       }
@@ -610,6 +657,9 @@ export function useCompletionPalette(
     applyText,
     pickOption,
     pickModel,
+    thinking,
+    thinkingStepRef,
+    focusInput,
     onPaletteKeyDown,
   };
 }

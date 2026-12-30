@@ -12,14 +12,18 @@ The controls below the message box let you choose which model answers and how mu
 
 ![Picking a model from the list, then setting the thinking level with the slider](../assets/videos/model-thinking.mp4)
 
-The model and thinking controls sit in the dock below the message box and apply to the focused pane. If no models appear, [set up a model in omp](../reference/troubleshooting.md#sign-in-and-models).
+<!-- RECORDING: model-thinking.mp4 | Open the model control, move to another model with the arrow keys, raise its level on the slider at the foot, press Enter, then turn Auto on -->
+
+The model control sits in the dock below the message box, shows the model and its thinking level, and applies to the focused pane. If no models appear, [set up a model in omp](../reference/troubleshooting.md#sign-in-and-models).
 
 - To switch models, click the model control, run **Pick Model** from the Command Palette, or type ++dollar++ or `/switch` in the message box.
 - In the model list, click a provider's icon on the left to see only its models. You can turn on several; click an icon again to turn it off. With none on, all models show.
 - The labels next to a model, such as **default** or **slow**, are the omp roles it holds. A dashed label means that omp chose the model itself, because none is set for that role. Point at a label to see what the role is for.
-- To set the thinking level, click the thinking control or run **Pick Thinking Level**, then move the slider. Higher levels can improve reasoning, but take longer and cost more. The slider offers only the levels the model supports.
+- To set the thinking level, click the model control and move the slider at the foot of the list, or press ++left++ and ++right++ while the search box is empty. You can also run **Pick Thinking Level**.
+- The slider belongs to the highlighted model, which is named on it. The list opens on the current model, whose level changes at once. Highlight another model with ++up++ and ++down++ to choose its level first, then press ++enter++ to switch to it with that level. The list that ++dollar++ opens has the same slider; there, ++left++ and ++right++ move it until you type a search.
+- Higher levels can improve reasoning, but take longer and cost more. The slider offers only the levels the model supports.
 - Turn on **Auto** to let omp pick a level for each message. Choosing a level yourself turns Auto off.
-- Press ++shift+tab++ in the message box to cycle through **Off** (when the model can turn thinking off), **Auto** and the model's thinking levels, in the same order as in the omp terminal, without moving focus out of the input.
+- Press ++shift+tab++ in the message box to cycle through **Off** (when the model can turn thinking off), **Auto** and the model's thinking levels, in the same order as in the omp terminal. The model list opens to show the level, and the focus stays in the message box.
 
 ## Local models
 

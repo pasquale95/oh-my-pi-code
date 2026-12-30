@@ -355,7 +355,13 @@ export const Composer = memo(function Composer({
       !event.metaKey
     ) {
       event.preventDefault();
-      if (!isReadOnly) {
+      if (isReadOnly) {
+        return;
+      }
+      // The open `$` list shows the level itself, so the model picker need not open over it.
+      if (palette.trigger?.kind === "model" && palette.hasPaletteContent) {
+        store.sendIntent({ kind: "cycleThinkingLevel" });
+      } else {
         cycleThinkingRef.current?.();
       }
 

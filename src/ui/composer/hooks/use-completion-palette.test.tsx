@@ -37,7 +37,12 @@ function fakeStore(
     requestModels: () => Promise<unknown[]>;
     requestIssues: (onUpdate: (catalog: unknown) => void) => Promise<unknown>;
     workspaceFolders: readonly string[];
-    snapshot: () => { workingFolder?: string; workspaceFolders?: string[]; activeFile?: string };
+    snapshot: () => {
+      workingFolder?: string;
+      workspaceFolders?: string[];
+      activeFile?: string;
+      sessionState?: unknown;
+    };
   }> = {},
 ) {
   const workspaceFolders = overrides.workspaceFolders ?? ["/workspace"];
@@ -232,6 +237,104 @@ describe("useCompletionPalette", () => {
     fireEvent.keyDown(textarea, { key: "Enter" });
 
     expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "custom", modelId: "two" }]);
+  });
+
+  test("the $ list opens on the current model and sets thinking levels like the picker", async () => {
+    const levels = ["off", "auto", "low", "high"];
+    const model = (id: string) => ({
+      id,
+      name: id,
+      provider: "p",
+      contextWindow: null,
+      reasoning: true,
+      cost: { input: 0, output: 0 },
+      thinkingLevels: levels,
+    });
+    const sessionState = { model: model("beta"), thinkingLevels: levels, thinkingLevel: "low" };
+    const store = fakeStore({
+      requestModels: async () => [model("alpha"), model("beta")],
+      snapshot: () => ({ sessionState }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const highlighted = () => screen.getByRole("option", { selected: true }).textContent;
+    const level = () =>
+      screen.getByRole("slider", { name: "Thinking level" }).getAttribute("aria-valuetext");
+
+    // The current model's level changes at once, and picking that model sends nothing more.
+    await type(textarea, "$");
+    expect([highlighted(), level()]).toEqual(["beta", "Low"]);
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("");
+    expect(store.sentIntents).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
+
+    // A level chosen for another model is dropped when the list closes without picking it.
+    store.sentIntents.length = 0;
+    await type(textarea, "$");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    expect([highlighted(), level()]).toEqual(["alpha", "High"]);
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    await type(textarea, "", "$");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect([highlighted(), level()]).toEqual(["alpha", "Low"]);
+
+    // Picked, the model and its level go out together.
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([
+      { kind: "setModel", provider: "p", modelId: "alpha", thinkingLevel: "high" },
+    ]);
+
+    // With search text the arrows belong to the text.
+    store.sentIntents.length = 0;
+    await type(textarea, "$beta");
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    expect(store.sentIntents).toEqual([]);
+
+    // Escape on the slider closes the list and returns to the message box.
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  test("the $ list names the roles a model holds", async () => {
+    const store = fakeStore({
+      requestModels: async () => [
+        {
+          id: "one",
+          name: "One",
+          provider: "anthropic",
+          contextWindow: null,
+          reasoning: false,
+          cost: { input: 0, output: 0 },
+          roles: [{ role: "slow", label: "slow", auto: true }],
+        },
+      ],
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    await type(screen.getByRole("textbox"), "$");
+
+    const chip = screen.getByRole("option").querySelector<HTMLElement>(".omp-role-chip");
+    expect([chip?.textContent, chip?.dataset.auto]).toEqual(["slow", "true"]);
+  });
+
+  test("a slash after other text lists skills with their icon beside them", async () => {
+    render(
+      <CompletionPaletteHarness
+        store={fakeStore() as never}
+        availableCommands={[
+          { name: "compact", source: "builtin" },
+          { name: "skill:review", source: "skill" },
+        ]}
+      />,
+    );
+    await type(screen.getByRole("textbox"), "please /");
+
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    const rail = screen.getByRole("group", { name: "Filter by category" });
+    expect([...rail.querySelectorAll("button")].map((icon) => icon.title)).toEqual(["Show Skills"]);
   });
 
   test("collapses a slash group and selects only visible commands", () => {
@@ -606,11 +709,11 @@ describe("useCompletionPalette", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Pull requests" }));
     expect(rows()).toEqual(["Pull#9"]);
 
-    // The fresh first page has no pull request: there is no icon left, so nothing is filtered.
+    // The fresh first page has no pull request: its icon is gone, so nothing is filtered.
     await act(async () => {
       fresh.resolve({ repo: "owner/repo", issues: [issue] });
     });
-    expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Pull requests" })).toBeNull();
     expect(rows()).toEqual(["Issue#8"]);
 
     // A later page brings the kind back, together with its icon and the user's choice.
