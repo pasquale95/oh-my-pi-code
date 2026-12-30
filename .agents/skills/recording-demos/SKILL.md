@@ -37,7 +37,7 @@ Idea:      Nothing risky runs until you say yes.
 Start:     Chat open next to src/slices.ts, empty named session.
 Prompt:    Run bun test
 Beats:     1. Type and send. 2. The bash step waits: "bun test". 3. Click Approve. 4. "6 pass" appears.
-Zoom:      Beat 2 to 3, on the approval card.
+Zoom:      Beat 2 to 3, on the approval card. ("None" is a fine answer.)
 End:       Full window, the passing result visible.
 Length:    11 s
 ```
@@ -111,7 +111,7 @@ To record two scenes at once, give the second one its own demo: run `setup.sh` a
 
 ## Pace
 
-- 8 to 15 seconds, or up to 20 when the page asks for more beats. A clip that needs more is two clips.
+- Most clips take 8 to 15 seconds. A longer one is fine when its beats need the time; never rush a beat to save seconds.
 - Start on the action: the first change comes within 1 second.
 - Type at a steady, fast human speed. Paste or pre-type anything over 40 characters.
 - Cut the waits for the model to under 1 second. Keep clicks, typing and animations at real speed.
@@ -120,7 +120,7 @@ To record two scenes at once, give the second one its own demo: run `setup.sh` a
 
 ## Zoom
 
-A zoom answers "where do I look?" for a small target: a menu, a button, a counter in the dock.
+A zoom is optional. It answers "where do I look?" for a small target: a menu, a button, a counter in the dock. Leave it out when the clip reads well at full size, or when the reader must compare two parts of the window.
 
 - Start and end every clip on the full window.
 - Zoom in over 0.5 s, stay until the beat is over, zoom out over 0.5 s. Scale 1.6x.

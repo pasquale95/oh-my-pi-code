@@ -3,11 +3,12 @@
 # Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 # Builds the extension and opens it in an isolated VS Code on the pie shop project.
-# Run from the repository root. Everything lives in /tmp/omp-demo; your own VS Code is not touched.
-# DEMO=2 makes a second demo in /tmp/omp-demo-2, to record two scenes at once.
+# Run from the repository root. Everything lives in /Users/Shared/omp-demo; your own VS Code is not touched.
+# It is not in /tmp because that is a link on macOS, which Podman's machine cannot follow.
+# DEMO=2 makes a second demo in /Users/Shared/omp-demo-2, to record two scenes at once.
 set -euo pipefail
 N=${DEMO:-1}
-D=/tmp/omp-demo; [ "$N" = 1 ] || D="$D-$N"
+D=/Users/Shared/omp-demo; [ "$N" = 1 ] || D="$D-$N"
 mkdir -p "$D"/{profile/User,ext,sessions,out,skills/pie-review,pie-shop,pristine/src,pristine/test}
 
 # The demo project. recorder.js copies it over the open folder before each scene.
@@ -122,7 +123,7 @@ cat >"$D/omp.sb" <<EOF
 (version 1)
 (allow default)
 (deny file-write*)
-(allow file-write* (subpath "/private$D") (subpath "$HOME/.omp") (subpath "/private/var/folders") (subpath "/dev"))
+(allow file-write* (subpath "$D") (subpath "$HOME/.omp") (subpath "/private/var/folders") (subpath "/dev"))
 (deny file-write* (literal "$HOME/.omp/agent/config.yml"))
 (deny file-read-data (subpath "$HOME"))
 (allow file-read-data (subpath "$HOME/.omp") (subpath "$HOME/.local") (subpath "$HOME/.bun") (subpath "$HOME/.asdf") (literal "$HOME/.tool-versions"))
@@ -144,6 +145,22 @@ cat >"$D/profile/User/settings.json" <<EOF
     "--no-skills", "--skill", "$D/skills/pie-review", "--no-rules", "--no-context-files", "--no-extensions",
     "--model", "${DEMO_MODEL:-anthropic/claude-sonnet-5-6}", "--thinking", "low"
   ],
+  "omp.container.runtime": "podman",
+  "omp.container.image": "${DEMO_IMAGE:-localhost/oh-my-pi-code:19.3.0}",
+  "omp.container.useHostCredentials": true,
+  "omp.container.globalMounts": ["$D/omp.yml"],
+  "terminal.integrated.profiles.osx": {
+    "demo": {
+      "path": "/bin/bash",
+      "args": ["--noprofile", "--norc"],
+      "env": { "PS1": "$ ", "BASH_SILENCE_DEPRECATION_WARNING": "1", "HISTFILE": "/dev/null" }
+    }
+  },
+  "terminal.integrated.defaultProfile.osx": "demo",
+  "terminal.integrated.shellIntegration.enabled": false,
+  "terminal.integrated.initialHint": false,
+  "terminal.integrated.fontSize": 11,
+  "terminal.integrated.gpuAcceleration": "off",
   "omp.tips.enabled": false,
   "omp.statusLine.enabled": false,
   "workbench.sideBar.location": "right",

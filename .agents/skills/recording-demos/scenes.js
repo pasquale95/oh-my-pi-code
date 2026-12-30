@@ -949,6 +949,76 @@ export const scenes = {
     },
   },
 
+  // Needs a running Podman machine and an image with omp, named by DEMO_IMAGE in setup.sh. The
+  // container uses the host login through the auth broker, so use only an image you trust.
+  "container-mode": {
+    options: { approvals: "yolo", container: true },
+    play: async ({
+      page,
+      wait,
+      mark,
+      type,
+      key,
+      until,
+      click,
+      glide,
+      locate,
+      done,
+      begin,
+      command,
+    }) => {
+      const onHost = "Running on host. Click to run omp in a container";
+      const inContainer = "Running in a container. Click to run omp on host";
+      // The first start warns when the image's omp is older than the extension expects, once per
+      // window. Start it once off camera, then go back to the host.
+      if (await locate(onHost)) {
+        await click(onHost);
+        await until("Running in a container", true, 90000);
+        await wait(3000);
+      }
+      await command("Notifications: Clear All Notifications");
+      await click(inContainer);
+      await until(onHost, true, 60000);
+      await until("Running in a container", false, 60000);
+      await wait(3000);
+      await command("Terminal: Create New Terminal");
+      await glide(250, 498, 100);
+      await wait(2500);
+      begin();
+      await wait(300);
+      await type('podman ps --format "{{.Names}} {{.Status}}"', 22);
+      await wait(300);
+      await key("Enter");
+      await wait(1300);
+      await click(onHost);
+      mark("cutStart", 700);
+      await until("Running in a container", true, 90000);
+      mark("cutEnd", -200);
+      await wait(700);
+      await click([170, 480]);
+      await key("ArrowUp");
+      await wait(250);
+      await key("Enter");
+      await wait(2000);
+      // No zoom: the panel and the terminal must show the same container name side by side.
+      await click("Running in a container");
+      await until(".omp-container-popover");
+      await wait(3000);
+      await key("Escape");
+      await wait(400);
+      await click([590, 435]);
+      // A bare command gets no title from the model, and the chat then shows an error card.
+      await type("Check the operating system with uname -sm", 28);
+      await wait(300);
+      await key("Enter");
+      mark("cutStart", 800);
+      await glide(250, 498, 600);
+      await done();
+      mark("cutEnd", -900);
+      await wait(3200);
+    },
+  },
+
   "chat-settings": {
     options: { approvals: "yolo" },
     play: async ({ page, wait, type, key, done, begin, click, command, still, glide }) => {

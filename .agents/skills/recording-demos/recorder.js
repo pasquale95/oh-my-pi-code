@@ -5,7 +5,7 @@
 
 // `DEMO=2` picks a second demo with its own folder and port, so two scenes can record at once.
 const DEMO = Number(process.env.DEMO ?? 1);
-const HOME = DEMO === 1 ? "/tmp/omp-demo" : `/tmp/omp-demo-${DEMO}`;
+const HOME = `/Users/Shared/omp-demo${DEMO === 1 ? "" : `-${DEMO}`}`;
 const APP = `http://127.0.0.1:${9332 + DEMO}`;
 
 /**
@@ -78,20 +78,39 @@ function helpers(page, wait) {
  * @param options.approvals `yolo` runs tools without asking, for scenes that edit or run something
  * @param options.split where the chat starts; a scene about long dock labels gives the chat more room
  * @param options.wide the chat fills the whole window, without an editor; for panes and tabs
+ * @param options.container the scene runs in a container, whose omp can be older: it gets no `--skill`, which it may not know, and a title model it can use
  * @returns the tab to pass to `take`
  */
 export async function prepare(
   browser,
-  { title = "Check the pies", approvals = "always-ask", split = 385, wide = false } = {},
+  {
+    title = "Check the pies",
+    approvals = "always-ask",
+    split = 385,
+    wide = false,
+    container = false,
+  } = {},
 ) {
   // The reload below restarts omp, which then reads this file.
-  const { writeFileSync } = await import("node:fs");
+  const { readFileSync, writeFileSync } = await import("node:fs");
   const { execFileSync } = await import("node:child_process");
   execFileSync("rsync", ["-a", "--delete", `${HOME}/pristine/`, `${HOME}/pie-shop/`]);
   writeFileSync(
     `${HOME}/omp.yml`,
-    `tools:\n  approvalMode: ${approvals}\nadvisor:\n  enabled: false\n`,
+    `tools:\n  approvalMode: ${approvals}\nadvisor:\n  enabled: false\n${
+      container ? "modelRoles:\n  tiny: anthropic/claude-haiku-4-5\n" : ""
+    }`,
   );
+  const settingsFile = `${HOME}/profile/User/settings.json`;
+  const settings = JSON.parse(readFileSync(settingsFile, "utf8"));
+  const args = settings["omp.additionalArgs"];
+  if (args.includes("--skill")) {
+    args.splice(args.indexOf("--skill"), 2);
+  }
+  if (!container) {
+    args.push("--skill", `${HOME}/skills/pie-review`);
+  }
+  writeFileSync(settingsFile, JSON.stringify(settings, null, 2));
   // No menu or command palette entry can move a webview view, so a key of the demo profile does.
   writeFileSync(
     `${HOME}/profile/User/keybindings.json`,
@@ -131,6 +150,10 @@ export async function prepare(
       }
       if ((await side())[0]) {
         await h.command("View: Toggle Secondary Side Bar Visibility");
+      }
+      // A terminal of an earlier take would come back with the reload.
+      if (await page.evaluate(() => document.querySelector(".part.panel")?.clientHeight > 0)) {
+        await h.command("Terminal: Kill All Terminals");
       }
       await h.command("View: Close All Editors");
       if (!wide) {

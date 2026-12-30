@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 N=${DEMO:-1}
-D=/tmp/omp-demo; [ "$N" = 1 ] || D="$D-$N"
+D=/Users/Shared/omp-demo; [ "$N" = 1 ] || D="$D-$N"
 cd "$D/out"
 
 python3 "$HERE/compose.py" "$1" "$1.mp4"
