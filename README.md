@@ -139,7 +139,7 @@ Dictate a prompt with your microphone, check the text, and send it. [Dictation](
 The extension needs an editor and a working `omp`.
 
 - VS Code 1.90 or later, or VSCodium 1.90 or later.
-- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.8.15 recommended, with a model and provider already configured.
+- The [`omp` CLI](https://omp.sh/docs/quickstart), 19.9.0 recommended, with a model and provider already configured.
 
 ## Install
 

@@ -1837,8 +1837,8 @@ test("shows a failure when loading context stats rejects", async () => {
   render(<ConversationView store={store} />);
 
   fireEvent.click(screen.getByRole("button", { name: /tokens used/i }));
-  const request = intents.at(-1);
-  if (request?.kind !== "requestSessionStats") {
+  const request = intents.find((intent) => intent.kind === "requestSessionStats");
+  if (!request) {
     throw new Error("Expected a statistics request");
   }
   await act(async () => {

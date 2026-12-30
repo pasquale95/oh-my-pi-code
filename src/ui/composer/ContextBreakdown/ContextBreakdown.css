@@ -1,0 +1,256 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Each category has its own hue, and neighbours in the bar are far apart in hue or lightness, so
+   a part can be matched to its row at a glance. Yellow stays with the compaction buffer. */
+.omp-context-breakdown {
+  --omp-part-system-prompt: #8b45f5;
+  --omp-part-instruction-files: #ff7ac0;
+  --omp-part-skills: #2fb56a;
+  --omp-part-built-in-tools: #55a0ff;
+  --omp-part-custom-tools: #b08968;
+  --omp-part-user-messages: #b4dc4a;
+  --omp-part-assistant-messages: #f0564a;
+  --omp-part-assistant-thinking: #cdb8ff;
+  --omp-part-tool-calls: #ff9440;
+  --omp-part-tool-output: #5ad8e6;
+  --omp-context-hatch: repeating-linear-gradient(
+    -45deg,
+    var(--omp-warning-fg) 0 2px,
+    color-mix(in srgb, var(--omp-warning-fg) 30%, var(--omp-widget-bg)) 2px 5px
+  );
+  container-type: inline-size;
+}
+
+/* The same hues, dark enough for a light background. */
+:is(.vscode-light, .vscode-high-contrast-light) .omp-context-breakdown {
+  --omp-part-system-prompt: #6d1fd1;
+  --omp-part-instruction-files: #e0559f;
+  --omp-part-skills: #0b8a62;
+  --omp-part-built-in-tools: #2f7bf0;
+  --omp-part-custom-tools: #8a6444;
+  --omp-part-user-messages: #8c9400;
+  --omp-part-assistant-messages: #c9352b;
+  --omp-part-assistant-thinking: #9a7de0;
+  --omp-part-tool-calls: #e0701a;
+  --omp-part-tool-output: #0a9cb0;
+}
+
+.omp-context-breakdown [data-part="system-prompt"] {
+  --omp-part-color: var(--omp-part-system-prompt);
+}
+
+.omp-context-breakdown [data-part="instruction-files"] {
+  --omp-part-color: var(--omp-part-instruction-files);
+}
+
+.omp-context-breakdown [data-part="skills"] {
+  --omp-part-color: var(--omp-part-skills);
+}
+
+.omp-context-breakdown [data-part="built-in-tools"] {
+  --omp-part-color: var(--omp-part-built-in-tools);
+}
+
+.omp-context-breakdown [data-part="custom-tools"] {
+  --omp-part-color: var(--omp-part-custom-tools);
+}
+
+.omp-context-breakdown [data-part="user-messages"] {
+  --omp-part-color: var(--omp-part-user-messages);
+}
+
+.omp-context-breakdown [data-part="assistant-messages"] {
+  --omp-part-color: var(--omp-part-assistant-messages);
+}
+
+.omp-context-breakdown [data-part="assistant-thinking"] {
+  --omp-part-color: var(--omp-part-assistant-thinking);
+}
+
+.omp-context-breakdown [data-part="tool-calls"] {
+  --omp-part-color: var(--omp-part-tool-calls);
+}
+
+.omp-context-breakdown [data-part="tool-output"] {
+  --omp-part-color: var(--omp-part-tool-output);
+}
+
+/* A category the extension does not know yet is gray. */
+.omp-context-bar-part,
+.omp-context-swatch {
+  background: var(--omp-part-color, var(--omp-description-fg));
+}
+
+/* The tokens in use lead; the room left stands at the other end, or below when it does not fit. */
+.omp-context-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--omp-s3);
+  margin: 0;
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.omp-context-headline strong {
+  color: var(--omp-fg);
+  font-size: 2em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.omp-context-breakdown[data-hot="true"] .omp-context-room {
+  color: var(--omp-warning-fg);
+}
+
+.omp-context-bar {
+  position: relative;
+  margin: var(--omp-s2) 0 var(--omp-s3);
+}
+
+.omp-context-bar-track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--omp-r-pill);
+  background: color-mix(in srgb, var(--omp-fg) 14%, var(--omp-widget-bg));
+  overflow: hidden;
+}
+
+/* Lies below the other parts, so it is under the pointer only where the window is free. */
+.omp-context-bar-free {
+  position: absolute;
+  inset: 0;
+}
+
+/* One color until the categories arrive, and for a subagent. */
+.omp-context-bar-used {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  background: var(--omp-accent-gradient);
+  transition:
+    width 300ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.omp-context-breakdown[data-hot="true"] .omp-context-bar-used {
+  background: var(--omp-warning-fg);
+}
+
+/* The surface shows through a part that steps back, not the single color below it. */
+.omp-context-breakdown .omp-context-bar-used:has(.omp-context-bar-part) {
+  background: var(--omp-widget-bg);
+}
+
+.omp-context-bar-part {
+  flex: 1 1 0;
+  min-width: 1px;
+}
+
+.omp-context-bar-buffer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: var(--omp-context-hatch);
+}
+
+/* Where omp compacts: a tick taller than the bar. */
+.omp-context-bar-threshold {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--omp-warning-fg);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* The part under the pointer keeps its color while the rest of the bar steps back. */
+.omp-context-bar-part,
+.omp-context-bar-buffer {
+  transition: opacity 150ms ease-out;
+}
+
+.omp-context-breakdown[data-pointing="true"]
+  :is(
+    .omp-context-bar-part[data-pointed="false"],
+    .omp-context-bar-buffer[data-pointed="false"],
+    .omp-context-bar-used:not(:has(.omp-context-bar-part))
+  ) {
+  opacity: 0.25;
+}
+
+.omp-context-legend {
+  margin: 0 calc(-1 * var(--omp-s2));
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+
+.omp-context-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  padding: 3px var(--omp-s2);
+  border-radius: var(--omp-r-sm);
+  break-inside: avoid;
+}
+
+.omp-context-legend li[data-pointed="true"] {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-context-swatch {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.omp-context-legend [data-part="buffer"] .omp-context-swatch {
+  background: var(--omp-context-hatch);
+}
+
+.omp-context-legend [data-part="free"] .omp-context-swatch {
+  border: 1px solid var(--omp-description-fg);
+  background: transparent;
+}
+
+/* Shares line up in their own column. */
+.omp-context-share {
+  flex: 0 0 auto;
+  min-width: 3.6em;
+  color: var(--omp-description-fg);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A wide pane has room for the list in two columns. */
+@container (min-width: 520px) {
+  .omp-context-legend {
+    columns: 2;
+    column-gap: var(--omp-s4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .omp-context-bar-used,
+  .omp-context-bar-part,
+  .omp-context-bar-buffer {
+    transition: none;
+  }
+}
+
+/* Forced colors would paint every part the same. */
+@media (forced-colors: active) {
+  .omp-context-bar,
+  .omp-context-swatch {
+    forced-color-adjust: none;
+  }
+}

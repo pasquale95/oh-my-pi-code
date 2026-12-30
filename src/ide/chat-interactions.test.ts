@@ -507,7 +507,13 @@ test("disposal disconnects the webview and unregisters commands", async () => {
   expect(state.handlers.has("omp.addToChat")).toBe(false);
 });
 
-test.each(["requestMentions", "requestModels", "requestSessionStats", "requestSessions"] as const)(
+test.each([
+  "requestMentions",
+  "requestModels",
+  "requestSessionStats",
+  "requestContextBreakdown",
+  "requestSessions",
+] as const)(
   "a failed %s rejects its view request immediately without exposing adapter data",
   async (kind) => {
     // Connect the real request owner to a failing host operation.
@@ -526,7 +532,9 @@ test.each(["requestMentions", "requestModels", "requestSessionStats", "requestSe
           ? store.requestModels()
           : kind === "requestSessionStats"
             ? store.requestSessionStats()
-            : store.requestSessions();
+            : kind === "requestContextBreakdown"
+              ? store.requestContextBreakdown()
+              : store.requestSessions();
 
     // Failure must reach the view before its safety timeout.
     let failure: unknown;

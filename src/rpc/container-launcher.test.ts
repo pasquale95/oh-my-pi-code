@@ -62,7 +62,7 @@ beforeEach(() => {
   debug = [];
   writeFileSync(join(dir, "runtime.sh"), FAKE_RUNTIME(dir));
   chmodSync(join(dir, "runtime.sh"), 0o755);
-  writeFileSync(join(dir, "run.out"), "omp/19.8.15\n");
+  writeFileSync(join(dir, "run.out"), "omp/19.9.0\n");
   writeFileSync(join(dir, "create.out"), "cid123\n");
   // macOS can hold back a new executable for seconds on its first run, so take that run here.
   execFileSync(join(dir, "runtime.sh"));
@@ -110,7 +110,7 @@ describe("version check", () => {
     const launch = await launcher().launch(request());
 
     expect(lines("argv.run")).toEqual(["run", "--rm", "omp:test", "--version"]);
-    expect(launch.spec.version).toBe("19.8.15");
+    expect(launch.spec.version).toBe("19.9.0");
   });
 
   test("creates a container for an older omp and reports its version", async () => {
@@ -267,7 +267,7 @@ describe("create", () => {
       args: ["start", "-ai", "cid123"],
       cwd: "/work/app",
       env: {},
-      version: "19.8.15",
+      version: "19.9.0",
     });
   });
 

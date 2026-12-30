@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import type { ContextCategoryBreakdown } from "../../protocol/omp";
 import type {
   ConversationIntent,
   ConversationMessage,
@@ -20,6 +21,7 @@ type QueryReplyKind =
   | "issueResults"
   | "modelResults"
   | "sessionStats"
+  | "contextBreakdown"
   | "sessionResults"
   | "sessionTreeResult"
   | "btwStarted"
@@ -36,6 +38,8 @@ type QueryResultByReplyKind = {
   modelResults: readonly ModelSummary[];
   // Result carried by a sessionStats reply.
   sessionStats: SessionStatsSummary;
+  // Result carried by a contextBreakdown reply.
+  contextBreakdown: ContextCategoryBreakdown;
   // Result carried by a sessionResults reply.
   sessionResults: readonly SessionListItem[];
   // Result carried by a sessionTreeResult reply.
@@ -209,6 +213,18 @@ export class HostRequests {
   }
 
   /**
+   * Requests what fills the main session's context window.
+   *
+   * @returns promise resolving to the window, its used tokens and every category in display order
+   */
+  async requestContextBreakdown(): Promise<ContextCategoryBreakdown> {
+    return this.#openRequest("contextBreakdown", (requestId) => ({
+      kind: "requestContextBreakdown",
+      requestId,
+    })).promise;
+  }
+
+  /**
    * Requests the newest-first session list.
    *
    * @returns promise resolving to the session list
@@ -342,6 +358,10 @@ export class HostRequests {
       }
       case "sessionStats": {
         this.#resolve(message.requestId, message.kind, message.stats);
+        return;
+      }
+      case "contextBreakdown": {
+        this.#resolve(message.requestId, message.kind, message.breakdown);
         return;
       }
       case "sessionResults": {

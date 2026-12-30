@@ -36,6 +36,25 @@ test("reconciling with an empty live registry aborts restored running workers", 
   expect(store.snapshot()).toEqual([{ ...restored, status: "aborted" }]);
 });
 
+test("keeps a worker's compaction positions until the CLI reports others", () => {
+  // Each frame carries the raw field, or leaves it out until the worker's session reports.
+  const store = new SubagentStore(() => {});
+  const report = (fields: object) => {
+    store.applyPayload({ id: "worker", index: 0, agent: "scout", ...fields }, "running");
+    return store.snapshot()[0]?.compactionBoundaries;
+  };
+
+  // Nothing is known at first, and a frame without the field keeps what was reported.
+  const boundaries = { thresholdPercent: 85, speculationPercent: 74 };
+  expect(report({})).toBeUndefined();
+  expect(report({ compactionBoundaries: boundaries })).toEqual(boundaries);
+  expect(report({ compactionBoundaries: { thresholdPercent: "85" } })).toEqual(boundaries);
+  expect(report({})).toEqual(boundaries);
+
+  // omp will no longer compact the worker.
+  expect(report({ compactionBoundaries: null })).toBeNull();
+});
+
 test("keeps the run figures the CLI reports, live or saved", () => {
   // A live progress frame nests the figures; a saved Task result carries them directly.
   const store = new SubagentStore(() => {});

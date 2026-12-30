@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
+import { ContextBreakdown } from "../ContextBreakdown/ContextBreakdown";
 import { ContextMeter, type ContextUsage } from "../ContextMeter/ContextMeter";
 import { ContextStatsPopover } from "../ContextStatsPopover/ContextStatsPopover";
-import { compactionMarks } from "../helpers/compaction-marks";
 import { SessionTotals } from "../SessionTotals/SessionTotals";
 import { SubagentTotals } from "../SubagentTotals/SubagentTotals";
 
@@ -21,8 +21,10 @@ import { SubagentTotals } from "../SubagentTotals/SubagentTotals";
 interface ContextSelection {
   // Whether a subagent is on screen.
   readonly isSubagent: boolean;
-  // Whether omp compacts on its own when the context fills up.
-  readonly autoCompacts: boolean;
+  // Where omp compacts the conversation, in percent of its window; absent when it does not or has not said.
+  readonly compactsAt: number | undefined;
+  // Where omp starts to prepare the summary; absent when it prepares none.
+  readonly preparesAt: number | undefined;
   // The main session's state, whose usage the meter shows.
   readonly session: RpcSessionState | undefined;
   // Live context figures the CLI reported for the subagent.
@@ -52,9 +54,15 @@ function selectContext(snapshot: HostSnapshot | undefined): ContextSelection {
     (entry) => entry.type === "message" && entry.message.role === "assistant",
   );
 
+  // A subagent has its own model and window, so the main session's positions do not apply to it.
+  const boundaries = view
+    ? worker?.compactionBoundaries
+    : snapshot?.sessionState?.compactionBoundaries;
+
   return {
     isSubagent: view !== undefined,
-    autoCompacts: snapshot?.sessionState?.autoCompactionEnabled ?? false,
+    compactsAt: boundaries?.thresholdPercent,
+    preparesAt: boundaries?.speculationPercent ?? undefined,
     session: view ? undefined : snapshot?.sessionState,
     contextTokens: worker?.contextTokens,
     contextWindow: worker?.contextWindow,
@@ -110,19 +118,32 @@ export function ContextControl({
   // Keep the trigger and its data-loading view under one control boundary.
   const selection = useHostSelector(store, selectContext);
   const usage = selection.isSubagent ? subagentUsage(selection) : selection.session?.contextUsage;
-  const marks = selection.autoCompacts ? compactionMarks(usage?.contextWindow) : undefined;
-  const { tokens, requests, cost, durationMs } = selection;
+  const { compactsAt, preparesAt, tokens, requests, cost, durationMs } = selection;
+  const marks =
+    compactsAt === undefined
+      ? undefined
+      : { thresholdPercent: compactsAt, speculationPercent: preparesAt ?? null };
 
   return (
     <>
       <ContextMeter usage={usage} marks={marks} isOpen={isOpen} onToggle={onToggle} />
       {isOpen ? (
-        <ContextStatsPopover usage={usage} marks={marks} onClose={onClose}>
-          {selection.isSubagent ? (
-            <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
-          ) : (
-            <SessionTotals store={store} />
-          )}
+        <ContextStatsPopover onClose={onClose}>
+          {/* Another conversation loads its own figures instead of showing those of the last one. */}
+          <Fragment key={selection.session?.sessionId ?? "subagent"}>
+            {usage ? (
+              <ContextBreakdown
+                usage={usage}
+                marks={marks}
+                store={selection.isSubagent ? undefined : store}
+              />
+            ) : null}
+            {selection.isSubagent ? (
+              <SubagentTotals subagent={{ tokens, requests, cost, durationMs }} />
+            ) : (
+              <SessionTotals store={store} />
+            )}
+          </Fragment>
         </ContextStatsPopover>
       ) : null}
     </>

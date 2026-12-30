@@ -1146,6 +1146,12 @@ export class SessionController implements Disposable {
 
         return;
       }
+      case "requestContextBreakdown": {
+        const breakdown = await this.client.send({ type: "get_context_breakdown" });
+        this.#emitOutbound({ kind: "contextBreakdown", requestId: intent.requestId, breakdown });
+
+        return;
+      }
     }
   }
 
