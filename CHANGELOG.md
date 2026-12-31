@@ -20,6 +20,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 - Custom commands, project commands and MCP prompts have clearer icons, and each family of commands now has its own color, in the `/` list and in your messages.
 - The search boxes of the model picker, the session list and the session tree no longer have a frame around them.
 - The hint in the empty message box now also names `#` for issues. When tips are off, the start page shows the same four characters, `@`, `#`, `/` and `$`, in place of the shortcut that adds the selection.
+- Approval cards show the reason, path or language first, and a long command, file content or other tool input as a short preview you can expand. The preview follows the **Collapse tool input** and **Tool input preview lines** settings.
 
 ### Fixed
 

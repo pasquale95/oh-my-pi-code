@@ -17,7 +17,7 @@
 
 .omp-approval-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--omp-s2);
 }
 
@@ -36,7 +36,23 @@
   display: none;
 }
 
-.omp-approval-card > .omp-approval-command {
+.omp-approval-summary {
+  min-width: 0;
+}
+
+.omp-approval-detail code {
+  white-space: pre-wrap;
+}
+
+.omp-approval-detail > div:first-child {
+  color: var(--omp-fg);
+  font-size: 1.1em;
+}
+
+.omp-approval-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   margin: 0;
   padding: var(--omp-s2);
@@ -44,13 +60,24 @@
   border: 1px solid var(--omp-border);
   border-radius: var(--omp-r-sm);
   color: var(--omp-fg);
+}
+
+.omp-approval-panel > .omp-approval-command {
   font-family: var(--omp-mono);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 1.4;
   font-size: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.omp-approval-command > code {
+.omp-approval-panel .omp-approval-command > code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
   font: inherit;
 }
 
@@ -63,5 +90,43 @@
 .omp-approval-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--omp-s2);
+  gap: var(--omp-s1);
+  align-items: center;
+}
+
+/* Reserve space beside the button while letting later rows use the full width. */
+.omp-approval-command:has(+ .omp-card-actions)::before {
+  content: "";
+  float: right;
+  width: 24px;
+  height: 22px;
+}
+
+/* The expand control floats at the top right of the panel, beside the
+   first line, and shows on hover or keyboard focus. */
+.omp-approval-panel > .omp-card-actions {
+  top: calc(var(--omp-s2) + (1.4em - 22px) / 2);
+}
+
+.omp-approval-panel:is(:hover, :focus-within) > .omp-card-actions > .omp-icon-button {
+  opacity: 1;
+}
+
+/* The last visible row fades, so a cut command never looks complete. A short preview fades less,
+   which keeps a single row readable. */
+.omp-approval-command[data-collapsed="true"] {
+  max-height: calc(var(--omp-approval-preview-lines, 1) * 1lh);
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to top,
+    transparent,
+    #000 min(1.5em, var(--omp-approval-preview-lines, 1) * 0.5em)
+  );
+}
+
+.omp-approval-actions > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: var(--omp-s2);
 }

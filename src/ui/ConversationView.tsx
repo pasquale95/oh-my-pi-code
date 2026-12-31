@@ -29,7 +29,10 @@ import { useHostSnapshot } from "./state/use-host-snapshot";
 import { ActivityRow } from "./transcript/ActivityRow/ActivityRow";
 import { ApprovalList } from "./transcript/ApprovalList/ApprovalList";
 import { copyWrittenReferences } from "./transcript/helpers/copy-references";
-import type { TranscriptPreferences } from "./transcript/helpers/transcript-preferences";
+import {
+  TranscriptPreferencesContext,
+  type TranscriptPreferences,
+} from "./transcript/helpers/transcript-preferences";
 import { Transcript } from "./transcript/Transcript/Transcript";
 
 const APPROVAL_FIELDS = ["pendingApprovals"] as const;
@@ -179,7 +182,9 @@ export function ConversationView({
         <div className="omp-setup">
           <ProcessExitBanner store={store} setup />
           {/* omp may wait on a dialog before it finishes starting. */}
-          <StartupApprovals store={store} />
+          <TranscriptPreferencesContext value={preferences}>
+            <StartupApprovals store={store} />
+          </TranscriptPreferencesContext>
           <AskCard store={store} />
           <RequestList store={store} />
         </div>

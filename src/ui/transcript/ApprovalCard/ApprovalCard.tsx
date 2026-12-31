@@ -2,10 +2,19 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useState, type ReactNode } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { PendingApproval } from "../../../protocol/host-state";
 import { Icon } from "../../components/Icon/Icon";
-import { splitApprovalTitle } from "../helpers/approval-title";
+import { ExpandCollapseButton } from "../ExpandCollapseButton/ExpandCollapseButton";
+import { mustStayOpen, splitApprovalTitle } from "../helpers/approval-title";
+import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
 
 /**
  * One permission question from the agent: what it wants to do, the
@@ -36,9 +45,41 @@ export function ApprovalCard({
     onCancel();
   };
 
-  // Keep bash command lines together while rendering all content as text.
-  const { toolLine, detailLines, command } = splitApprovalTitle(approval.title);
+  // Keep input lines together while rendering all content as text.
+  const { toolLine, rows, input: inputBlock } = splitApprovalTitle(approval.title);
   const { planFilePath } = approval;
+  // A plan approval hides its preview; parsed rows and input go with it.
+  const showInput = planFilePath === undefined;
+  const preferences = useContext(TranscriptPreferencesContext);
+  // A block that may hold more than the input matters for the decision, so it never collapses.
+  const collapsible =
+    preferences.inputPreviewLines !== null && !(inputBlock && mustStayOpen(inputBlock));
+  const previewLines = preferences.inputPreviewLines ?? 1;
+  const input = useRef<HTMLPreElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  // Measure the unpadded text even when its container is clipped. A single
+  // command line may wrap across several rows in a narrow sidebar. Only
+  // overflow is re-measured; an explicit expansion survives resizes.
+  useLayoutEffect(() => {
+    const element = input.current;
+    if (!element || !collapsible || !showInput) {
+      setOverflows(false);
+      return;
+    }
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      setOverflows(lineHeight > 0 && element.scrollHeight > lineHeight * previewLines + 1);
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+  }, [inputBlock?.text, collapsible, previewLines, showInput]);
+
   return (
     <div
       className="omp-approval-card"
@@ -54,9 +95,27 @@ export function ApprovalCard({
       }}
     >
       <div className="omp-approval-header">
-        <div className="omp-approval-title">
-          <Icon name="shield" />
-          {toolLine}
+        <div className="omp-approval-summary">
+          <div className="omp-approval-title">
+            <Icon name="shield" />
+            {toolLine}
+          </div>
+          {/* A plan approval hides the plan preview; Open plan shows it in full. */}
+          {showInput && rows.length > 0 ? (
+            <div className="omp-approval-detail">
+              {rows.map((row, index) => (
+                <div key={index}>
+                  {row.kind === "text" ? (
+                    row.text
+                  ) : (
+                    <>
+                      <span>{row.label}:</span> <code>{row.value}</code>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"
@@ -69,17 +128,25 @@ export function ApprovalCard({
           <Icon name="close" />
         </button>
       </div>
-      {command !== undefined ? (
-        <pre className="omp-approval-command">
-          <code>{command}</code>
-        </pre>
-      ) : null}
-      {/* A plan approval hides the plan preview; Open plan shows it in full. */}
-      {detailLines.length > 0 && planFilePath === undefined ? (
-        <div className="omp-approval-detail">
-          {detailLines.map((line, index) => (
-            <div key={index}>{line}</div>
-          ))}
+      {showInput && inputBlock !== undefined ? (
+        <div className="omp-approval-panel">
+          <pre
+            ref={input}
+            className="omp-approval-command"
+            data-collapsed={collapsible && overflows && !expanded}
+            style={{ "--omp-approval-preview-lines": previewLines } as CSSProperties}
+          >
+            <code>{inputBlock.text}</code>
+          </pre>
+          {collapsible && overflows ? (
+            <div className="omp-card-actions">
+              <ExpandCollapseButton
+                expanded={expanded}
+                section="input"
+                onToggle={() => setExpanded((value) => !value)}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="omp-approval-actions">
