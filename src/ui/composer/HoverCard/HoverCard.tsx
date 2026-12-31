@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { slideOutRef } from "../../helpers/motion";
 
 /**
  * A floating readout that explains its anchor on hover or focus.
@@ -53,7 +54,7 @@ export function HoverCard({
     >
       {children}
       {open ? (
-        <div className={`omp-hover-card omp-hover-card-${align}`} role="tooltip">
+        <div ref={slideOutRef} className={`omp-hover-card omp-hover-card-${align}`} role="tooltip">
           {card}
         </div>
       ) : null}

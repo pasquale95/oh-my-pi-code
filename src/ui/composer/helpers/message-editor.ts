@@ -40,7 +40,7 @@ interface MessageSettings {
   readonly commands: readonly RpcAvailableSlashCommand[];
   // The open search trigger, if any.
   readonly trigger: ComposerTrigger;
-  // Text shown while the draft is empty.
+  // Text shown while the draft is empty; backticks mark code.
   readonly placeholder: string;
   // Whether the draft can be edited.
   readonly readOnly: boolean;
@@ -257,6 +257,28 @@ const decorations = StateField.define<MessageDecorations>({
 });
 
 /**
+ * Draws the text of an empty draft, with the parts between backticks as code.
+ *
+ * @param text the placeholder text
+ * @returns the element to show
+ */
+function placeholderElement(text: string): HTMLElement {
+  const element = document.createElement("span");
+  // Every second piece of the split sits between a pair of backticks.
+  for (const [index, piece] of text.split("`").entries()) {
+    if (index % 2 === 1) {
+      const code = document.createElement("code");
+      code.textContent = piece;
+      element.append(code);
+    } else {
+      element.append(piece);
+    }
+  }
+
+  return element;
+}
+
+/**
  * Turns the settings into the part of the editor that changes with them.
  *
  * @param settings what the message box needs to know
@@ -265,7 +287,11 @@ const decorations = StateField.define<MessageDecorations>({
 function settingsExtension(settings: MessageSettings): Extension {
   return [
     settingsFacet.of(settings),
-    placeholder(settings.placeholder),
+    placeholder(() => placeholderElement(settings.placeholder)),
+    // The editor names only a plain text placeholder to screen readers, so an element needs this.
+    EditorView.contentAttributes.of({
+      "aria-placeholder": settings.placeholder.replaceAll("`", ""),
+    }),
     EditorState.readOnly.of(settings.readOnly),
   ];
 }

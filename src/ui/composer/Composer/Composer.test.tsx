@@ -86,6 +86,32 @@ describe("Composer integration", () => {
     expect(store.sentIntents).toEqual([{ kind: "prompt", text: "hello agent", images: undefined }]);
   });
 
+  test("Enter does not send the $ text while every group of its list is collapsed", async () => {
+    const store = createStore(
+      { sessionState: settledSession({ modelPresets: { names: ["cloud"], active: null } }) },
+      false,
+      [model("m1", "Model 1", "custom")],
+    );
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox");
+    await act(async () => {
+      typeDraft(textarea, "$");
+    });
+
+    // Only the presets show, and then not even their rows.
+    fireEvent.click(screen.getByRole("button", { name: "Show Model presets" }));
+    fireEvent.click(screen.getByRole("button", { name: "Model presets" }));
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([]);
+    expect(draftOf(textarea)).toBe("$");
+
+    // Expanded again, Enter picks the preset.
+    fireEvent.click(screen.getByRole("button", { name: "Model presets" }));
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "cloud" }]);
+  });
+
   test("continues a list as one undo step and deletes empty items", () => {
     render(<Composer store={createStore()} />);
     const textarea = screen.getByRole("textbox");
@@ -125,6 +151,18 @@ describe("Composer integration", () => {
 
     expect(draftOf(textarea)).toBe("  indented\n");
     expect(store.sentIntents).toEqual([]);
+  });
+
+  test("Shift+Tab in the open $ list changes the level without opening the model picker", async () => {
+    const store = createStore({}, false, [model("test-model", "Test model", "openai")]);
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "$");
+    await screen.findByRole("option", { name: /Test model/ });
+
+    fireEvent.keyDown(textarea, { key: "Tab", shiftKey: true });
+    expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("Backspace after a picked file removes its space, then the file, without searching again", async () => {
@@ -2286,7 +2324,7 @@ describe("Composer thinking shortcut", () => {
     // Assert: focus stays, the popover shows, and omp picks the next level.
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(textarea);
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
     expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
   });
 
@@ -2326,7 +2364,7 @@ describe("Composer thinking shortcut", () => {
     expect(document.activeElement).toBe(textarea);
     expect(draftOf(textarea)).toBe("/comp");
     expect(screen.getByRole("listbox")).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
     expect(store.sentIntents).toEqual([]);
   });
 });

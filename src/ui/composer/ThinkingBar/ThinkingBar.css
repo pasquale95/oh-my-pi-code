@@ -1,0 +1,211 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* The foot of the model lists: icon, slider, Auto switch. */
+.omp-thinking-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--omp-s2);
+  margin-top: var(--omp-s2);
+  padding-top: var(--omp-s2);
+  border-top: 1px solid var(--omp-border);
+}
+
+/* The icon stands in the column of the filter icons above it. */
+.omp-thinking-bar > .codicon {
+  flex: none;
+  width: 28px;
+  color: var(--omp-description-fg);
+  text-align: center;
+}
+
+.omp-thinking-track {
+  --omp-thinking-knob: 26px;
+  /* The part of the track the knob's center can travel. */
+  --omp-thinking-travel: calc(100% - var(--omp-thinking-knob));
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--omp-thinking-knob);
+  border-radius: var(--omp-r-pill);
+  background: var(--omp-code-bg, transparent);
+  box-shadow: inset 0 0 0 1px var(--omp-border);
+}
+
+.omp-thinking-bar[data-unsupported] {
+  opacity: 0.5;
+}
+
+/* The fill ends in a round knob on the level. */
+.omp-thinking-fill {
+  --omp-heat-from: color-mix(in srgb, var(--omp-fg) 30%, transparent);
+  --omp-heat-to: color-mix(in srgb, var(--omp-fg) 55%, transparent);
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--omp-thinking-knob) + var(--omp-thinking-progress) * var(--omp-thinking-travel));
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--omp-heat-from), var(--omp-heat-to));
+}
+
+/* The higher the level, the hotter the fill: sky, blue, violet, magenta, fire. */
+.omp-thinking-track[data-heat="1"] > .omp-thinking-fill {
+  --omp-heat-from: #2f8fb8;
+  --omp-heat-to: #5ad8e6;
+}
+
+.omp-thinking-track[data-heat="2"] > .omp-thinking-fill {
+  --omp-heat-from: #2563d9;
+  --omp-heat-to: #5a9bff;
+}
+
+.omp-thinking-track[data-heat="3"] > .omp-thinking-fill {
+  --omp-heat-from: #5b35d5;
+  --omp-heat-to: #9b4dff;
+  box-shadow: 0 0 8px rgb(155 77 255 / 45%);
+}
+
+.omp-thinking-track[data-heat="4"] > .omp-thinking-fill {
+  --omp-heat-from: #8b35d5;
+  --omp-heat-to: #ed4abf;
+  box-shadow: 0 0 10px rgb(237 74 191 / 50%);
+}
+
+.omp-thinking-track[data-heat="5"] > .omp-thinking-fill {
+  --omp-heat-from: #e0341a;
+  --omp-heat-to: #ffb03c;
+  box-shadow: 0 0 12px rgb(255 140 50 / 60%);
+}
+
+/* A dot marks where the knob stops for each level. */
+.omp-thinking-dot {
+  position: absolute;
+  bottom: 4px;
+  left: calc(var(--omp-thinking-knob) / 2 + var(--omp-thinking-step) * var(--omp-thinking-travel));
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: var(--omp-description-fg);
+}
+
+.omp-thinking-dot[data-current="true"] {
+  background: #fff;
+}
+
+/* Dark on every theme, because the fill behind it changes color. */
+.omp-thinking-value {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--omp-s2));
+  padding: 1px var(--omp-s2);
+  border-radius: var(--omp-r-pill);
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 0.85em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.omp-thinking-name {
+  flex: none;
+  font-weight: 600;
+}
+
+.omp-thinking-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.7;
+}
+
+/* The native slider takes the pointer and the keys; its thumb is as wide as the knob. */
+.omp-thinking-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.omp-thinking-input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--omp-thinking-knob);
+  height: var(--omp-thinking-knob);
+}
+
+.omp-thinking-input:disabled {
+  cursor: default;
+}
+
+.omp-thinking-track:has(.omp-thinking-input:focus-visible) {
+  outline: 1px solid var(--omp-focus-border);
+  outline-offset: 2px;
+}
+
+.omp-thinking-auto {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--omp-s2);
+  color: var(--omp-description-fg);
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+/* The knob glides to its level, and light runs through the fill, faster when it is hotter. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-thinking-fill {
+    transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .omp-thinking-track:not([data-heat="0"]) > .omp-thinking-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 30%), transparent);
+    animation: omp-thinking-flow 3.2s linear infinite;
+  }
+
+  .omp-thinking-track[data-heat="4"] > .omp-thinking-fill::after {
+    animation-duration: 2s;
+  }
+
+  .omp-thinking-track[data-heat="5"] > .omp-thinking-fill::after {
+    animation-duration: 1.2s;
+  }
+}
+
+/* High contrast and forced colors keep the fill still, like the other animations of the chat. */
+:is(.vscode-high-contrast, .vscode-high-contrast-light)
+  .omp-thinking-track
+  > .omp-thinking-fill::after {
+  content: none;
+}
+
+@media (forced-colors: active) {
+  .omp-thinking-track[data-heat] > .omp-thinking-fill::after {
+    content: none;
+  }
+}
+
+@keyframes omp-thinking-flow {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}

@@ -5,6 +5,10 @@ import type { CancellationToken, Uri } from "vscode";
 import type { WorkspacePort } from "../ports/workspace";
 import type { VscodeEnv } from "./vscode-env";
 
+// Exclusions that keep their meaning inside a brace group: they match at any depth and hold no
+// glob syntax that a group would split, nest or anchor differently.
+const GROUPABLE_EXCLUDE = /^\*\*\/[^{}[\],\\]*[^{}[\],\\/]$/;
+
 /**
  * Finds every workspace file, honoring VS Code's configured search exclusions.
  *
@@ -89,9 +93,15 @@ async function findRootFiles(
     return env.workspace.findFiles(include, undefined, undefined, token);
   }
 
-  // Each pattern runs alone because joining them in braces could nest braces; a file must survive all.
+  // Simple patterns share one scan, so none of them walks a directory another one skips, such as
+  // node_modules. The others run alone, because a group could change what they match.
+  const simple = patterns.filter((pattern) => GROUPABLE_EXCLUDE.test(pattern));
+  const others = patterns.filter((pattern) => !GROUPABLE_EXCLUDE.test(pattern));
+  const excludes = simple.length > 1 ? [`{${simple.join(",")}}`, ...others] : patterns;
+
+  // A file must survive every scan.
   const [first = [], ...rest] = await Promise.all(
-    patterns.map((pattern) => env.workspace.findFiles(include, pattern, undefined, token)),
+    excludes.map((pattern) => env.workspace.findFiles(include, pattern, undefined, token)),
   );
   const survivors = rest.map((uris) => new Set(uris.map((uri) => uri.toString())));
 

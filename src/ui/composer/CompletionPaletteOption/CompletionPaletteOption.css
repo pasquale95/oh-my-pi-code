@@ -46,10 +46,14 @@
   font-size: 0.9em;
 }
 
-.omp-palette-item[aria-selected="true"],
+/* Next to a thinking slider the mouse only tints a row, because the slider follows the highlight. */
 .omp-palette-item:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-palette-item[aria-selected="true"],
+.omp-palette:not(:has(.omp-thinking-bar)) .omp-palette-item:hover {
   --omp-description-fg: var(--omp-list-active-fg);
-  --omp-github-green: var(--omp-list-active-fg);
   background: var(--omp-list-active-bg);
   color: var(--omp-list-active-fg);
 }
@@ -57,6 +61,11 @@
 .omp-palette-item .codicon {
   flex: 0 0 auto;
   color: var(--omp-description-fg);
+}
+
+/* The check of the row in use sits at the right edge, as in the model picker. */
+.omp-palette-item[aria-checked="true"] .codicon:last-child {
+  margin-left: auto;
 }
 
 /* Open issues and pull requests show GitHub's green open state; drafts stay dimmed. */

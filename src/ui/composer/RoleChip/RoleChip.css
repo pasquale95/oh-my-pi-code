@@ -28,6 +28,10 @@
   border-color: color-mix(in srgb, var(--omp-role-color) 45%, transparent);
 }
 
+.omp-role-chip[data-auto="true"] {
+  border-style: dashed;
+}
+
 /* Hues are spread around the colour wheel so neighbouring roles look apart. */
 .omp-role-chip[data-role="default"] {
   --omp-role-hue: 145;

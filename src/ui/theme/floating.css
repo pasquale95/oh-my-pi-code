@@ -3,6 +3,15 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
+/* How far a floating layer is tucked behind its control: 0 is open, 1 is gone. The position and the
+   cut both follow this one value. Animated apart, the browser can move the layer a few frames ahead
+   of its cut, and the layer then shows over the control. */
+@property --omp-floating-hidden {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* ── @ / slash completion popover ─────────────────────────────────────── */
 
 /* Floating layers share one native surface and leave controls free to wrap. */
@@ -13,13 +22,19 @@
   --omp-floating-room-size: var(--omp-floating-room, 100vh);
   --omp-floating-gap: min(var(--omp-s3), calc(var(--omp-floating-room-size) / 4));
   --omp-floating-inset: min(var(--omp-s2), calc(var(--omp-floating-room-size) / 4));
+  /* A closed layer waits past the edge of the control that opens it. The cut stays at that edge,
+     so the layer passes under the control, and leaves room for the shadow elsewhere. */
+  --omp-floating-shift: calc(var(--omp-floating-hidden) * (100% + var(--omp-floating-gap)));
+  translate: 0 var(--omp-floating-shift);
+  clip-path: inset(-24px -24px calc(var(--omp-floating-shift) - var(--omp-floating-gap)));
   position: absolute;
   bottom: calc(var(--omp-floating-offset, 100%) + var(--omp-floating-gap));
   min-width: 0;
-  max-height: min(
+  --omp-floating-max-height: min(
     var(--omp-floating-limit, 100vh),
     calc(var(--omp-floating-room-size) - var(--omp-floating-gap) - var(--omp-floating-inset))
   );
+  max-height: var(--omp-floating-max-height);
   padding: var(--omp-floating-padding, var(--omp-s2));
   padding-block: min(
     var(--omp-floating-padding, var(--omp-s2)),
@@ -32,4 +47,29 @@
   color: var(--omp-fg);
   overflow: auto;
   overflow-wrap: anywhere;
+}
+
+/* A layer slides out from under its control and back with the timing of the panes: up from the
+   composer, down from the header. */
+@media (prefers-reduced-motion: no-preference) {
+  .omp-palette,
+  .omp-hover-card,
+  .omp-popover {
+    transition-property: --omp-floating-hidden;
+    transition-duration: var(--omp-pane-motion);
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :is(.omp-palette, .omp-hover-card, .omp-popover)[data-closing] {
+    --omp-floating-hidden: 1;
+    transition-timing-function: ease-in;
+  }
+
+  @starting-style {
+    .omp-palette,
+    .omp-hover-card,
+    .omp-popover {
+      --omp-floating-hidden: 1;
+    }
+  }
 }

@@ -13,6 +13,10 @@ export type {
    * Where omp prepares and runs auto-compaction, in percent of the context window.
    */
   CompactionBoundaries,
+  /**
+   * A role a model holds, such as `default` or `slow`, with its display tag.
+   */
+  ModelPickerRole,
 } from "@oh-my-pi/pi-coding-agent/modes/rpc/wire/rpc-wire.generated";
 export type {
   /**

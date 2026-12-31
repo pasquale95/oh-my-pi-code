@@ -13,6 +13,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import { modelPresetsOf } from "../../../protocol/model-presets";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
 import type { IssueCatalog, ModelSummary } from "../../../protocol/webview-messages";
 import { revealOption } from "../../helpers/reveal-option";
@@ -25,17 +26,29 @@ import {
   groupIssueOptions,
   groupModelOptions,
   groupSlashCommands,
+  issueCategories,
   mentionPaletteOptions,
+  MODEL_PRESETS_ID,
+  modelCategories,
   paletteReplacement,
+  slashCategories,
   subcommandOptions,
   type IssuePaletteGroup,
   type ModelPaletteGroup,
+  type PaletteCategory,
   type PaletteOption,
   type SlashCommandSource,
   type SlashPaletteGroup,
 } from "../helpers/palette-items";
+import { toggled } from "../helpers/toggled";
+import { defaultModelRow, useModelThinking, type ModelThinking } from "./use-model-thinking";
 
-const COMPLETION_PALETTE_FIELDS = ["workspaceFolders"] as const;
+const COMPLETION_PALETTE_FIELDS = [
+  "workspaceFolders",
+  "workingFolder",
+  "activeFile",
+  "sessionState",
+] as const;
 
 /** State and actions backing the composer's completion palette. */
 export interface CompletionPaletteState {
@@ -45,38 +58,50 @@ export interface CompletionPaletteState {
   readonly setTrigger: Dispatch<SetStateAction<ComposerTrigger>>;
   // Slash-command groups matching the active "/" trigger.
   readonly slashGroups: readonly SlashPaletteGroup[];
-  // Model groups matching the active "$" trigger.
+  // Preset and model groups matching the active "$" trigger.
   readonly modelGroups: readonly ModelPaletteGroup[];
   // Issue and pull request groups matching the active "#" trigger.
   readonly issueGroups: readonly IssuePaletteGroup[];
+  // Command sources, model providers or issue kinds with a match, which the palette can be filtered by.
+  readonly categories: readonly PaletteCategory[];
+  // Ids of the categories to show; empty shows all of them.
+  readonly filter: ReadonlySet<string>;
+  // Turns one category of the filter on or off.
+  readonly toggleFilter: (id: string) => void;
   // Options selectable right now, respecting collapsed groups.
   readonly activeOptions: readonly PaletteOption[];
   // Failure text shown in place of options when a catalog request fails.
   readonly paletteError: string | undefined;
-  // Whether the palette has anything to show, options or an error.
+  // Whether files or issues are still loading and there is no row to show yet.
+  readonly isLoading: boolean;
+  // Whether the palette has anything to show: options, a loading notice or an error.
   readonly hasPaletteContent: boolean;
   // Selected index, clamped to the visible option count.
   readonly selectedClamped: number;
   // Slash-command sources whose group headers are collapsed.
   readonly collapsedSlashGroups: ReadonlySet<SlashCommandSource>;
-  // Model providers whose group headers are collapsed.
+  // Model providers, or the presets, whose group headers are collapsed.
   readonly collapsedModelGroups: ReadonlySet<string>;
   // Issue group kinds whose headers are collapsed.
   readonly collapsedIssueGroups: ReadonlySet<IssuePaletteGroup["id"]>;
   // Collapses or expands a slash-command group.
   readonly setCollapsedSlashGroups: Dispatch<SetStateAction<ReadonlySet<SlashCommandSource>>>;
-  // Collapses or expands a provider group.
-  readonly setCollapsedModelGroups: Dispatch<SetStateAction<ReadonlySet<string>>>;
+  // Collapses or expands a provider group or the presets.
+  readonly toggleModelGroup: (id: string) => void;
   // Collapses or expands an issue or pull request group.
   readonly setCollapsedIssueGroups: Dispatch<SetStateAction<ReadonlySet<IssuePaletteGroup["id"]>>>;
   // Ref of the palette container, used to keep the selection scrolled in.
   readonly paletteRef: RefObject<HTMLDivElement | null>;
   // Applies a text edit and re-detects the trigger at the new cursor; none opens right after a finished reference.
   readonly applyText: (nextText: string, cursor: number, isAfterReference?: boolean) => void;
-  // Replaces the active trigger with the chosen option's text.
-  readonly pickOption: (replacement: string) => void;
-  // Picks a model, closing the trigger and switching without sending.
-  readonly pickModel: (model: ModelSummary) => void;
+  // Replaces the active trigger with the option's text, or switches to its model or preset.
+  readonly pickOption: (option: PaletteOption) => void;
+  // Thinking slider of the highlighted model in the "$" list.
+  readonly thinking: ModelThinking;
+  // Receives the function that moves the slider while it shows.
+  readonly thinkingStepRef: RefObject<((delta: number) => void) | null>;
+  // Returns the focus to the message box.
+  readonly focusInput: () => void;
   // Handles a palette key; returns whether the key was consumed.
   readonly onPaletteKeyDown: (event: KeyboardEvent<HTMLElement>) => boolean;
 }
@@ -86,48 +111,60 @@ const NO_MODELS: readonly ModelSummary[] = [];
 
 /**
  * Loads one catalog while `active`, resetting to empty whenever it deactivates or reloads.
+ * With a `scope`, the last loaded value stays available as `previous`, to show while a new load runs.
  *
  * @param active whether the catalog is currently wanted
  * @param load starts a load; `update` replaces the value while the load is current, and the
  *   optional `cancel` runs when the load is superseded
  * @param errorText failure text reported when the load rejects
  * @param deps values that restart the load when they change
- * @returns the loaded value and the failure text, each undefined until set
+ * @param scope what the value depends on; a change restarts the load, and nothing loaded in another
+ *   scope is returned. Without it no last value is kept
+ * @returns the loaded value and the failure text, each undefined until set, and the last value
+ *   loaded in this scope unless the current load failed
  */
 function useCatalog<T>(
   active: boolean,
   load: (update: (value: T) => void) => { result: Promise<T>; cancel?: () => void },
   errorText: string,
   deps: readonly unknown[],
-): { value: T | undefined; error: string | undefined } {
-  const [value, setValue] = useState<T>();
-  const [error, setError] = useState<string>();
+  scope?: string,
+): { value: T | undefined; previous: T | undefined; error: string | undefined } {
+  const [result, setResult] = useState<{ scope?: string; value?: T; error?: string }>();
+  const [last, setLast] = useState<{ scope: string; value: T }>();
 
   useEffect(() => {
     // Clear the previous result so a stale catalog never shows for a new load.
-    setValue(undefined);
-    setError(undefined);
+    setResult(undefined);
     if (!active) {
       return;
     }
 
     // Start the load and ignore its outcome once this effect is cleaned up.
     let current = true;
+    let updated: T | undefined;
+    const keep = (next: T) => {
+      setResult({ scope, value: next });
+      if (scope !== undefined) {
+        setLast({ scope, value: next });
+      }
+    };
     const request = load((next) => {
       if (current) {
-        setValue(next);
+        updated = next;
+        keep(next);
       }
     });
     request.result
       .then((loaded) => {
         // An update can land before this callback runs; keep the newer value it set.
         if (current) {
-          setValue((previous) => previous ?? loaded);
+          keep(updated ?? loaded);
         }
       })
       .catch(() => {
         if (current) {
-          setError(errorText);
+          setResult({ scope, error: errorText });
         }
       });
 
@@ -136,17 +173,25 @@ function useCatalog<T>(
       request.cancel?.();
     };
     // `load` is recreated every render; `deps` names what truly restarts it.
-  }, [active, errorText, ...deps]);
+  }, [active, errorText, scope, ...deps]);
 
-  return { value, error };
+  // The effect clears an old result only after a render, so a scope change must hide it here.
+  const current = result?.scope === scope ? result : undefined;
+  const previous =
+    current?.error === undefined && last !== undefined && last.scope === scope
+      ? last.value
+      : undefined;
+
+  return { value: current?.value, previous, error: current?.error };
 }
 
 /** Inputs `paletteView` derives the visible palette from. */
 interface PaletteViewInput {
   readonly trigger: ComposerTrigger;
-  readonly slashOptions: readonly RpcAvailableSlashCommand[];
-  readonly modelOptions: readonly ModelSummary[];
-  readonly issueCatalog: IssueCatalog | undefined;
+  readonly slashGroups: readonly SlashPaletteGroup[];
+  readonly modelGroups: readonly ModelPaletteGroup[];
+  readonly issueGroups: readonly IssuePaletteGroup[];
+  readonly issueWarning: string | undefined;
   readonly mentionOptions: readonly string[];
   readonly workspaceFolders: readonly string[] | undefined;
   readonly availableCommands: readonly RpcAvailableSlashCommand[];
@@ -156,46 +201,40 @@ interface PaletteViewInput {
   readonly mentionError: string | undefined;
   readonly modelError: string | undefined;
   readonly issueError: string | undefined;
+  readonly isMentionLoading: boolean;
+  readonly isIssueLoading: boolean;
 }
 
 /** What the palette shows for the active trigger. */
 interface PaletteView {
-  readonly slashGroups: readonly SlashPaletteGroup[];
-  readonly modelGroups: readonly ModelPaletteGroup[];
-  readonly issueGroups: readonly IssuePaletteGroup[];
   readonly activeOptions: readonly PaletteOption[];
   readonly paletteError: string | undefined;
+  readonly isLoading: boolean;
   readonly hasPaletteContent: boolean;
 }
 
 /**
- * Derives groups, selectable options, error text, and emptiness for the active trigger.
+ * Derives selectable options, error text, and emptiness for the active trigger.
  *
- * @param input trigger, loaded catalogs, collapsed groups, and catalog errors
+ * @param input trigger, groups to show, collapsed groups, and catalog errors
  * @returns the palette content to render
  */
 function paletteView(input: PaletteViewInput): PaletteView {
-  const { trigger, collapsedSlashGroups, collapsedModelGroups, collapsedIssueGroups } = input;
-  // Groups exist only for the trigger kind that owns them.
-  const slashGroups = trigger?.kind === "slash" ? groupSlashCommands(input.slashOptions) : [];
-  const modelGroups =
-    trigger?.kind === "model" ? groupModelOptions(input.modelOptions, trigger.query) : [];
-  const issueGroups =
-    trigger?.kind === "issue" && input.issueCatalog
-      ? groupIssueOptions(input.issueCatalog, trigger.query)
-      : [];
-  const groups = { slashGroups, modelGroups, issueGroups };
+  const { trigger, slashGroups, modelGroups, issueGroups } = input;
+  const { collapsedSlashGroups, collapsedModelGroups, collapsedIssueGroups } = input;
 
   // Options, error, and emptiness follow the trigger kind; collapsed groups hide their options.
   switch (trigger?.kind) {
     case "mention": {
       const activeOptions = mentionPaletteOptions(input.mentionOptions, input.workspaceFolders);
+      const isLoading = input.isMentionLoading && activeOptions.length === 0;
 
       return {
-        ...groups,
         activeOptions,
         paletteError: input.mentionError,
-        hasPaletteContent: activeOptions.length > 0 || input.mentionError !== undefined,
+        isLoading,
+        hasPaletteContent:
+          activeOptions.length > 0 || isLoading || input.mentionError !== undefined,
       };
     }
     case "argument": {
@@ -206,9 +245,9 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: undefined,
+        isLoading: false,
         hasPaletteContent: activeOptions.length > 0,
       };
     }
@@ -216,13 +255,14 @@ function paletteView(input: PaletteViewInput): PaletteView {
       const activeOptions = issueGroups.flatMap((group) =>
         collapsedIssueGroups.has(group.id) ? [] : group.options,
       );
-      const paletteError = input.issueError ?? input.issueCatalog?.warning;
+      const paletteError = input.issueError ?? input.issueWarning;
+      const isLoading = input.isIssueLoading && issueGroups.length === 0;
 
       return {
-        ...groups,
         activeOptions,
         paletteError,
-        hasPaletteContent: issueGroups.length > 0 || paletteError !== undefined,
+        isLoading,
+        hasPaletteContent: issueGroups.length > 0 || isLoading || paletteError !== undefined,
       };
     }
     case "model": {
@@ -231,10 +271,10 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: input.modelError,
-        hasPaletteContent: activeOptions.length > 0 || input.modelError !== undefined,
+        isLoading: false,
+        hasPaletteContent: modelGroups.length > 0 || input.modelError !== undefined,
       };
     }
     default: {
@@ -243,9 +283,9 @@ function paletteView(input: PaletteViewInput): PaletteView {
       );
 
       return {
-        ...groups,
         activeOptions,
         paletteError: undefined,
+        isLoading: false,
         hasPaletteContent: slashGroups.length > 0,
       };
     }
@@ -273,8 +313,10 @@ export function useCompletionPalette(
   allowModelPicker = true,
 ): CompletionPaletteState {
   const [trigger, setTrigger] = useState<ComposerTrigger>(undefined);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  // The `#` row the user moved to, by its unique reference, so later pages cannot move the selection.
+  // The row the arrow keys moved to; until then the default row is highlighted.
+  const [selectedIndex, setSelectedIndex] = useState<number>();
+  // The `@` or `#` row the user moved to, by its unique reference, so rows that load later cannot
+  // move the selection.
   const [chosenValue, setChosenValue] = useState<string>();
   const [collapsedSlashGroups, setCollapsedSlashGroups] = useState<ReadonlySet<SlashCommandSource>>(
     new Set(),
@@ -283,27 +325,27 @@ export function useCompletionPalette(
   const [collapsedIssueGroups, setCollapsedIssueGroups] = useState<
     ReadonlySet<IssuePaletteGroup["id"]>
   >(new Set());
+  const [pickedCategories, setPickedCategories] = useState<ReadonlySet<string>>(new Set());
   const paletteRef = useRef<HTMLDivElement>(null);
+  const thinkingStepRef = useRef<((delta: number) => void) | null>(null);
   // The trigger closed with Escape stays closed while the user keeps typing its token. It
   // remembers the draft it was made in, so a draft replaced by sending or restoring drops it.
   const dismissedRef = useRef<
     Pick<Exclude<ComposerTrigger, undefined>, "kind" | "start"> & { text: string }
   >(undefined);
   // Workspace roots keep labels distinct without changing mention values.
-  const workspaceFolders = useHostSnapshot(store, COMPLETION_PALETTE_FIELDS)?.workspaceFolders;
+  const snapshot = useHostSnapshot(store, COMPLETION_PALETTE_FIELDS);
+  const workspaceFolders = snapshot?.workspaceFolders;
   // Text before the `/` limits the list to skills, the only commands omp runs there.
-  const slashOptions =
+  const offeredCommands =
     trigger?.kind === "slash"
-      ? availableCommands.filter(
-          (command) =>
-            (!trigger.isSkillOnly || command.source === "skill") &&
-            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
-        )
+      ? availableCommands.filter((command) => !trigger.isSkillOnly || command.source === "skill")
       : [];
   const mentionStart = trigger?.kind === "mention" ? trigger.start : undefined;
   const mentionQuery = trigger?.kind === "mention" ? trigger.query : "";
-  // One catalog load per active @ token; typing filters its snapshot locally.
-  const { value: mentionCatalog, error: mentionError } = useCatalog(
+  // One catalog load per active @ token; typing filters its snapshot locally. The files of the
+  // last load show meanwhile, as long as paths still resolve against the same folders.
+  const mentions = useCatalog(
     trigger?.kind === "mention",
     () => {
       const request = store.requestMentions();
@@ -312,7 +354,9 @@ export function useCompletionPalette(
     },
     l10n.t("Couldn’t load files."),
     [trigger?.kind, mentionStart, store],
+    JSON.stringify([snapshot?.workingFolder, workspaceFolders]),
   );
+  const mentionCatalog = mentions.value ?? mentions.previous;
   const mentionOptions = useMemo(
     () =>
       trigger?.kind === "mention" && mentionCatalog
@@ -328,9 +372,13 @@ export function useCompletionPalette(
     l10n.t("Couldn’t load models."),
     [trigger?.kind, store],
   );
-  const modelOptions = loadedModels ?? NO_MODELS;
+  const allModels = loadedModels ?? NO_MODELS;
+  // Presets wait for the models, so the list does not change under the user or hide behind an error.
+  const presets = modelPresetsOf(loadedModels ? snapshot?.sessionState : undefined);
   // One issue catalog load per active # token; later pages extend it and typing filters it locally.
-  const { value: issueCatalog, error: issueError } = useCatalog<IssueCatalog>(
+  // The active file decides the repository, so a list shows only while that file is the same.
+  // The fresh first page replaces the whole last list, so older rows leave until their page arrives.
+  const issues = useCatalog<IssueCatalog>(
     trigger?.kind === "issue",
     (update) => {
       const request = store.requestIssues(update);
@@ -339,12 +387,65 @@ export function useCompletionPalette(
     },
     l10n.t("Couldn’t load GitHub issues."),
     [trigger?.kind, trigger?.start, store],
+    JSON.stringify([snapshot?.workingFolder, workspaceFolders, snapshot?.activeFile]),
   );
+  // An old warning may be solved by now, so it is never shown again before the new answer.
+  const issueCatalog =
+    issues.value ?? (issues.previous?.warning === undefined ? issues.previous : undefined);
+
+  // Group everything the typed text matches. Groups exist only for the trigger kind that owns them.
+  const matchedSlash =
+    trigger?.kind === "slash"
+      ? groupSlashCommands(
+          offeredCommands.filter((command) =>
+            command.name.toLowerCase().includes(trigger.query.toLowerCase()),
+          ),
+        )
+      : [];
+  const matchedModels =
+    trigger?.kind === "model" ? groupModelOptions(allModels, presets, trigger.query) : [];
+  const matchedIssues =
+    trigger?.kind === "issue" && issueCatalog ? groupIssueOptions(issueCatalog, trigger.query) : [];
+
+  // Only categories with a match have an icon. They keep the order of the whole list, so typing
+  // does not shuffle them.
+  const matchedIds = new Set<string>([
+    ...matchedSlash.map((group) => group.source),
+    ...matchedModels.map((group) => group.provider),
+    ...matchedIssues.map((group) => group.id),
+  ]);
+  const categories = (
+    trigger?.kind === "model"
+      ? modelCategories(allModels, presets.names.length > 0)
+      : trigger?.kind === "issue" && issueCatalog
+        ? issueCategories(issueCatalog)
+        : slashCategories(offeredCommands)
+  ).filter(({ id }) => matchedIds.has(id));
+
+  // A choice counts only while its icon shows, because the user could not turn it off otherwise.
+  const filter = new Set(categories.map(({ id }) => id).filter((id) => pickedCategories.has(id)));
+  const isShown = (id: string) => filter.size === 0 || filter.has(id);
+  const slashGroups = matchedSlash.filter((group) => isShown(group.source));
+  const modelGroups = matchedModels.filter((group) => isShown(group.provider));
+  const issueGroups = matchedIssues.filter((group) => isShown(group.id));
 
   useEffect(() => {
-    setSelectedIndex(0);
+    setSelectedIndex(undefined);
     setChosenValue(undefined);
   }, [trigger]);
+
+  // Filters by one more or one less category, starting again from the default row.
+  const toggleFilter = useCallback((id: string) => {
+    setPickedCategories((previous) => toggled(previous, id));
+    setSelectedIndex(undefined);
+    setChosenValue(undefined);
+  }, []);
+
+  // The rows shift when a group closes or opens, so a kept position could land on a preset.
+  const toggleModelGroup = useCallback((id: string) => {
+    setCollapsedModelGroups((previous) => toggled(previous, id));
+    setSelectedIndex(undefined);
+  }, []);
 
   // Applies an edit and re-detects the trigger at the resulting cursor.
   const applyText = useCallback(
@@ -373,7 +474,7 @@ export function useCompletionPalette(
   );
 
   // Replaces the active trigger with the chosen option's replacement text and returns focus to the input.
-  const pickOption = useCallback(
+  const replaceTrigger = useCallback(
     (replacement: string) => {
       if (!trigger) {
         return;
@@ -391,37 +492,74 @@ export function useCompletionPalette(
     [inputRef, trigger],
   );
 
-  // Removes the $ selector and switches the model without sending a prompt.
-  const pickModel = useCallback(
-    (model: ModelSummary) => {
-      if (!trigger) {
-        return;
-      }
-      pickOption("");
-      store.sendIntent({ kind: "setModel", provider: model.provider, modelId: model.id });
-    },
-    [pickOption, store, trigger],
-  );
-  const { slashGroups, modelGroups, issueGroups, activeOptions, paletteError, hasPaletteContent } =
-    paletteView({
-      trigger,
-      slashOptions,
-      modelOptions,
-      issueCatalog,
-      mentionOptions,
-      workspaceFolders,
-      availableCommands,
-      collapsedSlashGroups,
-      collapsedModelGroups,
-      collapsedIssueGroups,
-      mentionError,
-      modelError,
-      issueError,
-    });
+  const { activeOptions, paletteError, isLoading, hasPaletteContent } = paletteView({
+    trigger,
+    slashGroups,
+    modelGroups,
+    issueGroups,
+    issueWarning: issueCatalog?.warning,
+    mentionOptions,
+    workspaceFolders,
+    availableCommands,
+    collapsedSlashGroups,
+    collapsedModelGroups,
+    collapsedIssueGroups,
+    mentionError: mentions.error,
+    modelError,
+    issueError: issues.error,
+    isMentionLoading: mentions.value === undefined && mentions.error === undefined,
+    isIssueLoading: issues.value === undefined && issues.error === undefined,
+  });
+  // The model list has its own rule for the first row; the others start from their best match.
+  const defaultIndex =
+    trigger?.kind === "model"
+      ? defaultModelRow(
+          activeOptions,
+          snapshot?.sessionState,
+          trigger.query,
+          (trigger.query !== "" || filter.size > 0) &&
+            modelGroups.every((group) => group.provider === MODEL_PRESETS_ID),
+        )
+      : 0;
+
   // Follow the row the user moved to; until then, or once it is gone, use the row position.
   const chosenIndex = activeOptions.findIndex((option) => option.value === chosenValue);
   const selectedClamped =
-    chosenIndex >= 0 ? chosenIndex : Math.min(selectedIndex, Math.max(0, activeOptions.length - 1));
+    chosenIndex >= 0
+      ? chosenIndex
+      : Math.min(selectedIndex ?? defaultIndex, Math.max(0, activeOptions.length - 1));
+  const thinking = useModelThinking(
+    store,
+    snapshot?.sessionState,
+    activeOptions[selectedClamped]?.model,
+  );
+  const { switchTo, clearPending } = thinking;
+
+  // A filter and an unused thinking level last for one search: the next trigger starts afresh.
+  useEffect(() => {
+    setPickedCategories(new Set());
+    clearPending();
+  }, [trigger?.kind, trigger?.start, clearPending]);
+
+  // A model or preset removes the $ selector and switches without sending a prompt.
+  const pickOption = useCallback(
+    ({ model, preset, value }: PaletteOption) => {
+      if (!trigger) {
+        return;
+      }
+      if (model) {
+        replaceTrigger("");
+        switchTo(model);
+      } else if (preset !== undefined) {
+        replaceTrigger("");
+        store.sendIntent({ kind: "setModelPreset", preset });
+      } else {
+        replaceTrigger(paletteReplacement(trigger.kind, value));
+      }
+    },
+    [replaceTrigger, store, switchTo, trigger],
+  );
+  const focusInput = useCallback(() => inputRef.current?.focus(), [inputRef]);
   // Keep the selected row, and its group header when it opens the group, visible in the palette.
   useEffect(() => {
     revealOption(paletteRef.current?.querySelector(`[aria-selected="true"]`));
@@ -439,14 +577,34 @@ export function useCompletionPalette(
         return true;
       }
 
+      // Right after `$` there is no search text to move through, so the arrows move the slider.
+      if (
+        trigger?.kind === "model" &&
+        !trigger.query &&
+        thinkingStepRef.current &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+        !(event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
+      ) {
+        event.preventDefault();
+        thinkingStepRef.current(event.key === "ArrowRight" ? 1 : -1);
+
+        return true;
+      }
+
       // Navigate and select only when the palette has selectable options.
       if (trigger && activeOptions.length > 0) {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           const step = event.key === "ArrowDown" ? 1 : -1;
-          const next = (selectedClamped + step + activeOptions.length) % activeOptions.length;
+          // Without a highlighted row (-1), down starts at the first row and up at the last.
+          const from = selectedClamped < 0 && step < 0 ? 0 : selectedClamped;
+          const next = (from + step + activeOptions.length) % activeOptions.length;
           setSelectedIndex(next);
-          setChosenValue(trigger.kind === "issue" ? activeOptions[next]?.value : undefined);
+          setChosenValue(
+            trigger.kind === "issue" || trigger.kind === "mention"
+              ? activeOptions[next]?.value
+              : undefined,
+          );
 
           return true;
         }
@@ -454,20 +612,28 @@ export function useCompletionPalette(
           event.preventDefault();
           const chosen = activeOptions[selectedClamped];
           if (chosen) {
-            if (chosen.model) {
-              pickModel(chosen.model);
-            } else {
-              pickOption(paletteReplacement(trigger.kind, chosen.value));
-            }
+            pickOption(chosen);
           }
 
           return true;
         }
       }
 
+      // With every group collapsed there is nothing to pick, but the unfinished `$` is no message.
+      if (
+        trigger?.kind === "model" &&
+        modelGroups.length > 0 &&
+        event.key === "Enter" &&
+        !event.shiftKey
+      ) {
+        event.preventDefault();
+
+        return true;
+      }
+
       return false;
     },
-    [activeOptions, pickModel, pickOption, selectedClamped, text, trigger],
+    [activeOptions, modelGroups.length, pickOption, selectedClamped, text, trigger],
   );
 
   return {
@@ -476,20 +642,26 @@ export function useCompletionPalette(
     slashGroups,
     modelGroups,
     issueGroups,
+    categories,
+    filter,
+    toggleFilter,
     activeOptions,
     paletteError,
+    isLoading,
     hasPaletteContent,
     selectedClamped,
     collapsedSlashGroups,
     collapsedModelGroups,
     collapsedIssueGroups,
     setCollapsedSlashGroups,
-    setCollapsedModelGroups,
+    toggleModelGroup,
     setCollapsedIssueGroups,
     paletteRef,
     applyText,
     pickOption,
-    pickModel,
+    thinking,
+    thinkingStepRef,
+    focusInput,
     onPaletteKeyDown,
   };
 }

@@ -16,6 +16,9 @@
 }
 
 .omp-header .omp-popover {
+  /* Below the header, the layer tucks away upwards. */
+  translate: 0 calc(-1 * var(--omp-floating-shift));
+  clip-path: inset(calc(var(--omp-floating-shift) - var(--omp-floating-gap)) -24px -24px);
   top: calc(var(--omp-floating-offset, 100%) + var(--omp-floating-gap));
   bottom: auto;
   left: var(--omp-s2);

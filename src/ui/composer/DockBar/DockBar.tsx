@@ -24,7 +24,6 @@ import { SkillsControl } from "../SkillsControl/SkillsControl";
 import { StatusLine, useStatusLineWraps, useStatusTexts } from "../StatusLine/StatusLine";
 import { SubagentReadout } from "../SubagentReadout/SubagentReadout";
 import { SubagentsControl } from "../SubagentsControl/SubagentsControl";
-import { ThinkingControl } from "../ThinkingControl/ThinkingControl";
 import { TodoControl } from "../TodoControl/TodoControl";
 
 // Shared empty list, so a hidden status line keeps a stable value.
@@ -45,9 +44,9 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * divider — holding the attach button, which model is answering, how hard it
  * is thinking, how fast, how much context is left, and the send/stop action.
  *
- * Model and thinking level are pills because they are *controls* — each
- * opens its own in-webview popover (the model picker grouped by provider,
- * the thinking-level list limited to what the active model supports).
+ * Model and thinking level share one pill because they are *controls* — it
+ * opens the model picker, grouped by provider, with the thinking slider of
+ * the highlighted model at its foot.
  * The popovers spawn above the whole composer — the dock row is static,
  * so they position against .omp-composer — and each dismisses itself on
  * Escape, a pointerdown outside it and its pill, or focus leaving. The host's
@@ -55,7 +54,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * no longer delegate to them. The rate is a readout, so it is quiet text.
  * The context meter belongs to the row but shows on the composer's top edge, and
  * opens the context statistics of the conversation on screen. While the conversation on
- * screen has an open task, its Todo button follows the thinking control; once it
+ * screen has an open task, its Todo button follows the model control; once it
  * has spawned a direct worker, the subagents button follows too. Skills in its
  * context get their own button before the Todo one, and a goal and a loop in the main
  * session get theirs after the subagents. `/goal` alone opens the goal's popover too. Their popovers
@@ -145,7 +144,6 @@ export function DockBar({
   const tps = sessionState?.tokensPerSecond;
   const [popover, setPopover] = useState<
     | "model"
-    | "thinking"
     | "modeToggles"
     | "context"
     | "todo"
@@ -171,7 +169,7 @@ export function DockBar({
   }
   // A disabled dock cannot keep a picker open that would still send selections; the read-only
   // context statistics, plan and workers stay available.
-  if (disabled && (popover === "model" || popover === "thinking" || popover === "modeToggles")) {
+  if (disabled && (popover === "model" || popover === "modeToggles")) {
     setPopover(undefined);
   }
 
@@ -263,15 +261,7 @@ export function DockBar({
               disabled={disabled}
               isOpen={popover === "model"}
               onToggle={() => setPopover((p) => (p === "model" ? undefined : "model"))}
-              onClose={closePopover}
-            />
-            <ThinkingControl
-              sessionState={sessionState}
-              store={store}
-              disabled={disabled}
-              isOpen={popover === "thinking"}
-              onToggle={() => setPopover((p) => (p === "thinking" ? undefined : "thinking"))}
-              onOpen={() => setPopover("thinking")}
+              onOpen={() => setPopover("model")}
               onClose={closePopover}
               cycleRef={cycleThinkingRef}
             />

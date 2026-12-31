@@ -73,9 +73,14 @@
   --omp-syntax-function: var(--vscode-symbolIcon-functionForeground, var(--omp-fg));
   --omp-syntax-type: var(--vscode-symbolIcon-classForeground, var(--omp-fg));
   --omp-syntax-variable: var(--vscode-symbolIcon-variableForeground, var(--omp-fg));
-  /* Icon colors that tell apart what a message refers to. */
-  --omp-ref-skill: var(--vscode-charts-purple, var(--omp-fg));
+  /* Icon colors that tell the families of commands apart. Green stands for issues and pull
+     requests, and red for errors, so no family uses them. */
   --omp-ref-command: var(--vscode-charts-blue, var(--omp-fg));
+  --omp-ref-custom: var(--vscode-charts-orange, var(--omp-fg));
+  --omp-ref-project: var(--vscode-terminal-ansiYellow, var(--omp-fg));
+  --omp-ref-mcp: var(--vscode-terminal-ansiCyan, var(--omp-fg));
+  --omp-ref-skill: var(--vscode-charts-purple, var(--omp-fg));
+  --omp-ref-extension: var(--vscode-terminal-ansiMagenta, var(--omp-fg));
   /* The green GitHub itself gives issue and pull request icons, on a dark and a light page. */
   --omp-github-green: #3fb950;
   --omp-shadow: var(--vscode-widget-shadow, rgb(0 0 0 / 36%));
@@ -94,6 +99,9 @@
   --omp-chat-gutter: clamp(12px, 4vw, 28px);
   --omp-icon-column: 24px;
   --omp-operation-line-height: max(24px, calc(var(--vscode-font-size, 13px) * 1.5));
+
+  /* Both model lists, in the picker and after `$`, show the same number of rows. */
+  --omp-model-list-height: min(240px, 36vh);
 
   --omp-tool-font-size: 11.5px;
   --omp-control-font-size: calc(var(--vscode-font-size, 13px) * 0.85);

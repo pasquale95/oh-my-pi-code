@@ -12,12 +12,22 @@ import type { ReactNode } from "react";
  *
  * @param name the codicon name without its `codicon-` prefix
  * @param spin whether to apply the codicon spin animation
+ * @param kind what the icon stands for, for styles that color it by kind
  * @returns the icon element, hidden from assistive tech (labels carry meaning)
  */
-export function Icon({ name, spin }: { name: string; spin?: boolean }): ReactNode {
+export function Icon({
+  name,
+  spin,
+  kind,
+}: {
+  name: string;
+  spin?: boolean;
+  kind?: string;
+}): ReactNode {
   return (
     <span
       className={`codicon codicon-${name}${spin ? " codicon-modifier-spin" : ""}`}
+      data-kind={kind}
       aria-hidden
     />
   );

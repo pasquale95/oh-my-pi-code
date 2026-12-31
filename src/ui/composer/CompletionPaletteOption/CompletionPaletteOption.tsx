@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Icon, VendorMark } from "../../components/Icon/Icon";
 import type { PaletteOption } from "../helpers/palette-items";
 import { vendorOf } from "../helpers/vendor";
+import { RoleChip } from "../RoleChip/RoleChip";
 
 /**
  * Renders one selectable completion row.
@@ -27,6 +28,7 @@ export function CompletionPaletteOption({
     <div
       role="option"
       aria-selected={isSelected}
+      aria-checked={option.isActive}
       className="omp-palette-item"
       data-open={option.isOpen}
       onMouseDown={(event) => {
@@ -39,11 +41,21 @@ export function CompletionPaletteOption({
       ) : vendor ? (
         <VendorMark mark={vendor.mark} />
       ) : (
-        <Icon name={option.icon} />
+        <Icon name={option.icon} kind={option.kind} />
       )}
-      <span className="omp-palette-primary">{option.primary}</span>
+      {option.model?.roles ? (
+        <span className="omp-model-name">
+          <span className="omp-palette-primary">{option.primary}</span>
+          {option.model.roles.map(({ role, label, auto }) => (
+            <RoleChip key={role} role={role} label={label} isAuto={auto} />
+          ))}
+        </span>
+      ) : (
+        <span className="omp-palette-primary">{option.primary}</span>
+      )}
       {option.hint ? <span className="omp-palette-hint">{option.hint}</span> : null}
       {option.secondary ? <span className="omp-palette-secondary">{option.secondary}</span> : null}
+      {option.isActive ? <Icon name="check" /> : null}
     </div>
   );
 }

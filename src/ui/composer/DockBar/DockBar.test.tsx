@@ -84,7 +84,6 @@ const CATALOG: readonly ModelSummary[] = [
     contextWindow: 200000,
     reasoning: true,
     cost: { input: 3, output: 15 },
-    thinkingEfforts: ["low", "medium", "high"],
   },
   {
     id: "gpt-5.6",
@@ -516,13 +515,16 @@ describe("DockBar", () => {
     expect(advisorSwitch.disabled).toBe(false);
   });
 
-  test("the thinking pill is disabled for a model with no effort surface", () => {
-    const store = fakeStore();
-    renderDockBar(PLAIN_SESSION, store);
+  test("for a model with no effort surface the slider and Auto are locked, and models can still be picked", () => {
+    renderDockBar(PLAIN_SESSION, fakeStore());
 
-    const pill = screen.getByTitle("This model has no thinking control");
-    expect((pill as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("listbox", { name: "Thinking level" })).toBeNull();
+    fireEvent.click(screen.getByTitle("This model has no thinking control"));
+
+    const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
+    expect(slider.disabled).toBe(true);
+    const auto = screen.getByRole("switch", { name: "Auto" }) as HTMLButtonElement;
+    expect(auto.disabled).toBe(true);
+    expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(false);
   });
 
   test("the effort readout shows the capitalized level with no meter", () => {
@@ -535,12 +537,12 @@ describe("DockBar", () => {
     expect(container.querySelector(".omp-thinking-meter-seg")).toBeNull();
   });
 
-  test("the thinking popover shows a full-width slider spanning off..high, with auto outside it", () => {
+  test("the model picker holds a slider spanning off..high, with auto outside it", () => {
     const store = fakeStore();
     renderDockBar(MODEL_SESSION, store);
 
     fireEvent.click(screen.getByTitle("Thinking level"));
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
     const slider = screen.getByRole("slider", { name: "Thinking level" }) as HTMLInputElement;
     expect(slider.min).toBe("0");
     expect(slider.max).toBe("3"); // off, low, medium, high
@@ -670,7 +672,7 @@ describe("DockBar", () => {
 
     // Assert: the cycle reaches omp and the popover opens.
     expect(sentIntents(store)).toEqual([{ kind: "cycleThinkingLevel" }]);
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
   });
 
   test("cycling opens the popover beside the composer; Escape, typing, Enter or a click there closes it", () => {
@@ -686,46 +688,46 @@ describe("DockBar", () => {
 
     // Cycling shows the popover while focus stays in the composer.
     act(() => cycleThinking.current?.());
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
     expect(document.activeElement).toBe(input);
     expect(sentIntents(store)).toEqual([{ kind: "cycleThinkingLevel" }]);
 
     // Escape closes only the popover, so the composer cannot also stop a turn.
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
     expect(composerKeys).toEqual([]);
 
     // Typing in the composer closes a shortcut-opened popover.
     act(() => cycleThinking.current?.());
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
     fireEvent.input(input, { target: { value: "a" } });
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
 
     // A click in the composer also closes it.
     act(() => cycleThinking.current?.());
     fireEvent.pointerDown(input);
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
 
     // Enter closes it and still reaches the composer, which sends the message.
     act(() => cycleThinking.current?.());
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
     expect(composerKeys).toEqual(["Enter"]);
     input.remove();
   });
 
-  test("a pointerdown outside the dock closes the thinking popover; inside it stays open", () => {
+  test("a pointerdown outside the dock closes the model picker; on the slider it stays open", () => {
     const store = fakeStore();
     renderDockBar(MODEL_SESSION, store);
 
     fireEvent.click(screen.getByTitle("Thinking level"));
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
 
     fireEvent.pointerDown(screen.getByRole("slider", { name: "Thinking level" }));
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
 
     fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
   });
 
   test("the slider track renders one always-colored dot per step, marking the current one", () => {
@@ -733,7 +735,7 @@ describe("DockBar", () => {
     const { container } = renderDockBar(MODEL_SESSION, store);
 
     fireEvent.click(screen.getByTitle("Thinking level"));
-    const dots = Array.from(container.querySelectorAll<HTMLElement>(".omp-thinking-slider-dot"));
+    const dots = Array.from(container.querySelectorAll<HTMLElement>(".omp-thinking-dot"));
 
     // off, low, medium (current), high — none dimmed regardless of position.
     expect(dots).toHaveLength(4);
@@ -802,7 +804,7 @@ describe("DockBar", () => {
     expect(document.activeElement).toBe(chip);
   });
 
-  test("Escape closes the thinking popover while Auto disables the slider", () => {
+  test("Escape closes the model picker while Auto disables the slider", () => {
     const store = fakeStore();
     renderDockBar(AUTO_SESSION, store);
     fireEvent.click(screen.getByTitle("Thinking level"));
@@ -810,7 +812,7 @@ describe("DockBar", () => {
 
     fireEvent.keyDown(screen.getByRole("switch", { name: "Auto" }), { key: "Escape" });
 
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
   });
 
   test("model picker: Tab never picks, the highlight is exposed, and a pick refocuses the composer", async () => {
@@ -854,8 +856,8 @@ describe("DockBar", () => {
     await screen.findAllByRole("option"); // wait for the catalog fetch
 
     const before = screen.getAllByRole("option").length;
-    const head = screen.getByRole("button", { name: /OpenAI/i });
-    expect(head.getAttribute("aria-expanded")).toBe("true");
+    // The provider's filter icon carries its name too; only the group header opens and closes.
+    const head = screen.getByRole("button", { name: /OpenAI/i, expanded: true });
     fireEvent.click(head);
     expect(head.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getAllByRole("option").length).toBeLessThan(before);

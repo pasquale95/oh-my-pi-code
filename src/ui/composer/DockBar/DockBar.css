@@ -145,16 +145,8 @@
   background: color-mix(in srgb, var(--omp-border) 80%, var(--omp-fg) 20%);
 }
 
-/* Effort half: the divider margins own the inner spacing; no per-half
-   hover background — the group lights its border. */
+/* The divider margins own the inner spacing; the level closes the card. */
 .omp-control-group .omp-effort {
-  gap: 0;
-  padding: 4px 6px 4px 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.omp-control-group .omp-effort:hover {
-  background: transparent;
+  align-self: stretch;
+  padding-right: 6px;
 }

@@ -4,7 +4,6 @@
 import * as l10n from "@vscode/l10n";
 import { memo, useCallback, useMemo, type MouseEvent, type ReactNode } from "react";
 import { OmpMark } from "../../components/Icon/Icon";
-import { isMacPlatform } from "../../helpers/platform";
 import type { HostStore } from "../../state/store";
 import { ApprovalList } from "../ApprovalList/ApprovalList";
 import { EarlierHistory } from "../EarlierHistory/EarlierHistory";
@@ -27,7 +26,7 @@ import { WorkFlow } from "../WorkFlow/WorkFlow";
  *
  * @param store the host store the tip carousel reads and dismisses through
  * @param showTips whether the tip carousel replaces the static key hints
- * @returns the brand mark, prompt guidance, and either the tip carousel or editor-context shortcuts
+ * @returns the brand mark, prompt guidance, and either the tip carousel or the keys that open a list
  */
 function EmptyState({ store, showTips }: { store: HostStore; showTips: boolean }): ReactNode {
   return (
@@ -42,13 +41,16 @@ function EmptyState({ store, showTips }: { store: HostStore; showTips: boolean }
       ) : (
         <div className="omp-empty-hints">
           <span>
-            <kbd>@</kbd> {l10n.t("files")}
+            <code>@</code> {l10n.t("files")}
           </span>
           <span>
-            <kbd>/</kbd> {l10n.t("commands")}
+            <code>#</code> {l10n.t("issues")}
           </span>
           <span>
-            <kbd>{isMacPlatform() ? "⌘L" : "Ctrl+L"}</kbd> {l10n.t("add selection")}
+            <code>/</code> {l10n.t("commands")}
+          </span>
+          <span>
+            <code>$</code> {l10n.t("models")}
           </span>
         </div>
       )}
