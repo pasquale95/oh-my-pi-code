@@ -10,9 +10,7 @@ The controls below the message box let you choose which model answers and how mu
 
 ## Pick a model and thinking level
 
-![Picking a model from the list, then setting the thinking level with the slider](../assets/videos/model-thinking.mp4)
-
-<!-- RECORDING: model-thinking.mp4 | Open the model control, move to another model with the arrow keys, raise its level on the slider at the foot, press Enter, then turn Auto on -->
+![Moving to another model in the list, raising its thinking level on the slider, switching to it, then turning Auto on](../assets/videos/model-thinking.mp4)
 
 The model control sits in the dock below the message box, shows the model and its thinking level, and applies to the focused pane. If no models appear, [set up a model in omp](../reference/troubleshooting.md#sign-in-and-models).
 

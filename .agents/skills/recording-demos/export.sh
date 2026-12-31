@@ -17,7 +17,7 @@ ffmpeg -v error -y -i "$1.mp4" -vf "fps=12/$length,scale=780:-1,tile=3x4:padding
 # The GIF has no zoom, because zoomed frames make it several times bigger.
 if [ $# -gt 1 ]; then
   python3 "$HERE/compose.py" "$1" "$1.flat.mp4" 1
-  ffmpeg -v error -y -i "$1.flat.mp4" -vf "fps=10,scale=1320:-1:flags=lanczos,palettegen=max_colors=128:stats_mode=diff" -frames:v 1 -update 1 palette.png </dev/null
+  ffmpeg -v error -y -i "$1.flat.mp4" -vf "fps=10,scale=1320:-1:flags=lanczos,palettegen=stats_mode=diff" -frames:v 1 -update 1 palette.png </dev/null
   ffmpeg -v error -y -i "$1.flat.mp4" -i palette.png -filter_complex "[0]fps=10,scale=1320:-1:flags=lanczos[x];[x][1]paletteuse=dither=none:diff_mode=rectangle" "$2.gif" </dev/null
 fi
 ls -l "$1.mp4" ${2:+"$2.gif"} | awk '{print $5, $NF}'
