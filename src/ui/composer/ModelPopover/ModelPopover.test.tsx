@@ -86,11 +86,64 @@ describe("ModelPopover", () => {
         onClose={() => {}}
       />,
     );
-    await screen.findByText("local-1");
+    await screen.findByText("Model 0");
     const search = screen.getByRole("combobox");
     fireEvent.change(search, { target: { value: "LOCAL" } });
     fireEvent.keyDown(search, { key: "Enter" });
     expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "local-1" }]);
+  });
+
+  test("a search starts on a preset only once the models loaded or failed to", async () => {
+    const { promise, reject } = Promise.withResolvers<ModelSummary[]>();
+    const store = { ...fakeStore([]), requestModels: () => promise };
+    render(
+      <ModelPopover
+        sessionState={presetsState(["cloud"])}
+        store={store as never}
+        onClose={() => {}}
+      />,
+    );
+    const search = screen.getByRole("combobox");
+    fireEvent.change(search, { target: { value: "cl" } });
+    expect(screen.getByRole("option").textContent).toBe("cloud");
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(store.sentIntents).toEqual([]);
+
+    await act(async () => reject(new Error("offline")));
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "cloud" }]);
+  });
+
+  test("a search of only spaces keeps the highlight on what is in use", async () => {
+    render(
+      <ModelPopover
+        sessionState={{ ...presetsState(["cloud", "local"], "local"), model: MODELS[1] as never }}
+        store={fakeStore(MODELS) as never}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText("Model 1");
+    const highlighted = () => screen.getByRole("option", { selected: true }).textContent;
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: " " } });
+    expect(highlighted()).toContain("Model 1");
+    fireEvent.click(screen.getByRole("button", { name: "Show Model presets" }));
+    expect(highlighted()).toBe("local");
+  });
+
+  test("Enter on the slider does not switch to a highlighted preset", async () => {
+    const store = fakeStore(MODELS);
+    render(
+      <ModelPopover
+        sessionState={{ ...presetsState(["cloud"]), model: MODELS[0] as never }}
+        store={store as never}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText("Model 0");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowUp" });
+    expect(screen.getByRole("option", { selected: true }).textContent).toBe("cloud");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(store.sentIntents).toEqual([]);
   });
 
   test("a search that matches both starts on the model, not on the preset above it", async () => {

@@ -191,12 +191,15 @@ export function ModelPopover({
   );
   const active = sessionState?.model;
 
-  // Without a row to start from, such as while the models load, none is highlighted (-1).
+  // Without a row to start from, none is highlighted (-1). While the models load, one may still
+  // match the search, so the search does not start on a preset yet.
+  const search = query.trim();
+  const isSettled = models !== undefined || error;
   const defaultIndex = defaultModelRow(
     visibleFlat,
     sessionState,
-    query,
-    groups.length === 0 && (query !== "" || isPresetsOnly),
+    search,
+    isPresetsOnly || (isSettled && groups.length === 0 && search !== ""),
   );
   const selectedClamped = Math.min(selected ?? defaultIndex, visibleFlat.length - 1);
 
@@ -461,7 +464,8 @@ export function ModelPopover({
           model={thinking.model}
           onSelect={thinking.onSelect}
           onAccept={() => {
-            if (highlighted) {
+            // On a preset the slider belongs to the current model, so Enter there picks nothing.
+            if (highlighted?.model) {
               pick(highlighted);
             }
           }}

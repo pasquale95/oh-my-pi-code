@@ -19,6 +19,7 @@ export function modelPresetsOf(
 
   // Validate the wire values before the picker or command handler uses them.
   const { names, active } = reported;
+
   return {
     names: Array.isArray(names)
       ? names.filter((name): name is string => typeof name === "string" && name.length > 0)

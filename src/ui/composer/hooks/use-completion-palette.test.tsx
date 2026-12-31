@@ -293,6 +293,14 @@ describe("useCompletionPalette", () => {
       expect(store.sentIntents).toEqual([{ kind: "setModelPreset", preset: "one-team" }]);
     });
 
+    test("Enter on the slider does not switch to a highlighted preset", async () => {
+      const { store } = await open("$");
+      fireEvent.click(screen.getByRole("button", { name: "Show Model presets" }));
+      expect(highlighted()).toBe("one-team");
+      fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+      expect(store.sentIntents).toEqual([]);
+    });
+
     test("a search starts on a preset only when no model matches", async () => {
       const { store, textarea } = await open("$one");
       expect(names()).toEqual(["one-team", "one"]);

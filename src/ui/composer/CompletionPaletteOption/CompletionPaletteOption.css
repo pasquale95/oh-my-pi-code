@@ -22,8 +22,9 @@
   text-overflow: ellipsis;
 }
 
-/* Names without supporting text can use the whole row, shrinking only when necessary. */
-.omp-palette-primary:last-child {
+/* Names without supporting text, or with only a check, can use the whole row, shrinking only when necessary. */
+.omp-palette-primary:last-child,
+.omp-palette-item[aria-checked="true"] .omp-palette-primary {
   flex-shrink: 1;
   max-width: none;
 }

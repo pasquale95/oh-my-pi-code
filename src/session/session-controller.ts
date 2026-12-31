@@ -1143,6 +1143,7 @@ export class SessionController implements Disposable {
           type: "prompt",
           message: `/modelpreset switch ${intent.preset}`,
         });
+
         return;
       }
       case "requestModels": {

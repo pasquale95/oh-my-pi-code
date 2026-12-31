@@ -6,7 +6,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Added
 
-- The model picker and the `$` list show your saved model presets above the models, with a check on the active one. Click one, or move to it with the arrow keys and press Enter, to switch to it. The presets have their own icon in the column on the left, which shows only them ([#75](https://github.com/pasquale95/oh-my-pi-code/issues/75)). Needs omp 19.9.0.
+- The model picker and the `$` list show your saved model presets above the models, with a check on the active one. Click one, or move to it with the arrow keys and press Enter, to switch to it. The presets have their own icon in the column on the left, which shows only them ([#67](https://github.com/pasquale95/oh-my-pi-code/pull/67) by [@vlakam](https://github.com/vlakam)). Needs omp 19.9.0.
 - Click the percentage above the message box to see what fills the context: the system prompt, tools, messages, thinking and tool output each have a color in one bar and a row with their tokens. The bar also shows the space omp keeps free for automatic compaction and how much is left before it runs ([#53](https://github.com/pasquale95/oh-my-pi-code/issues/53)). Needs omp 19.9.0.
 
 ### Changed

@@ -230,8 +230,9 @@ export function CompletionPalette({ palette }: { palette: CompletionPaletteState
             model={thinking.model}
             onSelect={thinking.onSelect}
             onAccept={() => {
+              // On a preset the slider belongs to the current model, so Enter there picks nothing.
               const option = activeOptions[selectedClamped];
-              if (option) {
+              if (option?.model) {
                 pickOption(option);
               }
             }}
