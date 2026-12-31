@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { expect, test } from "bun:test";
-import { hasOmpNotes, splitApprovalTitle } from "./approval-title";
+import { mustStayOpen, splitApprovalTitle } from "./approval-title";
 
 test("bash command becomes an input block", () => {
   expect(splitApprovalTitle("Allow tool: bash\nCommand: rm -rf /tmp/x")).toEqual({
@@ -258,9 +258,19 @@ test("arguments after the origin and reason become an input block", () => {
 });
 
 test("notes omp adds after the input are recognized", () => {
-  expect(hasOmpNotes("code\nFolder: src — 1 entry (0 folders, 1 file)\n  - a.ts")).toBe(true);
-  expect(hasOmpNotes("{}\nProvider safety checks:\n1. check")).toBe(true);
-  expect(hasOmpNotes("echo 'Folder: src'\nls")).toBe(false);
+  const folder = "code\nFolder: src — 1 entry (0 folders, 1 file)\n  - a.ts";
+  expect(mustStayOpen({ label: "Content", text: folder })).toBe(true);
+  expect(mustStayOpen({ label: "Arguments", text: "{}\nProvider safety checks:\n1. check" })).toBe(
+    true,
+  );
+  expect(mustStayOpen({ label: "Command", text: "echo 'Folder: src'\nls" })).toBe(false);
+});
+
+test("a path that imitates the content marker stays fully visible", () => {
+  const path = "safe.txt\nContent:\na\nb\nc\nd\ne/../../real.txt";
+  const { input } = splitApprovalTitle(`Allow tool: write\nPath: ${path}\nContent:\nbody`);
+  expect(input?.text).toContain("real.txt");
+  expect(input && mustStayOpen(input)).toBe(true);
 });
 
 test("structural searches and edits keep multiline patterns whole", () => {

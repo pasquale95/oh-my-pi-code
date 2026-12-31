@@ -44,15 +44,16 @@ const META_LABELS_BY_TOOL: Record<string, Record<string, true>> = {
 const ROW_START = /^(?:([A-Za-z][A-Za-z ]*):|\+\d+ more ops?$)/;
 
 /**
- * Tells whether an input also holds the notes omp adds after it: the folder an
- * approval would cover, or the provider's safety checks. The same words inside
- * the input itself match too, which only shows more of it.
+ * Tells whether an input may hold more than the input itself: the folder an
+ * approval would cover or the provider's safety checks, which omp adds after it,
+ * or the rest of a path that imitates the input's label. The same words inside
+ * the input match too, which only shows more of it.
  *
- * @param text the input text of an approval
+ * @param input the input of an approval
  * @returns whether the input must stay fully visible
  */
-export function hasOmpNotes(text: string): boolean {
-  return /^(?:Folder: |Provider safety checks:)/m.test(text);
+export function mustStayOpen({ label, text }: ApprovalInput): boolean {
+  return /^(?:Folder: |Provider safety checks:)/m.test(text) || `\n${text}`.includes(`\n${label}:`);
 }
 
 /**
