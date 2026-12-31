@@ -7374,3 +7374,231 @@ describe("dictation", () => {
     expect(notifier.errors).toEqual([]);
   });
 });
+
+/**
+ * Builds an assistant message with Task calls in invocation order.
+ *
+ * @param callIds the Task tool call ids
+ * @returns a synthetic assistant message
+ */
+function taskCallMessage(...callIds: string[]): Record<string, unknown> {
+  return {
+    role: "assistant",
+    content: callIds.map((id) => ({
+      type: "toolCall",
+      id,
+      name: "task",
+      arguments: { task: id },
+    })),
+    timestamp: 1,
+  };
+}
+
+/**
+ * Builds a saved Task result for the supplied workers.
+ *
+ * @param callId the parent Task tool call id
+ * @param workers worker ids and their spawn indexes
+ * @returns a synthetic tool-result message
+ */
+function taskResultMessage(
+  callId: string,
+  workers: readonly { id: string; index: number; agent?: string }[],
+): Record<string, unknown> {
+  return {
+    role: "toolResult",
+    toolName: "task",
+    toolCallId: callId,
+    content: [],
+    timestamp: 2,
+    details: {
+      progress: [],
+      results: workers.map((worker) => ({
+        ...worker,
+        agent: worker.agent ?? "scout",
+        exitCode: 0,
+      })),
+    },
+  };
+}
+
+/**
+ * A scripted get_entries reply.
+ */
+interface HistoryReply {
+  entries: unknown[];
+  leafId: string | null;
+}
+
+/**
+ * Connects a controller to a scripted history and live registry.
+ *
+ * @param reply the get_entries reply
+ * @param subagents the live worker registry
+ * @returns the connected harness
+ */
+async function connectedWithHistory(
+  reply: HistoryReply,
+  subagents: object[] = [],
+): Promise<Harness> {
+  const harness = buildHarness();
+  driveHandshake(harness.transport);
+  const connecting = harness.controller.connect();
+  await answerNextCommand(harness.transport, "get_state", MINIMAL_SESSION_STATE);
+  await answerNextCommand(harness.transport, "get_entries", reply);
+  await answerNextCommand(harness.transport, "set_host_tools", { toolNames: [] });
+  await answerNextCommand(harness.transport, "set_host_uri_schemes", { schemes: [] });
+  await answerNextCommand(harness.transport, "set_subagent_subscription", { level: "progress" });
+  await answerNextCommand(harness.transport, "get_subagents", { subagents });
+  await connecting;
+  harness.transport.written = [];
+
+  return harness;
+}
+
+/**
+ * Reads the launch ranks exposed to the webview.
+ *
+ * @param controller the controller whose snapshot is inspected
+ * @returns worker ids mapped to their launch ranks
+ */
+function taskLaunchRanks(controller: SessionController): Record<string, number | undefined> {
+  return Object.fromEntries(
+    controller.snapshot().subagents.map((worker) => [worker.id, worker.launchRank]),
+  );
+}
+
+/**
+ * Puts a compaction between hidden and visible synthetic messages.
+ *
+ * @param messages the messages in conversation order
+ * @param hiddenCount the number of messages hidden before the compaction
+ * @returns a compacted get_entries reply
+ */
+function compactedTaskHistory(messages: readonly unknown[], hiddenCount: number): HistoryReply {
+  const entries = messages.map((message, index) => ({
+    type: "message",
+    id: `entry-${index}`,
+    parentId: index === 0 ? null : `entry-${index - 1}`,
+    timestamp: new Date(index).toISOString(),
+    message,
+  }));
+  const visible = entries.slice(hiddenCount).map((entry, index) => ({
+    ...entry,
+    parentId: index === 0 ? "compact" : `entry-${hiddenCount + index - 1}`,
+  }));
+  const compacted = [
+    ...entries.slice(0, hiddenCount),
+    {
+      type: "compaction",
+      id: "compact",
+      parentId: `entry-${hiddenCount - 1}`,
+      timestamp: new Date(hiddenCount).toISOString(),
+      summary: "summary",
+      firstKeptEntryId: `entry-${hiddenCount}`,
+      tokensBefore: 1,
+    },
+    ...visible,
+  ];
+
+  return historyReply({ entries: compacted, leafId: `entry-${messages.length - 1}` });
+}
+
+describe("SessionController — subagent launch ranks", () => {
+  const messages = [
+    taskCallMessage("A", "B"),
+    taskCallMessage("C"),
+    taskResultMessage("C", [{ id: "tango", index: 0 }]),
+    taskResultMessage("A", [
+      { id: "zebra", index: 0 },
+      { id: "alpha", index: 1 },
+    ]),
+    taskResultMessage("B", [{ id: "middle", index: 0 }]),
+  ];
+  const expected = { zebra: 0, alpha: 0, middle: 1, tango: 2 };
+
+  test("uses Task invocation order rather than completion order live and after restore", async () => {
+    // Arrange the same synthetic conversation live and in persisted history.
+    const live = await connectedHarness();
+    for (const message of messages) {
+      live.transport.emitFrame({ type: "message_end", message });
+    }
+    const restored = await connectedWithHistory(historyReply({ messages }));
+
+    // A and B share a message; C's earlier completion must not change their ranks.
+    expect(taskLaunchRanks(live.controller)).toEqual({ zebra: 0, alpha: 0, middle: 1, tango: 2 });
+    expect(taskLaunchRanks(restored.controller)).toEqual(expected);
+  });
+
+  test("keeps ranks from hidden history when a compacted transcript is collapsed", async () => {
+    const hidden = [
+      taskCallMessage("A", "B"),
+      taskResultMessage("A", [
+        { id: "zebra", index: 0 },
+        { id: "alpha", index: 1 },
+      ]),
+      taskResultMessage("B", [{ id: "middle", index: 0 }]),
+    ];
+    const visible = [taskCallMessage("C"), taskResultMessage("C", [{ id: "tango", index: 0 }])];
+    const { controller } = await connectedWithHistory(
+      compactedTaskHistory([...hidden, ...visible], hidden.length),
+    );
+
+    // The hidden A/B calls still determine ranks even though their rows are collapsed.
+    expect(controller.snapshot().earlierHistory?.expanded).toBe(false);
+    expect(taskLaunchRanks(controller)).toEqual({ zebra: 0, alpha: 0, middle: 1, tango: 2 });
+  });
+
+  test("keeps nested workers in their own launch scope when parent history is missing", async () => {
+    const { controller } = await connectedWithHistory(
+      historyReply({
+        messages: [
+          taskCallMessage("parent-call"),
+          taskResultMessage("parent-call", [{ id: "Explore", index: 0 }]),
+        ],
+      }),
+      [
+        { id: "Explore", index: 0, agent: "scout", status: "completed" },
+        {
+          id: "Explore.Deep",
+          index: 0,
+          agent: "scout",
+          status: "completed",
+          parentToolCallId: "nested-call",
+          launchRank: 4,
+        },
+      ],
+    );
+
+    // The main invocation cannot rank a child whose own parent history is unavailable.
+    expect(taskLaunchRanks(controller)).toEqual({ Explore: 0, "Explore.Deep": undefined });
+  });
+
+  test("uses registry ids rather than duplicate, empty, or Unicode agent names", async () => {
+    const { controller } = await connectedWithHistory(
+      historyReply({
+        messages: [
+          taskCallMessage("first", "second", "third", "fourth"),
+          taskResultMessage("first", [{ id: "worker-a", index: 0, agent: "scout" }]),
+          taskResultMessage("second", [{ id: "worker-b", index: 0, agent: "scout" }]),
+          taskResultMessage("third", [{ id: "worker-c", index: 0, agent: "" }]),
+          taskResultMessage("fourth", [{ id: "worker-d", index: 0, agent: "🚀" }]),
+        ],
+      }),
+    );
+
+    // Distinct registry ids remain distinct when display names collide or are unusual.
+    expect(taskLaunchRanks(controller)).toEqual({
+      "worker-a": 0,
+      "worker-b": 1,
+      "worker-c": 2,
+      "worker-d": 3,
+    });
+    expect(controller.snapshot().subagents.map(({ id, agent }) => ({ id, agent }))).toEqual([
+      { id: "worker-a", agent: "scout" },
+      { id: "worker-b", agent: "scout" },
+      { id: "worker-c", agent: "" },
+      { id: "worker-d", agent: "🚀" },
+    ]);
+  });
+});

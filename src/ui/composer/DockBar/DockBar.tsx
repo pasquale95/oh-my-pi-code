@@ -7,6 +7,7 @@ import type { ContainerDetails } from "../../../protocol/container";
 import { liveGoal } from "../../../protocol/goal";
 import type { HostSnapshot, ModeToggleId, SubagentSnapshot } from "../../../protocol/host-state";
 import type { RpcSessionState } from "../../../protocol/omp";
+import type { WebviewDisplaySettings } from "../../../protocol/webview-messages";
 import { Icon } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
@@ -78,6 +79,7 @@ function selectContainerDetails(snapshot: HostSnapshot | undefined): ContainerDe
  * @param disabled whether the model, thinking and mode controls are unavailable
  * @param subagent the subagent on screen; its dock shows its model and thinking level as
  *   fixed values, its agent profile and model role as chips, hides modes and stops only it
+ * @param subagentSortOrder how to order direct workers in the Subagents list
  * @param canAttach whether the attach button can open the file picker
  * @param onAttachFiles called when the user asks to attach files
  * @param sideQuestion the open side-question topic, whose answer the action stops while it runs
@@ -102,6 +104,7 @@ export function DockBar({
   unavailableModeToggles = [],
   disabled = false,
   subagent,
+  subagentSortOrder = "default",
   canAttach = false,
   onAttachFiles,
   sideQuestion,
@@ -124,6 +127,7 @@ export function DockBar({
   unavailableModeToggles?: readonly ModeToggleId[];
   disabled?: boolean;
   subagent?: Partial<Pick<SubagentSnapshot, "model" | "thinkingLevel" | "agent" | "modelRole">>;
+  subagentSortOrder?: WebviewDisplaySettings["subagentSortOrder"];
   canAttach?: boolean;
   onAttachFiles?: () => void;
   sideQuestion?: {
@@ -298,6 +302,7 @@ export function DockBar({
           <SubagentsControl
             store={store}
             scope={work.scope}
+            sortOrder={subagentSortOrder}
             count={work.liveCount}
             isOpen={popover === "subagents"}
             onToggle={() => setPopover((p) => (p === "subagents" ? undefined : "subagents"))}

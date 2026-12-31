@@ -13,6 +13,8 @@ The agent can hand parts of a job to helper agents called subagents. This guide 
 
 Find subagents in Task cards in the transcript, or click **Subagents** in the dock. **Active** lists those still working or waiting; **All** includes finished subagents.
 
+To find a recently launched subagent after it finishes, set **Subagent sort order** to **Newest tasks first** in **Chat** settings and open **All**. Subagents launched together stay in their original order. Finishing a task does not move it up the list. If the original task is missing from the conversation history, its subagents appear last in either launch order.
+
 Click a subagent to read its conversation while the main agent keeps working. To return, use the back arrow. If you open a nested subagent, the arrow goes back one level at a time.
 
 ```mermaid

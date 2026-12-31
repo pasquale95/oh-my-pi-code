@@ -550,6 +550,18 @@
           "description": "%setting.omp.statusLine.enabled.description%",
           "scope": "application"
         },
+        "omp.subagents.sortOrder": {
+          "type": "string",
+          "default": "default",
+          "description": "%setting.omp.subagents.sortOrder.description%",
+          "scope": "application",
+          "enum": [
+            "default",
+            "newestFirst",
+            "oldestFirst",
+            "alphabetical"
+          ]
+        },
         "omp.tips.enabled": {
           "type": "boolean",
           "default": true,

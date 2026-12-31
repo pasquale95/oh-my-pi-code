@@ -33,7 +33,7 @@ function buildHydrator(replies: unknown[], collapse = true) {
     transcript,
     () => false,
     (delta) => deltas.push(delta),
-    (message) => restored.push(message),
+    (messages) => restored.push(...messages),
     () => collapse,
   );
 

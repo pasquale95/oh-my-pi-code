@@ -600,5 +600,9 @@
   "Show less": "表示を減らす",
   "{0} more lines": "他 {0} 行",
   "Created": "作成済み",
-  "Deleted": "削除済み"
+  "Deleted": "削除済み",
+  "Subagent sort order": "サブエージェントの並び順",
+  "Newest tasks first": "新しいタスクを先に",
+  "Oldest tasks first": "古いタスクを先に",
+  "Name": "名前"
 }

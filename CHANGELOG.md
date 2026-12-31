@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Sort the **Subagents** list by task launch order or by name with `omp.subagents.sortOrder`.
+
 ## [1.3.1] - 2026-12-31
 
 ### Added

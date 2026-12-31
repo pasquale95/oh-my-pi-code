@@ -159,3 +159,63 @@ test("names the programs a worker's bash call runs and drops them when a frame r
   store.applyPayload(frame(undefined), "running");
   expect(store.snapshot()[0]?.currentCommands).toBeUndefined();
 });
+
+test("keeps saved parent and launch rank when live progress and reconciliation omit them", () => {
+  const store = new SubagentStore(() => {});
+  store.replace([
+    { id: "worker", index: 0, agent: "scout", status: "running", parentToolCallId: "saved-task" },
+  ]);
+  store.restoreHistory([
+    {
+      role: "assistant",
+      content: [{ type: "toolCall", id: "saved-task", name: "task" }],
+    },
+  ]);
+
+  // A live progress frame has no parent metadata of its own.
+  store.applyPayload(
+    { index: 0, agent: "scout", progress: { id: "worker", status: "running" } },
+    "running",
+  );
+  expect(store.snapshot()[0]).toMatchObject({ parentToolCallId: "saved-task", launchRank: 0 });
+
+  // Reconciliation must not replace the saved worker with a metadata-poor live snapshot.
+  store.reconcile([{ id: "worker", index: 0, agent: "scout", status: "running" }]);
+  expect(store.snapshot()[0]).toMatchObject({ parentToolCallId: "saved-task", launchRank: 0 });
+});
+
+test("a delayed live progress frame cannot revive a settled Task result", () => {
+  const store = new SubagentStore(() => {});
+  store.restoreResult({
+    role: "toolResult",
+    toolName: "task",
+    toolCallId: "task-1",
+    details: {
+      results: [{ id: "worker", index: 0, agent: "scout", exitCode: 0 }],
+    },
+  });
+  store.restoreResult({
+    role: "assistant",
+    content: [{ type: "toolCall", id: "task-1", name: "task" }],
+  });
+
+  // The late invocation supplies the rank without changing the restored result.
+  expect(store.snapshot()[0]).toMatchObject({
+    status: "completed",
+    parentToolCallId: "task-1",
+    launchRank: 0,
+  });
+
+  // A delayed launch/progress frame may arrive after the saved terminal result.
+  store.applyPayload(
+    { index: 0, agent: "scout", progress: { id: "worker", status: "running" } },
+    "running",
+  );
+
+  expect(store.snapshot()[0]).toMatchObject({
+    id: "worker",
+    status: "completed",
+    parentToolCallId: "task-1",
+    launchRank: 0,
+  });
+});

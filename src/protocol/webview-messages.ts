@@ -70,6 +70,8 @@ export interface IssueCatalog {
 export interface WebviewDisplaySettings {
   // Whether transcript spacing is roomier or denser.
   transcriptDensity: "comfortable" | "compact";
+  // Order of workers in the Subagents list.
+  subagentSortOrder: "default" | "newestFirst" | "oldestFirst" | "alphabetical";
   // Whether readable thinking disclosures start closed.
   collapseThinking: boolean;
   // Lines a collapsed thinking block shows, or null when thinking never collapses.

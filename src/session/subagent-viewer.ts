@@ -579,7 +579,7 @@ export class SubagentViewer {
     }
 
     // Rebuild from the file, apply what arrived meanwhile, then publish the whole view once.
-    this.#replace(entries);
+    this.#replace(entries, level.id);
     this.#restoreModel(level.id, entries ?? []);
     this.#todoPhases = latestTodoPhases(entries ?? []) ?? [];
     const held = this.#heldEvents;
@@ -617,8 +617,9 @@ export class SubagentViewer {
    * Replaces the transcript with the entries read from the file.
    *
    * @param entries the file's entries, or undefined when there is no file
+   * @param scope the subagent whose calls this file contains
    */
-  #replace(entries: readonly Record<string, unknown>[] | undefined): void {
+  #replace(entries: readonly Record<string, unknown>[] | undefined, scope: string): void {
     this.#available = entries !== undefined;
     this.#senders = {};
     this.#shownKeys.clear();
@@ -631,7 +632,7 @@ export class SubagentViewer {
       if (message === undefined) {
         continue;
       }
-      this.#remember(message);
+      this.#rememberKey(message);
       const entryId = typeof entry.id === "string" ? entry.id : undefined;
       const { shown, sender } = this.#present(message);
       history.push({ entryId, message: shown });
@@ -640,6 +641,10 @@ export class SubagentViewer {
       }
     }
     // shortcut: a subagent's own compaction does not drop the skills loaded before it, upgrade if subagents start compacting
+    this.subagents.restoreHistory(
+      history.map(({ message }) => message),
+      scope,
+    );
     this.#transcript.rehydrate(history);
   }
 
@@ -741,7 +746,8 @@ export class SubagentViewer {
 
       return;
     }
-    this.#remember(event.message);
+    this.#rememberKey(event.message);
+    this.subagents.restoreResult(event.message, this.#levels.at(-1)!.id);
     // A new tool result may change the plan, at the same moment its card appears.
     this.#trackTodo(event.message, publish);
 
@@ -810,16 +816,15 @@ export class SubagentViewer {
   }
 
   /**
-   * Records a message as shown and restores the nested workers it describes.
+   * Records a message as shown so live replay cannot duplicate it.
    *
    * @param message a raw message from the file or from an event
    */
-  #remember(message: unknown): void {
+  #rememberKey(message: unknown): void {
     const key = messageKey(message);
     if (key) {
       this.#shownKeys.add(key);
     }
-    this.subagents.restoreResult(message);
   }
 
   /**

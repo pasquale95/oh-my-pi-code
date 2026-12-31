@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import {
   choiceField,
@@ -107,11 +107,82 @@ describe("ConversationView", () => {
     expect(screen.getByRole("button", { name: /send/i })).toBeTruthy();
   });
 
+  test("sorts the open All list by launch without moving finished workers or losing the filter", () => {
+    // The first task launched Zebra and Alpha together. Tango finished before them.
+    const running = { agent: "task", status: "running", index: 0 } as const;
+    const subagents = [
+      { ...running, id: "Middle", launchRank: 1 },
+      { ...running, id: "Tango", launchRank: 2, status: "completed" as const },
+      { ...running, id: "Zebra", launchRank: 0 },
+      { ...running, id: "Alpha", launchRank: 0, index: 1 },
+      { ...running, id: "Middle.Child", launchRank: 3 },
+    ];
+    const { store, view } = renderView({ ...BASE_SNAPSHOT, subagents });
+    fireEvent.click(screen.getByRole("button", { name: "3 active subagents" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Subagents" }));
+    const names = () => dialog.getAllByRole("button").map((row) => row.dataset.subagentId);
+    expect(names()).toEqual(["Middle", "Zebra", "Alpha"]);
+    fireEvent.click(dialog.getByRole("radio", { name: "All" }));
+    expect(names()).toEqual(["Middle", "Tango", "Zebra", "Alpha"]);
+
+    // Apply the preference in place, then settle another worker.
+    const change = (subagentSortOrder: typeof DEFAULT_SETTINGS.subagentSortOrder) =>
+      view.rerender(
+        <ConversationView store={store} settings={{ ...DEFAULT_SETTINGS, subagentSortOrder }} />,
+      );
+    change("newestFirst");
+    expect(names()).toEqual(["Tango", "Middle", "Zebra", "Alpha"]);
+    act(() =>
+      store.handleMessage({
+        kind: "delta",
+        delta: {
+          kind: "subagents",
+          value: subagents.map((worker) =>
+            worker.id === "Zebra" ? { ...worker, status: "completed" } : worker,
+          ),
+        },
+      }),
+    );
+    expect(names()).toEqual(["Tango", "Middle", "Zebra", "Alpha"]);
+
+    // Only the batch comparison reverses. Active keeps hiding finished workers.
+    change("oldestFirst");
+    expect(names()).toEqual(["Zebra", "Alpha", "Middle", "Tango"]);
+    change("alphabetical");
+    expect(names()).toEqual(["Alpha", "Middle", "Tango", "Zebra"]);
+    fireEvent.click(dialog.getByRole("radio", { name: "Active (2)" }));
+    expect(names()).toEqual(["Alpha", "Middle"]);
+    change("default");
+    expect(names()).toEqual(["Middle", "Alpha"]);
+
+    // The open Active filter can shrink to one row and then to none.
+    change("newestFirst");
+    for (const id of ["Middle", "Alpha"]) {
+      act(() =>
+        store.handleMessage({
+          kind: "delta",
+          delta: {
+            kind: "subagents",
+            value: subagents.map((worker) =>
+              worker.id === "Alpha" && id === "Middle"
+                ? worker
+                : { ...worker, status: "completed" },
+            ),
+          },
+        }),
+      );
+      expect(dialog.queryAllByRole("button").map((row) => row.dataset.subagentId)).toEqual(
+        id === "Middle" ? ["Alpha"] : [],
+      );
+    }
+  });
+
   test("applies display setting changes without replacing the transcript", () => {
     // Render the shell with one set of display preferences and capture its transcript.
     const store = new HostStore();
     store.handleMessage({ kind: "snapshot", state: BASE_SNAPSHOT });
     const settings = {
+      subagentSortOrder: "default" as const,
       transcriptDensity: "comfortable" as const,
       collapseThinking: false,
       thinkingPreviewLines: 5,
@@ -1061,6 +1132,7 @@ describe("ConversationView", () => {
       state: { ...BASE_SNAPSHOT, activeFile: "docs/readme.md", isActiveTabAttachable: true },
     });
     const settings = {
+      subagentSortOrder: "default" as const,
       transcriptDensity: "comfortable" as const,
       collapseThinking: true,
       thinkingPreviewLines: 5,

@@ -600,5 +600,9 @@
   "Show less": "Mostra meno",
   "{0} more lines": "Altre {0} righe",
   "Created": "Creato",
-  "Deleted": "Eliminato"
+  "Deleted": "Eliminato",
+  "Subagent sort order": "Ordinamento dei sottoagenti",
+  "Newest tasks first": "Attività più recenti prima",
+  "Oldest tasks first": "Attività più vecchie prima",
+  "Name": "Nome"
 }

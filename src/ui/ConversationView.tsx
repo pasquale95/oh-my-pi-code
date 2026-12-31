@@ -62,6 +62,7 @@ export interface WebviewSettings extends WebviewDisplaySettings {
 
 export const DEFAULT_SETTINGS: WebviewSettings = {
   transcriptDensity: "comfortable",
+  subagentSortOrder: "default",
   collapseThinking: false,
   thinkingPreviewLines: 5,
   autoExpandToolOutput: false,
@@ -212,6 +213,7 @@ export function ConversationView({
             density={settings.transcriptDensity}
             showStatusLine={settings.showStatusLine}
             showDictation={settings.showDictation}
+            subagentSortOrder={settings.subagentSortOrder}
           />
           <ExtensionWidgets store={store} placement="belowEditor" />
         </>

@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "折りたたまれたツール出力が表示する行数。",
   "view.omp.chat.name": "チャット",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "サブエージェントリスト内の表示順序。",
   "setting.omp.tips.enabled.description": "新しいセッションの開始画面に、拡張機能の機能に関するヒントを表示します。",
   "setting.omp.dictation.enabled.description": "メッセージ欄にマイクボタンと音声入力のショートカットを表示します。録音と文字起こしは omp が行うため、omp の `stt.enabled` 設定も有効にしてください。"
 }

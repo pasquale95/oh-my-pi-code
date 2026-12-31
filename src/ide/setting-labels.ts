@@ -26,6 +26,8 @@ export function settingTitle(name: string): string {
       return l10n.t("Attention notifications");
     case "transcriptDensity":
       return l10n.t("Density");
+    case "subagentSortOrder":
+      return l10n.t("Subagent sort order");
     case "transcriptCollapseCompacted":
       return l10n.t("Collapse compacted history");
     case "transcriptCollapseThinking":
@@ -105,6 +107,14 @@ export function optionLabel(value: string): string {
       return l10n.t("Comfortable");
     case "compact":
       return l10n.t("Compact");
+    case "default":
+      return l10n.t("Default");
+    case "newestFirst":
+      return l10n.t("Newest tasks first");
+    case "oldestFirst":
+      return l10n.t("Oldest tasks first");
+    case "alphabetical":
+      return l10n.t("Name");
     case "none":
       return l10n.t("None");
     case "user":
@@ -153,6 +163,8 @@ export function groupLabel(group: string): string {
       return l10n.t("Language");
     case "transcript":
       return l10n.t("Transcript");
+    case "subagents":
+      return l10n.t("Subagents");
     case "thinking":
       return l10n.t("Thinking");
     case "tools":

@@ -600,5 +600,9 @@
   "Show less": "Показать меньше",
   "{0} more lines": "Ещё строк: {0}",
   "Created": "Создан",
-  "Deleted": "Удалён"
+  "Deleted": "Удалён",
+  "Subagent sort order": "Порядок субагентов",
+  "Newest tasks first": "Сначала новые задачи",
+  "Oldest tasks first": "Сначала старые задачи",
+  "Name": "Имя"
 }

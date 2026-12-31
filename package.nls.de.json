@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "Zeilen, die eine eingeklappte Tool-Ausgabe anzeigt.",
   "view.omp.chat.name": "Chat",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "Reihenfolge der Subagenten in der Liste.",
   "setting.omp.tips.enabled.description": "Zeigt Tipps zu den Funktionen der Erweiterung auf dem Startbildschirm einer neuen Sitzung.",
   "setting.omp.dictation.enabled.description": "Zeigt die Mikrofon-Schaltfläche und die Diktat-Tastenkombination im Nachrichtenfeld. omp nimmt auf und transkribiert, also aktiviere auch seine Einstellung `stt.enabled`."
 }

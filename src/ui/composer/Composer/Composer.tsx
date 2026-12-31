@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import type { HostSnapshot, ModeToggleId, SubagentSnapshot } from "../../../protocol/host-state";
+import type { WebviewDisplaySettings } from "../../../protocol/webview-messages";
 import { Icon } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
@@ -117,6 +118,7 @@ function selectSubagentQueue(snapshot: HostSnapshot | undefined): readonly strin
  * @param density the transcript's spacing preset, which the side-question thread shares
  * @param showStatusLine whether the dock shows the statuses omp extensions set
  * @param showDictation whether the user turned on the microphone button and the dictation shortcut
+ * @param subagentSortOrder how to order workers in the dock's Subagents list
  * @returns the composer dock, or nothing before the first snapshot
  */
 export const Composer = memo(function Composer({
@@ -124,12 +126,14 @@ export const Composer = memo(function Composer({
   density = "comfortable",
   showStatusLine = true,
   showDictation = false,
+  subagentSortOrder,
 }: {
   store: HostStore;
   fileIconsRevision?: number;
   density?: "comfortable" | "compact";
   showStatusLine?: boolean;
   showDictation?: boolean;
+  subagentSortOrder?: WebviewDisplaySettings["subagentSortOrder"];
 }): ReactNode {
   // Observe only host fields used by composer controls, retaining stable pre-snapshot values.
   const snapshot = useHostSnapshot(store, COMPOSER_FIELDS);
@@ -551,6 +555,7 @@ export const Composer = memo(function Composer({
         onPaste={draft.onPaste}
       />
       <DockBar
+        subagentSortOrder={subagentSortOrder}
         sessionState={sessionState}
         isStreaming={isConnected && isStreaming}
         isNavigating={isNavigating}
