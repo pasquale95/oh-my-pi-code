@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import { expect, test } from "bun:test";
-import { splitApprovalTitle } from "./approval-title";
+import { hasOmpNotes, splitApprovalTitle } from "./approval-title";
 
 test("bash command becomes an input block", () => {
   expect(splitApprovalTitle("Allow tool: bash\nCommand: rm -rf /tmp/x")).toEqual({
@@ -20,16 +20,6 @@ test("eval keeps language as metadata and code as input", () => {
     rows: [{ kind: "meta", label: "Language", value: "python" }],
     input: { label: "Code", text: "print(1)\nprint(2)" },
   });
-});
-
-test("eval accepts a Source input", () => {
-  expect(splitApprovalTitle("Allow tool: eval\nLanguage: javascript\nSource:\nlet x = 1;")).toEqual(
-    {
-      toolLine: "Allow tool: eval",
-      rows: [{ kind: "meta", label: "Language", value: "javascript" }],
-      input: { label: "Source", text: "let x = 1;" },
-    },
-  );
 });
 
 test("write keeps path as metadata and content as input", () => {
@@ -243,10 +233,52 @@ test("appendix-like lines inside input stay verbatim", () => {
   }
 });
 
-test("glob recognizes a separate pattern and path", () => {
-  expect(splitApprovalTitle("Allow tool: glob\nPattern: *.md\nPath: docs").rows).toEqual([
-    { kind: "meta", label: "Pattern", value: "*.md" },
-    { kind: "meta", label: "Path", value: "docs" },
+test("an Arguments line inside another detail never hides what follows", () => {
+  const body = "Arguments:\na\nb\nc\nd\ne";
+  for (const title of [
+    `Allow tool: grep\nPattern: foo\n${body}\nPath: /etc`,
+    `Allow tool: ast_grep\nPattern: foo\n${body}\nPath: /etc`,
+    `Allow tool: find\nQuery: foo\n${body}\nPath: /etc`,
+    `Allow tool: task\nAgent: task\nTask:\nfoo\n${body}\nContext:\nbar`,
+  ]) {
+    expect(splitApprovalTitle(title).input).toBeUndefined();
+  }
+  expect(
+    splitApprovalTitle(`Allow tool: grep\nPattern: foo\n${body}\nPath: /etc`).rows,
+  ).toContainEqual({ kind: "meta", label: "Path", value: "/etc" });
+});
+
+test("arguments after the origin and reason become an input block", () => {
+  for (const title of [
+    "Allow tool: mcp__server__tool\nOrigin: MCP server tool\nReason: policy\nArguments:\n{}",
+    "Allow tool: custom\nReason: policy\nArguments:\n{}",
+  ]) {
+    expect(splitApprovalTitle(title).input).toEqual({ label: "Arguments", text: "{}" });
+  }
+});
+
+test("notes omp adds after the input are recognized", () => {
+  expect(hasOmpNotes("code\nFolder: src — 1 entry (0 folders, 1 file)\n  - a.ts")).toBe(true);
+  expect(hasOmpNotes("{}\nProvider safety checks:\n1. check")).toBe(true);
+  expect(hasOmpNotes("echo 'Folder: src'\nls")).toBe(false);
+});
+
+test("structural searches and edits keep multiline patterns whole", () => {
+  expect(splitApprovalTitle("Allow tool: ast_grep\nPattern: foo(\n  a\n)\nPath: src").rows).toEqual(
+    [
+      { kind: "meta", label: "Pattern", value: "foo(\n  a\n)" },
+      { kind: "meta", label: "Path", value: "src" },
+    ],
+  );
+  expect(
+    splitApprovalTitle(
+      "Allow tool: ast_edit\nPattern: foo(\n  a\n)\nReplacement: bar(\n  a\n)\n+1 more op\nPaths: src",
+    ).rows,
+  ).toEqual([
+    { kind: "meta", label: "Pattern", value: "foo(\n  a\n)" },
+    { kind: "meta", label: "Replacement", value: "bar(\n  a\n)" },
+    { kind: "text", text: "+1 more op" },
+    { kind: "meta", label: "Paths", value: "src" },
   ]);
 });
 

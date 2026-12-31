@@ -496,7 +496,7 @@ test("duplicate metadata labels render without duplicate keys", () => {
   expect(container.querySelectorAll(".omp-approval-detail > div")).toHaveLength(2);
 });
 
-test("a native-looking folder listing inside content stays verbatim and collapses normally", () => {
+test("notes omp adds after the input keep the block fully open", () => {
   const body =
     "line one\nFolder: src — 3 entries (1 folder, 2 files)\n  - a.ts\n  - b.ts\n  … 1 more";
   const height = mockScrollHeight(120);
@@ -515,13 +515,9 @@ test("a native-looking folder listing inside content stays verbatim and collapse
         onOpenFile={() => {}}
       />,
     );
-    // Never extracted: the listing is part of the input block itself.
     expect(container.querySelector("pre code")?.textContent).toBe(body);
-    expect(container.querySelector("pre")?.getAttribute("data-collapsed")).toBe("true");
-    const toggle = screen.getByRole("button", { name: "Expand input" });
-    fireEvent.click(toggle);
     expect(container.querySelector("pre")?.getAttribute("data-collapsed")).toBe("false");
-    expect(container.querySelector("pre code")?.textContent).toBe(body);
+    expect(screen.queryByRole("button", { name: /expand|collapse/i })).toBeNull();
   } finally {
     height.restore();
     style.remove();

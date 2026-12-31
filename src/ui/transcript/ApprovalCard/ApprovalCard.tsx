@@ -13,7 +13,7 @@ import {
 import type { PendingApproval } from "../../../protocol/host-state";
 import { Icon } from "../../components/Icon/Icon";
 import { ExpandCollapseButton } from "../ExpandCollapseButton/ExpandCollapseButton";
-import { splitApprovalTitle } from "../helpers/approval-title";
+import { hasOmpNotes, splitApprovalTitle } from "../helpers/approval-title";
 import { TranscriptPreferencesContext } from "../helpers/transcript-preferences";
 
 /**
@@ -51,7 +51,9 @@ export function ApprovalCard({
   // A plan approval hides its preview; parsed rows and input go with it.
   const showInput = planFilePath === undefined;
   const preferences = useContext(TranscriptPreferencesContext);
-  const collapsible = preferences.inputPreviewLines !== null;
+  // What omp adds after the input matters for the decision, so it never hides behind a preview.
+  const collapsible =
+    preferences.inputPreviewLines !== null && !hasOmpNotes(inputBlock?.text ?? "");
   const previewLines = preferences.inputPreviewLines ?? 1;
   const input = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);

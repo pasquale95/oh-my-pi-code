@@ -26,7 +26,7 @@ export interface ApprovalTitleSections {
 /** Input labels recognized only in the tool's own context. */
 const INPUT_LABELS_BY_TOOL: Record<string, Record<string, true>> = {
   bash: { Command: true },
-  eval: { Code: true, Source: true },
+  eval: { Code: true },
   write: { Content: true },
 };
 /** Metadata labels recognized only in the tool's own context. */
@@ -34,12 +34,26 @@ const META_LABELS_BY_TOOL: Record<string, Record<string, true>> = {
   eval: { Language: true },
   read: { Path: true },
   write: { Path: true },
-  glob: { Pattern: true, Path: true },
+  glob: { Path: true },
   grep: { Pattern: true, Path: true },
   ast_grep: { Pattern: true, Path: true },
   ast_edit: { Pattern: true, Replacement: true, Paths: true },
   debug: { Action: true, Program: true },
 };
+/** The start of a row omp writes itself: a label, or the count of further `ast_edit` operations. */
+const ROW_START = /^(?:([A-Za-z][A-Za-z ]*):|\+\d+ more ops?$)/;
+
+/**
+ * Tells whether an input also holds the notes omp adds after it: the folder an
+ * approval would cover, or the provider's safety checks. The same words inside
+ * the input itself match too, which only shows more of it.
+ *
+ * @param text the input text of an approval
+ * @returns whether the input must stay fully visible
+ */
+export function hasOmpNotes(text: string): boolean {
+  return /^(?:Folder: |Provider safety checks:)/m.test(text);
+}
 
 /**
  * Reads the tool name from an `Allow tool:` heading.
@@ -57,7 +71,7 @@ function toolNameOf(toolLine: string): string | undefined {
 /**
  * Separates an approval title into its heading, ordered rows and input.
  * Markers are recognized only in the tool's own context;
- * `Arguments:` stays generic for MCP and other tools. Once a recognized
+ * `Arguments:` works for any tool, but only as its first detail. Once a recognized
  * input marker is found, every following line — including marker-like
  * lines — is kept verbatim as the input; an empty input or an empty
  * metadata value falls back to the original text.
@@ -79,7 +93,12 @@ export function splitApprovalTitle(title: string): ApprovalTitleSections {
     const label = match[1] ?? "";
     const inline = (match[2] ?? "").replace(/^ /, "");
     const inputLabels = INPUT_LABELS_BY_TOOL[tool ?? ""] ?? {};
-    if (inputLabels[label] === true || label === "Arguments") {
+    // After another detail, an `Arguments:` line can be the agent's own text, such as a search
+    // pattern, and a block would hide the path below it.
+    const isFirstDetail = rows.every(
+      (row) => row.kind === "text" && /^(?:Origin|Reason):/.test(row.text),
+    );
+    if (inputLabels[label] === true || (label === "Arguments" && isFirstDetail)) {
       const rest = lines.slice(index + 1);
       const text = inline.length > 0 ? [inline, ...rest].join("\n") : rest.join("\n");
       if (text.length === 0) {
@@ -95,19 +114,18 @@ export function splitApprovalTitle(title: string): ApprovalTitleSections {
       if (inline.length === 0) {
         return { toolLine, rows: lines.map((text): ApprovalRow => ({ kind: "text", text })) };
       }
-      // Native grep places the search path after a possibly multiline pattern.
-      // Leave extra lines alone when another label intervenes or the path is absent.
-      if (tool === "grep" && label === "Pattern") {
-        let end = index + 1;
-        while (end < lines.length && !/^[A-Za-z][A-Za-z ]*:/.test(lines[end] ?? "")) {
-          end++;
-        }
-        if (end > index + 1 && lines[end]?.startsWith("Path:")) {
-          const value = [inline, ...lines.slice(index + 1, end)].join("\n");
-          rows.push({ kind: "meta", label, value });
-          index = end - 1;
-          continue;
-        }
+      // A pattern or replacement can span lines, and runs until the next row omp writes.
+      // Leave extra lines alone when no such row follows or an unknown label intervenes.
+      let end = index + 1;
+      while (end < lines.length && !ROW_START.test(lines[end] ?? "")) {
+        end++;
+      }
+      const next = ROW_START.exec(lines[end] ?? "");
+      if (end > index + 1 && next && (next[1] === undefined || metaLabels[next[1]] === true)) {
+        const value = [inline, ...lines.slice(index + 1, end)].join("\n");
+        rows.push({ kind: "meta", label, value });
+        index = end - 1;
+        continue;
       }
       rows.push({ kind: "meta", label, value: inline });
       continue;
