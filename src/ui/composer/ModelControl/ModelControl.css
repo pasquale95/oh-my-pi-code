@@ -15,6 +15,21 @@
   cursor: pointer;
 }
 
+/* The thinking level: the last part of the model chip, and of a subagent's fixed one. */
+.omp-effort {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--omp-description-fg);
+  font-size: var(--omp-control-font-size);
+}
+
+.omp-effort-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .omp-pill:disabled {
   opacity: 0.5;
   cursor: default;

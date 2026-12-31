@@ -45,7 +45,9 @@ const NO_COMMANDS: readonly RpcAvailableSlashCommand[] = [];
 export function MessageInput({
   text,
   readOnly = false,
-  placeholder = l10n.t("Ask anything. @ for files, / for commands, $ for models"),
+  placeholder = l10n.t(
+    "Ask anything. `@` for files, `#` for issues, `/` for commands, `$` for models",
+  ),
   inputRef,
   store,
   commands = NO_COMMANDS,

@@ -4,7 +4,13 @@
 import { markdownLanguage } from "@codemirror/lang-markdown";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
 import { mentionFilePath, splitMentions } from "./highlight-mentions";
-import { argumentHint, findCommand, slashCommandIcon } from "./palette-items";
+import {
+  argumentHint,
+  findCommand,
+  slashCommandIcon,
+  slashCommandKind,
+  type CommandKind,
+} from "./palette-items";
 
 // The `/command` that starts the draft; omp reads everything after it as its arguments.
 const LEADING_COMMAND = /^\s*\/(\S+)/;
@@ -26,7 +32,7 @@ const CODE_NODES = new Set(["InlineCode", "FencedCode", "CodeBlock"]);
 /** Something a message refers to, as the input and the sent message show it: an icon and a short name. */
 export interface Reference {
   // What it refers to, which decides its icon's color.
-  readonly kind: "file" | "pr" | "issue" | "skill" | "command";
+  readonly kind: "file" | "pr" | "issue" | CommandKind;
   // The text as written, which omp receives.
   readonly source: string;
   // The short name shown in its place.
@@ -139,7 +145,7 @@ export function commandReference(
     from: to - name.length - 1,
     to,
     reference: {
-      kind: command.source === "skill" ? "skill" : "command",
+      kind: slashCommandKind(command.source),
       source: `/${name}`,
       label: name.replace(/^skill:/, ""),
       icon: slashCommandIcon(command.source),

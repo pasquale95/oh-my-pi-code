@@ -10,7 +10,16 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Changed
 
-- Approval cards show tool inputs in an expandable block, with metadata above them, using the configurable preview-line setting.
+- The `@` and `#` lists open at once: they show the files, issues and pull requests from the last time while they look for new ones, or a loading line the first time. Finding files is also much faster in projects with a large `node_modules` folder.
+- Popups slide out from under the control that opens them and back when they close, with the same motion as a pane: up from the message box and down from the header. Nothing slides when your system asks for reduced motion.
+- The model picker has a column with the icons of your providers: click one or more to see only their models, and click again to turn them off. Next to each model you now see the omp roles it holds, such as **default** or **slow**; a dashed label means omp chose the model itself. Providers now show their real names, such as **OpenAI**.
+- The thinking slider is now at the foot of the model picker, with **Auto** as a switch next to it. The picker opens on the current model; move to another one with the arrow keys to choose its level before you switch to it. The mouse no longer moves the highlight. Press the left and right arrows in the empty search box to move the slider. Shift+Tab shows the picker while it changes the level.
+- The `$` list shows the omp roles of each model too. It also has the thinking slider, opens on the current model and works like the model picker.
+- The lists that `$`, `/` and `#` open have the same column: provider icons for models, one icon per category for commands, such as skills or MCP prompts, and one each for pull requests and issues. While you type, only the icons of groups with a match show. In the `/` and `#` lists the icons now have the colors they have in the message box.
+- Custom commands, project commands and MCP prompts have clearer icons, and each family of commands now has its own color, in the `/` list and in your messages.
+- The search boxes of the model picker, the session list and the session tree no longer have a frame around them.
+- The hint in the empty message box now also names `#` for issues. When tips are off, the start page shows the same four characters, `@`, `#`, `/` and `$`, in place of the shortcut that adds the selection.
+- Approval cards show the reason, path or language first, and a long command, file content or other tool input as a short preview you can expand. The preview follows the **Collapse tool input** and **Tool input preview lines** settings.
 
 ### Fixed
 

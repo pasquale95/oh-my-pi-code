@@ -3,13 +3,54 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* Model picker: search on top, scrollable grouped list below. */
+/* Model picker: provider icons on the left, search on top of a scrollable grouped list, and the
+   thinking slider at the foot. */
 .omp-model-popover {
   left: 0;
   right: 0;
   max-width: 100%;
   display: flex;
   flex-direction: column;
+}
+
+/* In a short pane the list gives way, so the slider stays in view. */
+.omp-model-body {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--omp-s2);
+  min-height: 0;
+}
+
+/* The mouse only tints a row; the highlight, which the slider follows, moves with the keys. */
+.omp-model-popover .omp-popover-row:hover:not([data-selected="true"]) {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-model-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The roles follow the name, and go under it when the row is too narrow. */
+.omp-model-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--omp-s1);
+  min-width: 0;
+}
+
+.omp-model-name :is(.omp-popover-label, .omp-palette-primary) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.omp-model-name .omp-role-chip {
+  height: 18px;
+  line-height: 16px;
 }
 
 .omp-popover-search {
@@ -29,13 +70,18 @@
   outline-offset: -1px;
 }
 
+/* A search box takes the focus as its popup opens, and the caret shows it, so it has no frame.
+   High contrast themes keep one. */
+body:not(.vscode-high-contrast, .vscode-high-contrast-light) .omp-popover-search:focus {
+  outline: none;
+}
+
 .omp-model-popover-list {
-  min-height: 2em;
-  max-height: min(45vh, 420px);
+  /* A filtered list keeps its height, up to the usual limit. */
+  min-height: max(2em, min(var(--omp-held-height, 0px), var(--omp-model-list-height)));
+  max-height: var(--omp-model-list-height);
+  margin-top: var(--omp-s2);
   overflow-y: auto;
-  padding-top: var(--omp-s2);
-  /* Rows scrolled into view keep the same inset as the list's padding. */
-  scroll-padding-top: var(--omp-s2);
 }
 
 .omp-popover-group {

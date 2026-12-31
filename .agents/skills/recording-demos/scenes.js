@@ -37,7 +37,8 @@ export const scenes = {
   },
 
   "branch-tree": {
-    options: { approvals: "yolo", title: "Round the slices" },
+    gif: "session-tree",
+    options: { approvals: "yolo", title: "Round the slices", split: 300 },
     play: async ({ chat, wait, mark, type, key, until, click, done, glide, begin }) => {
       await type("Round slicesPerGuest up", 5);
       await key("Enter");
@@ -311,7 +312,8 @@ export const scenes = {
 
   "model-thinking": {
     gif: "model-picker",
-    play: async ({ wait, mark, type, click, until, locate, key, begin }) => {
+    options: { split: 300 },
+    play: async ({ wait, click, until, glide, key, begin }) => {
       // The first time, the list takes a while to load.
       await click(".omp-pill");
       await until(".omp-popover-row");
@@ -319,23 +321,34 @@ export const scenes = {
       await click([250, 498]);
       await click([590, 420]);
       begin();
-      await wait(500);
+      await wait(100);
+      // No zoom: the list and its slider are taller than a zoomed frame.
       await click(".omp-pill");
-      mark("zoomIn", 0, 590, 335);
       await until(".omp-popover-row");
       await wait(1300);
-      await type("gpt-6.2", 110);
-      await wait(1100);
-      await click(".omp-popover-row");
-      await wait(1100);
-      await click(".omp-effort");
-      await until(".omp-thinking-popover");
+      // From the current model, Sonnet 5.6, up to Opus 5.6.
+      for (let i = 0; i < 6; i++) {
+        await key("ArrowUp");
+        await wait(170);
+      }
       await wait(800);
-      const s = await locate(".omp-thinking-slider-input");
-      await click([s[0] + s[2] * 0.5, s[1] + s[3] / 2]);
+      // From Low to High.
+      for (let i = 0; i < 2; i++) {
+        await key("ArrowRight");
+        await wait(550);
+      }
+      await wait(700);
+      await key("Enter");
+      await until(".omp-model-popover:not([data-closing])", false);
+      await wait(1300);
+      await click(".omp-pill");
+      await until(".omp-popover-row");
+      await wait(500);
+      await click('[role="switch"][aria-label="Auto"]');
       await wait(1200);
-      await key("Escape");
-      mark("zoomOut", 300);
+      // Escape would focus the control again, which shows its details over the result.
+      await click([650, 440]);
+      await glide(250, 498, 600);
       await wait(2300);
     },
   },
@@ -359,15 +372,17 @@ export const scenes = {
   },
 
   "chat-triggers": {
-    play: async ({ wait, mark, type, key, until, done, begin }) => {
-      // The first time, the model list takes a while to load.
+    options: { split: 300 },
+    play: async ({ chat, wait, mark, type, key, until, done, begin }) => {
+      // The first time, the model list takes a while to load. Then it needs a moment to slide away.
       await type("$");
       await until('[role="listbox"]');
       await key("Escape");
       await key("Backspace");
+      await wait(1000);
       begin();
       await wait(500);
-      mark("zoomIn", 0, 590, 335);
+      mark("zoomIn", 0, 550, 335);
       await type("/");
       await until('[role="listbox"]');
       await wait(900);
@@ -380,9 +395,19 @@ export const scenes = {
       await wait(700);
       await type("oven", 110);
       await wait(700);
+      // The test matches too, and either can come first in the list.
+      const isTest = await chat.evaluate(() =>
+        document.querySelector('[role="option"][aria-selected="true"]').innerText.includes("test"),
+      );
+      if (isTest) {
+        await key("ArrowDown");
+        await wait(400);
+      }
       await key("Enter");
-      await wait(500);
-      await type(" $");
+      // The model list and its slider are taller than a zoomed frame.
+      mark("zoomOut", 200);
+      await wait(900);
+      await type("$");
       await until('[role="listbox"]');
       await wait(700);
       await type("opus", 110);
@@ -390,7 +415,6 @@ export const scenes = {
       await key("Enter");
       await wait(900);
       await key("Enter");
-      mark("zoomOut", 200);
       mark("cutStart", 1500);
       await done();
       mark("cutEnd", -900);
@@ -400,8 +424,9 @@ export const scenes = {
 
   "slash-commands": {
     gif: "slash-commands",
+    options: { split: 300 },
     play: async ({ wait, mark, type, key, until, done }) => {
-      mark("zoomIn", 200, 590, 335);
+      mark("zoomIn", 200, 550, 335);
       await type("/");
       await until('[role="listbox"]');
       await wait(1500);
@@ -482,7 +507,7 @@ export const scenes = {
   // For each take, between `prepare` and `take`: delete every session but the newest, which `prepare`
   // made, and copy the four back with `cp -pR`, which keeps their age.
   resume: {
-    options: { title: "Plan next week" },
+    options: { title: "Plan next week", split: 300 },
     play: async ({ wait, mark, type, key, until, click, glide }) => {
       await type("/resume", 110);
       await wait(500);
@@ -490,7 +515,7 @@ export const scenes = {
       await wait(400);
       await key("Enter");
       await until('.omp-session-popover [role="option"]');
-      mark("zoomIn", 0, 590, 225);
+      mark("zoomIn", 0, 550, 225);
       await wait(2200);
       await type("oven", 150);
       await wait(1400);

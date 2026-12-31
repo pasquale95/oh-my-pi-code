@@ -29,6 +29,10 @@ const NATIVE_EXCLUDES: Record<string, (relativePath: string) => boolean> = {
   "**/node_modules": insideDirectory("node_modules"),
   "**/dist": insideDirectory("dist"),
   "**/*.{log,tmp}": (relativePath) => /\.(?:log|tmp)$/.test(relativePath),
+  "**/build/": insideDirectory("build"),
+  out: (relativePath) => relativePath.startsWith("out/"),
+  "{**/node_modules,**/dist}": (relativePath) =>
+    insideDirectory("node_modules")(relativePath) || insideDirectory("dist")(relativePath),
 };
 
 /**
@@ -78,6 +82,19 @@ function fakeEnv(
   } as unknown as VscodeEnv;
 }
 
+/** Records the exclude pattern of every native scan the facade runs. */
+function recordExcludes(env: VscodeEnv): unknown[] {
+  const excludes: unknown[] = [];
+  const findFiles = env.workspace.findFiles;
+  env.workspace.findFiles = async (include, exclude, maxResults, token) => {
+    excludes.push(exclude);
+
+    return findFiles(include, exclude, maxResults, token);
+  };
+
+  return excludes;
+}
+
 const CONTINUE = { isCancellationRequested: false } as never;
 
 describe("findMentionCandidates", () => {
@@ -108,6 +125,50 @@ describe("findMentionCandidates", () => {
         new WorkspaceFoldersAdapter(() => ["/workspace"], "/workspace"),
       ),
     ).toEqual(["src/App.ts", "src/App.tsx", "src/legacy.js"]);
+  });
+
+  test("scans once for simple exclusions and separately for one with its own braces", async () => {
+    const env = fakeEnv(
+      [
+        "/workspace/src/App.ts",
+        "/workspace/dist/bundle.js",
+        "/workspace/logs/build.log",
+        "/workspace/node_modules/pkg/index.js",
+      ],
+      () => ({ "**/node_modules": true, "**/*.{log,tmp}": true, "**/dist": true }),
+    );
+    const excludes = recordExcludes(env);
+
+    const paths = await findMentionCandidates(
+      env,
+      CONTINUE,
+      new WorkspaceFoldersAdapter(() => ["/workspace"], "/workspace"),
+    );
+
+    expect(paths).toEqual(["src/App.ts"]);
+    expect(excludes).toEqual(["{**/node_modules,**/dist}", "**/*.{log,tmp}"]);
+  });
+
+  test.each([
+    ["one simple exclusion as written", ["**/node_modules"], ["**/node_modules"]],
+    [
+      "root-anchored and trailing-slash exclusions on their own",
+      ["**/node_modules", "out", "**/build/", "**/dist"],
+      ["{**/node_modules,**/dist}", "out", "**/build/"],
+    ],
+  ])("scans %s", async (_name, patterns, expected) => {
+    const env = fakeEnv(["/workspace/a.ts"], () =>
+      Object.fromEntries(patterns.map((pattern) => [pattern, true])),
+    );
+    const excludes = recordExcludes(env);
+
+    await findMentionCandidates(
+      env,
+      CONTINUE,
+      new WorkspaceFoldersAdapter(() => ["/workspace"], "/workspace"),
+    );
+
+    expect(excludes).toEqual(expected);
   });
 
   test("returns every file when nothing is excluded", async () => {

@@ -10,6 +10,33 @@
   margin: 0;
   list-style: none;
   --omp-floating-limit: min(300px, 45vh);
-  /* Rows scrolled into view keep the same inset as the list's padding. */
-  scroll-padding: var(--omp-s2);
+  /* A filtered palette keeps its height, but never outgrows a pane that got shorter. */
+  min-height: min(var(--omp-held-height, 0px), var(--omp-floating-max-height));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The list gives way in a short pane, so the thinking slider under it stays in view. */
+.omp-palette-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--omp-s2);
+  min-height: 0;
+}
+
+/* The `$` list is as tall as the one in the model picker; the slider comes on top of that. */
+.omp-palette:has(.omp-thinking-bar) {
+  --omp-floating-limit: 100vh;
+}
+
+.omp-palette:has(.omp-thinking-bar) .omp-palette-list {
+  max-height: var(--omp-model-list-height);
+}
+
+/* The list scrolls on its own, so the icons next to it stay in place. */
+.omp-palette-list {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-y: auto;
 }

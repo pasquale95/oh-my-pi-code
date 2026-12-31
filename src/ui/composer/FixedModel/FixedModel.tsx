@@ -5,7 +5,7 @@ import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import { Icon } from "../../components/Icon/Icon";
 import { ModelChipLabel } from "../ModelChipLabel/ModelChipLabel";
-import { levelLabel } from "../ThinkingPopover/ThinkingPopover";
+import { levelLabel } from "../helpers/thinking-level";
 import { shortModelName, splitModelSelector } from "../helpers/vendor";
 import { type ModelCatalog, useModelName } from "../hooks/use-model-name";
 

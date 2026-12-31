@@ -6126,6 +6126,101 @@ describe("SessionController — model and thinking-level pickers", () => {
     expect((await resultPromise) as unknown).toEqual([{ id: "m1", provider: "p1" }]);
   });
 
+  test("requestModels names the roles of the exact provider's model, from every picker row", async () => {
+    // Two providers serve the same model id.
+    const { controller, transport } = await connectedHarness();
+    const outbound: unknown[] = [];
+    controller.onOutboundMessage((message) => outbound.push(message));
+    const entry = (provider: string) => ({
+      id: "m1",
+      name: "M1",
+      provider,
+      contextWindow: 1000,
+      reasoning: false,
+      cost: { input: 1, output: 2 },
+    });
+    const slow = { role: "slow", label: "slow", auto: true };
+
+    // Only one of them holds a role.
+    const handled = controller.handleIntent({ kind: "requestModels", requestId: "req-1" });
+    await waitForCommand(transport, "get_model_picker");
+    expect(requireWrittenFrame<{ limit: number }>(transport, "get_model_picker").limit).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+    respondToNextCommand(transport, "get_model_picker", {
+      rows: [
+        { provider: "p1", id: "m1", name: "M1" },
+        {
+          provider: "p2",
+          id: "m1",
+          name: "M1",
+          roles: [slow],
+          thinking: ["auto", "low", "high"],
+          thinkingLevel: "low",
+        },
+      ],
+      recent: 0,
+      total: 2,
+    });
+    await answerNextCommand(transport, "get_available_models", {
+      models: [entry("p1"), entry("p2")],
+    });
+    await handled;
+
+    expect(outbound).toEqual([
+      {
+        kind: "modelResults",
+        requestId: "req-1",
+        models: [
+          entry("p1"),
+          {
+            ...entry("p2"),
+            roles: [slow],
+            thinkingLevels: ["auto", "low", "high"],
+            thinkingLevel: "low",
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("requestModels still answers once with the models when omp cannot name the roles", async () => {
+    const { controller, transport } = await connectedHarness();
+    const outbound: unknown[] = [];
+    controller.onOutboundMessage((message) => outbound.push(message));
+
+    const handled = controller.handleIntent({ kind: "requestModels", requestId: "req-1" });
+    await answerNextCommand(transport, "get_model_picker", undefined, false);
+    await answerNextCommand(transport, "get_available_models", {
+      models: [{ id: "m1", name: "M1", provider: "p1", cost: { input: 1, output: 2 } }],
+    });
+    await handled;
+
+    expect(outbound).toMatchObject([
+      { kind: "modelResults", requestId: "req-1", models: [{ id: "m1", provider: "p1" }] },
+    ]);
+  });
+
+  test("a setModel intent with a level sends both in one command", async () => {
+    const { controller, transport } = await connectedHarness();
+
+    const handled = controller.handleIntent({
+      kind: "setModel",
+      provider: "p1",
+      modelId: "m1",
+      thinkingLevel: "high",
+    });
+    await waitForCommand(transport, "set_model");
+    expect(requireWrittenFrame(transport, "set_model")).toMatchObject({
+      provider: "p1",
+      modelId: "m1",
+      thinkingLevel: "high",
+    });
+    respondToNextCommand(transport, "set_model", { id: "m1", provider: "p1" });
+    await answerNextCommand(transport, "get_state", MINIMAL_SESSION_STATE);
+    await handled;
+  });
+
   test("setModel sends provider+modelId and refreshes sessionState afterward", async () => {
     const { controller, transport } = await connectedHarness();
     const resultPromise = controller.setModel("p1", "m1");

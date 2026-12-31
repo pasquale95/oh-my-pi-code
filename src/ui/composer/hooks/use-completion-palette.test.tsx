@@ -3,7 +3,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as l10n from "@vscode/l10n";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { useRef, useState } from "react";
 import { draftOf, typeDraft } from "../../../../test/message-input";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
@@ -14,6 +14,20 @@ import { MessageInput } from "../MessageInput/MessageInput";
 import type { MessageInputHandle } from "../helpers/message-editor";
 import { useCompletionPalette } from "./use-completion-palette";
 
+// Under reduced motion a closed palette leaves at once, so no outgoing copy shows its old rows.
+const { matchMedia } = window;
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    ...matchMedia(query),
+    matches: query.includes("reduce"),
+    addEventListener() {},
+    removeEventListener() {},
+  })) as typeof matchMedia;
+});
+afterAll(() => {
+  window.matchMedia = matchMedia;
+});
+
 function fakeStore(
   overrides: Partial<{
     requestMentions: () => {
@@ -23,6 +37,12 @@ function fakeStore(
     requestModels: () => Promise<unknown[]>;
     requestIssues: (onUpdate: (catalog: unknown) => void) => Promise<unknown>;
     workspaceFolders: readonly string[];
+    snapshot: () => {
+      workingFolder?: string;
+      workspaceFolders?: string[];
+      activeFile?: string;
+      sessionState?: unknown;
+    };
   }> = {},
 ) {
   const workspaceFolders = overrides.workspaceFolders ?? ["/workspace"];
@@ -38,6 +58,7 @@ function fakeStore(
     getSnapshot: () => ({
       workingFolder: "/workspace",
       workspaceFolders,
+      ...overrides.snapshot?.(),
     }),
     subscribe: () => () => {},
     onFocusComposer: () => () => {},
@@ -77,6 +98,15 @@ function CompletionPaletteHarness({
       />
     </>
   );
+}
+
+/** Replaces the draft with each value in turn, letting its requests settle in between. */
+async function type(textarea: HTMLElement, ...values: string[]): Promise<void> {
+  for (const value of values) {
+    await act(async () => {
+      typeDraft(textarea, value);
+    });
+  }
 }
 
 describe("useCompletionPalette", () => {
@@ -134,8 +164,178 @@ describe("useCompletionPalette", () => {
     typeDraft(screen.getByRole("textbox"), "/");
 
     const rows = screen.getAllByRole("option");
-    expect(rows[0]?.querySelector(".codicon-terminal")).toBeTruthy();
-    expect(rows[1]?.querySelector(".codicon-zap")).toBeTruthy();
+    expect(rows[0]?.querySelector('.codicon-terminal[data-kind="command"]')).toBeTruthy();
+    expect(rows[1]?.querySelector('.codicon-zap[data-kind="skill"]')).toBeTruthy();
+  });
+
+  test("category icons filter the commands for one search, and only matching ones show", () => {
+    const store = fakeStore();
+    render(
+      <CompletionPaletteHarness
+        store={store as never}
+        availableCommands={[
+          { name: "compact", source: "builtin" },
+          { name: "skill:review", source: "skill" },
+          { name: "deploy", source: "extension" },
+        ]}
+      />,
+    );
+    const textarea = screen.getByRole("textbox");
+    const names = () => screen.queryAllByRole("option").map((row) => row.textContent);
+    const icon = (name: string) => screen.getByRole("button", { name: `Show ${name}` });
+
+    // Icons add up, and a second click turns one off.
+    typeDraft(textarea, "/");
+    fireEvent.click(icon("Skills"));
+    expect(names()).toEqual(["skill:review"]);
+    fireEvent.click(icon("Extensions"));
+    expect(names()).toEqual(["skill:review", "deploy"]);
+    fireEvent.click(icon("Skills"));
+    expect(names()).toEqual(["deploy"]);
+
+    // An icon without a match hides, and its choice waits until it is back.
+    const icons = () =>
+      [...screen.getByRole("group").querySelectorAll("button")].map((button) => button.title);
+    typeDraft(textarea, "/comp");
+    expect(icons()).toEqual(["Show Oh My Pi commands"]);
+    expect(names()).toEqual(["compact"]);
+    typeDraft(textarea, "/e");
+    expect(icons()).toEqual(["Show Skills", "Show Extensions"]);
+    expect(names()).toEqual(["deploy"]);
+
+    // The next search starts with the whole list.
+    typeDraft(textarea, "closed");
+    typeDraft(textarea, "/");
+    expect(names()).toHaveLength(3);
+  });
+
+  test("provider icons filter the models, and a collapsed provider keeps the list open", async () => {
+    const model = (id: string, provider: string) => ({
+      id,
+      name: id,
+      provider,
+      contextWindow: null,
+      reasoning: false,
+      cost: { input: 0, output: 0 },
+    });
+    const store = fakeStore({
+      requestModels: async () => [model("one", "anthropic"), model("two", "custom")],
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    await type(textarea, "$");
+
+    // A provider without a mark shows its first letter.
+    const custom = screen.getByRole("button", { name: "Show custom models" });
+    expect(custom.textContent).toBe("c");
+    fireEvent.click(custom);
+    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["two"]);
+
+    // Without any visible row, the header is still there to expand the group again.
+    fireEvent.click(screen.getByRole("button", { name: "custom" }));
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "custom" }));
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    expect(store.sentIntents).toEqual([{ kind: "setModel", provider: "custom", modelId: "two" }]);
+  });
+
+  test("the $ list opens on the current model and sets thinking levels like the picker", async () => {
+    const levels = ["off", "auto", "low", "high"];
+    const model = (id: string) => ({
+      id,
+      name: id,
+      provider: "p",
+      contextWindow: null,
+      reasoning: true,
+      cost: { input: 0, output: 0 },
+      thinkingLevels: levels,
+    });
+    const sessionState = { model: model("beta"), thinkingLevels: levels, thinkingLevel: "low" };
+    const store = fakeStore({
+      requestModels: async () => [model("alpha"), model("beta")],
+      snapshot: () => ({ sessionState }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const highlighted = () => screen.getByRole("option", { selected: true }).textContent;
+    const level = () =>
+      screen.getByRole("slider", { name: "Thinking level" }).getAttribute("aria-valuetext");
+
+    // The current model's level changes at once, and picking that model sends nothing more.
+    await type(textarea, "$");
+    expect([highlighted(), level()]).toEqual(["beta", "Low"]);
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("");
+    expect(store.sentIntents).toEqual([{ kind: "setThinkingLevel", level: "high" }]);
+
+    // A level chosen for another model is dropped when the list closes without picking it.
+    store.sentIntents.length = 0;
+    await type(textarea, "$");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    expect([highlighted(), level()]).toEqual(["alpha", "High"]);
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    await type(textarea, "", "$");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    expect([highlighted(), level()]).toEqual(["alpha", "Low"]);
+
+    // Picked, the model and its level go out together.
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([
+      { kind: "setModel", provider: "p", modelId: "alpha", thinkingLevel: "high" },
+    ]);
+
+    // With search text the arrows belong to the text.
+    store.sentIntents.length = 0;
+    await type(textarea, "$beta");
+    fireEvent.keyDown(textarea, { key: "ArrowRight" });
+    expect(store.sentIntents).toEqual([]);
+
+    // Escape on the slider closes the list and returns to the message box.
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  test("the $ list names the roles a model holds", async () => {
+    const store = fakeStore({
+      requestModels: async () => [
+        {
+          id: "one",
+          name: "One",
+          provider: "anthropic",
+          contextWindow: null,
+          reasoning: false,
+          cost: { input: 0, output: 0 },
+          roles: [{ role: "slow", label: "slow", auto: true }],
+        },
+      ],
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    await type(screen.getByRole("textbox"), "$");
+
+    const chip = screen.getByRole("option").querySelector<HTMLElement>(".omp-role-chip");
+    expect([chip?.textContent, chip?.dataset.auto]).toEqual(["slow", "true"]);
+  });
+
+  test("a slash after other text lists skills with their icon beside them", async () => {
+    render(
+      <CompletionPaletteHarness
+        store={fakeStore() as never}
+        availableCommands={[
+          { name: "compact", source: "builtin" },
+          { name: "skill:review", source: "skill" },
+        ]}
+      />,
+    );
+    await type(screen.getByRole("textbox"), "please /");
+
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    const rail = screen.getByRole("group", { name: "Filter by category" });
+    expect([...rail.querySelectorAll("button")].map((icon) => icon.title)).toEqual(["Show Skills"]);
   });
 
   test("collapses a slash group and selects only visible commands", () => {
@@ -435,13 +635,100 @@ describe("useCompletionPalette", () => {
       typeDraft(screen.getByRole("textbox"), "#");
     });
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Pull requests",
-      "Issues",
-    ]);
+    const headers = screen.getAllByRole("button", { expanded: true });
+    expect(headers.map((button) => button.textContent)).toEqual(["Pull requests", "Issues"]);
     const draft = screen.getByText("Try layout").closest("[role=option]");
     expect(draft?.getAttribute("data-open")).toBe("false");
     expect(draft?.querySelector(".codicon-git-pull-request-draft")).toBeTruthy();
+  });
+
+  test("kind icons filter the issue list, start again from its first row and survive a later page", async () => {
+    const entry = (number: number, isPullRequest: boolean) => ({
+      number,
+      title: `Entry ${number}`,
+      isPullRequest,
+      isDraft: false,
+    });
+    let addPage: (catalog: unknown) => void = () => {};
+    const store = fakeStore({
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+
+        return { repo: "owner/repo", issues: [entry(9, true), entry(8, false), entry(7, false)] };
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const numbers = () =>
+      screen.queryAllByRole("option").map((row) => /#\d+/.exec(row.textContent!)?.[0]);
+    const icon = (name: string) => screen.getByRole("button", { name: `Show ${name}` });
+
+    // Move to the last row, then filter: the selection goes back to the first one.
+    await type(textarea, "#");
+    fireEvent.keyDown(textarea, { key: "ArrowUp" });
+    fireEvent.click(icon("Issues"));
+    expect(numbers()).toEqual(["#8", "#7"]);
+    expect(screen.getAllByRole("option")[0]?.getAttribute("aria-selected")).toBe("true");
+
+    // A later page is filtered too.
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [entry(9, true), entry(8, false), entry(6, true)] });
+    });
+    expect(numbers()).toEqual(["#8"]);
+
+    // Only the pull request matches now, so the icon for issues hides and stops filtering.
+    await type(textarea, "#9");
+    expect(screen.queryByRole("button", { name: "Show Issues" })).toBeNull();
+    expect(numbers()).toEqual(["#9"]);
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("pr://owner/repo/9 ");
+  });
+
+  test("a filter stops counting when fresh issues drop its kind, and counts again when it is back", async () => {
+    const pull = { number: 9, title: "Pull", isPullRequest: true, isDraft: false };
+    const issue = { number: 8, title: "Issue", isPullRequest: false, isDraft: false };
+    const fresh = Promise.withResolvers<unknown>();
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "owner/repo", issues: [pull, issue] }),
+      fresh.promise,
+    ];
+    let addPage: (catalog: unknown) => void = () => {};
+    const store = fakeStore({
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+
+        return answers.shift();
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+    const rows = () => screen.queryAllByRole("option").map((row) => row.textContent);
+
+    // Filter the last list while the fresh one loads.
+    await type(textarea, "#", "closed", "#");
+    fireEvent.click(screen.getByRole("button", { name: "Show Pull requests" }));
+    expect(rows()).toEqual(["Pull#9"]);
+
+    // The fresh first page has no pull request: its icon is gone, so nothing is filtered.
+    await act(async () => {
+      fresh.resolve({ repo: "owner/repo", issues: [issue] });
+    });
+    expect(screen.queryByRole("button", { name: "Show Pull requests" })).toBeNull();
+    expect(rows()).toEqual(["Issue#8"]);
+
+    // A later page brings the kind back, together with its icon and the user's choice.
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [issue, pull] });
+    });
+    expect(rows()).toEqual(["Pull#9"]);
+    const icon = screen.getByRole("button", { name: "Show Pull requests" });
+    expect(icon.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(icon);
+    expect(rows()).toEqual(["Pull#9", "Issue#8"]);
+
+    // Enter picks from the visible rows.
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("pr://owner/repo/9 ");
   });
 
   test("wrapping back to the first row also reveals its group header", async () => {
@@ -519,10 +806,8 @@ describe("useCompletionPalette", () => {
       addPage({ repo: "owner/repo", issues: [pullRequest, issue] });
     });
 
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Issues",
-      "Pull requests",
-    ]);
+    const headers = screen.getAllByRole("button", { expanded: true });
+    expect(headers.map((button) => button.textContent)).toEqual(["Issues", "Pull requests"]);
     fireEvent.keyDown(textarea, { key: "Enter" });
     expect(draftOf(textarea)).toBe("fix issue://owner/repo/12 ");
   });
@@ -614,6 +899,232 @@ describe("useCompletionPalette", () => {
     expect(requests).toHaveLength(2);
   });
 
+  test("opens at once with a loading notice until files or issues arrive", async () => {
+    // Neither catalog answers.
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: new Promise(() => {}), cancel: () => {} }),
+      requestIssues: () => new Promise(() => {}),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await act(async () => {
+      typeDraft(textarea, "@");
+    });
+    expect(screen.getByRole("status").textContent).toBe("Loading files…");
+
+    await act(async () => {
+      typeDraft(textarea, "#");
+    });
+    expect(screen.getByRole("status").textContent).toBe("Loading issues and pull requests…");
+  });
+
+  test("closes the loading notice when nothing matches", async () => {
+    const files = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: files.promise, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+
+    await act(async () => {
+      typeDraft(screen.getByRole("textbox"), "@zzz");
+    });
+    expect(screen.getByRole("status")).toBeTruthy();
+    await act(async () => {
+      files.resolve({ paths: ["a.ts"], maxResults: 10 });
+    });
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  test("shows the last files at once and keeps the chosen row when fresh ones replace them", async () => {
+    const fresh = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const answers = [
+      Promise.resolve({ paths: ["b.ts", "c.ts", "gone.ts"], maxResults: 10 }),
+      fresh.promise,
+    ];
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    // The second palette shows the first one's files before its own request answers.
+    await type(textarea, "@", "closed", "@");
+    expect(screen.getByText("gone.ts")).toBeTruthy();
+    fireEvent.keyDown(textarea, { key: "ArrowDown" });
+
+    // The fresh list drops the deleted file and adds one above the chosen row.
+    await act(async () => {
+      fresh.resolve({ paths: ["a.ts", "b.ts", "c.ts"], maxResults: 10 });
+    });
+    expect(screen.queryByText("gone.ts")).toBeNull();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).toBe("@c.ts ");
+  });
+
+  test("a failed refresh replaces the last files, so Enter cannot pick a hidden one", async () => {
+    const answers = [
+      Promise.resolve({ paths: ["a.ts"], maxResults: 10 }),
+      Promise.reject(new Error("failed")),
+    ];
+    answers[1]!.catch(() => {});
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await type(textarea, "@", "closed", "@");
+
+    expect(screen.getByText("Couldn’t load files.")).toBeTruthy();
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(draftOf(textarea)).not.toContain("a.ts");
+  });
+
+  test("shows the loading notice while no last file matches, then the fresh match", async () => {
+    const fresh = Promise.withResolvers<{ paths: string[]; maxResults: number }>();
+    const answers = [Promise.resolve({ paths: ["a.ts"], maxResults: 10 }), fresh.promise];
+    const store = fakeStore({
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+
+    await type(screen.getByRole("textbox"), "@", "closed", "@new");
+    expect(screen.getByRole("status")).toBeTruthy();
+    await act(async () => {
+      fresh.resolve({ paths: ["a.ts", "new.ts"], maxResults: 10 });
+    });
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("new.ts")).toBeTruthy();
+  });
+
+  test.each([
+    ["workspace folders", { workspaceFolders: ["/workspace", "/other"] }],
+    ["working folder", { workingFolder: "/other" }],
+  ])("does not reuse the last files after the %s change", async (_name, changed) => {
+    let snapshot = {};
+    const answers = [
+      Promise.resolve({ paths: ["a.ts"], maxResults: 10 }),
+      new Promise<never>(() => {}),
+    ];
+    const store = fakeStore({
+      snapshot: () => snapshot,
+      requestMentions: () => ({ catalog: answers.shift()!, cancel: () => {} }),
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await type(textarea, "@");
+    expect(screen.getByText("a.ts")).toBeTruthy();
+    await type(textarea, "closed");
+    snapshot = changed;
+    await type(textarea, "@");
+
+    expect(screen.queryByText("a.ts")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  test("reuses the last issues, later pages included, only while the active file is the same", async () => {
+    let activeFile = "/workspace/a.ts";
+    let addPage: (catalog: unknown) => void = () => {};
+    const issue = (number: number) => ({
+      number,
+      title: `Entry ${number}`,
+      isPullRequest: false,
+      isDraft: false,
+    });
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "owner/repo", issues: [issue(2)] }),
+      new Promise(() => {}),
+      new Promise(() => {}),
+    ];
+    const store = fakeStore({
+      snapshot: () => ({ activeFile }),
+      requestIssues: async (onUpdate) => {
+        addPage = onUpdate;
+
+        return answers.shift();
+      },
+    });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await type(textarea, "#");
+    act(() => {
+      addPage({ repo: "owner/repo", issues: [issue(2), issue(1)] });
+    });
+    await type(textarea, "closed", "#");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+
+    // Another file can belong to another repository, such as a submodule.
+    await type(textarea, "closed");
+    activeFile = "/workspace/sub/b.ts";
+    await type(textarea, "#");
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
+  test("a file switch while the issue list is open hides its rows at once and drops a late reply", async () => {
+    let activeFile = "/workspace/a.ts";
+    const catalog = (number: number) => ({
+      repo: "owner/repo",
+      issues: [{ number, title: `Entry ${number}`, isPullRequest: false, isDraft: false }],
+    });
+    const late = Promise.withResolvers<unknown>();
+    const answers = [Promise.resolve(catalog(1)), late.promise];
+    // Each request starts after the first render for its file, so this counts the rows it left.
+    const rowsAtRequest: number[] = [];
+    const store = fakeStore({
+      snapshot: () => ({ activeFile }),
+      requestIssues: async () => {
+        rowsAtRequest.push(screen.queryAllByRole("option").length);
+
+        return answers.shift() ?? new Promise(() => {});
+      },
+    });
+    const { rerender } = render(<CompletionPaletteHarness store={store as never} />);
+    const switchFile = async (path: string) => {
+      activeFile = path;
+      await act(async () => {
+        rerender(<CompletionPaletteHarness store={store as never} />);
+      });
+    };
+    await type(screen.getByRole("textbox"), "#");
+    expect(screen.getByText("Entry 1")).toBeTruthy();
+
+    // The rows of the first file are gone before the second file's request starts.
+    await switchFile("/workspace/sub/b.ts");
+    expect(rowsAtRequest).toEqual([0, 0]);
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    // The second file's reply arrives when a third one is active: neither shown nor remembered.
+    await switchFile("/workspace/other/c.ts");
+    await act(async () => {
+      late.resolve(catalog(2));
+    });
+    expect(screen.queryByRole("option")).toBeNull();
+    await switchFile("/workspace/sub/b.ts");
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(rowsAtRequest).toHaveLength(4);
+  });
+
+  test("does not show an old issue warning while a new request runs", async () => {
+    const answers: Promise<unknown>[] = [
+      Promise.resolve({ repo: "", issues: [], warning: "Sign in to GitHub." }),
+      new Promise(() => {}),
+    ];
+    const store = fakeStore({ requestIssues: async () => answers.shift() });
+    render(<CompletionPaletteHarness store={store as never} />);
+    const textarea = screen.getByRole("textbox");
+
+    await type(textarea, "#", "closed", "#");
+
+    expect(screen.queryByText("Sign in to GitHub.")).toBeNull();
+    expect(screen.getByRole("status")).toBeTruthy();
+  });
+
   test("groups a matching provider's models without showing unrelated providers", async () => {
     const store = fakeStore({
       requestModels: async () => [
@@ -661,24 +1172,19 @@ describe("useCompletionPalette", () => {
     });
     render(<CompletionPaletteHarness store={store as never} />);
     const textarea = screen.getByRole("textbox");
-    const type = async (value: string) => {
-      await act(async () => {
-        typeDraft(textarea, value);
-      });
-    };
 
     // Escape closes the open model search.
-    await type("$gpt");
+    await type(textarea, "$gpt");
     expect(screen.getByText("GPT-5.3")).toBeTruthy();
     fireEvent.keyDown(textarea, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // Typing more of the same token keeps it plain text.
-    await type("$gpt-5");
+    await type(textarea, "$gpt-5");
     expect(screen.queryByRole("listbox")).toBeNull();
 
     // A new token after whitespace opens search again.
-    await type("$gpt-5 $gpt");
+    await type(textarea, "$gpt-5 $gpt");
     expect(screen.getByText("GPT-5.3")).toBeTruthy();
   });
 

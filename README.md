@@ -59,7 +59,7 @@ I spend most of my day in VS Code, and Claude Code quickly became part of how I 
 Switch provider and model at any point in a session, and set the thinking level or let Auto choose it for each message. [Models and thinking](https://pasquale95.github.io/oh-my-pi-code/guides/models-and-thinking/)
 
 <p align="center">
-  <img src="./docs/assets/gifs/model-picker.gif" alt="The model picker open in the chat, listing models from several providers" width="880">
+  <img src="./docs/assets/gifs/model-picker.gif" alt="Picking a model in the chat, raising its thinking level on the slider, then turning Auto on" width="880">
 </p>
 
 ## Approve tools and answer questions in the chat

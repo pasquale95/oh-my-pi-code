@@ -1,0 +1,56 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Many icons scroll on their own and never make the popup taller than its list can be. */
+.omp-filter-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--omp-s1);
+  width: 28px;
+  max-height: var(--omp-model-list-height);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* The line sits on the list's side, which is as tall as the whole popup. */
+.omp-filter-rail + * {
+  padding-left: var(--omp-s2);
+  border-left: 1px solid var(--omp-border);
+}
+
+.omp-filter-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--omp-r-sm);
+  background: transparent;
+  color: var(--omp-fg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.omp-filter-button:focus-visible {
+  outline-offset: -1px;
+}
+
+.omp-filter-button:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-filter-button[aria-pressed="true"] {
+  background: var(--omp-list-active-bg);
+  color: var(--omp-list-active-fg);
+}
+
+/* While a filter is on, the groups it leaves out step back. */
+.omp-filter-rail:has([aria-pressed="true"]) [aria-pressed="false"]:not(:hover, :focus-visible) {
+  opacity: 0.5;
+}

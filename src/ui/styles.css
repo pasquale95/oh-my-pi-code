@@ -91,6 +91,7 @@
 @import "./composer/MessageInput/MessageInput.css";
 @import "./composer/references.css";
 @import "./composer/CompletionPalette/CompletionPalette.css";
+@import "./composer/FilterRail/FilterRail.css";
 @import "./composer/FixedModel/FixedModel.css";
 @import "./composer/RoleChip/RoleChip.css";
 @import "./composer/ProfileChip/ProfileChip.css";
@@ -98,12 +99,11 @@
 @import "./composer/DictationBars/DictationBars.css";
 @import "./composer/ModelControl/ModelControl.css";
 @import "./composer/ModelChipLabel/ModelChipLabel.css";
-@import "./composer/ThinkingControl/ThinkingControl.css";
 @import "./composer/CompletionPaletteOption/CompletionPaletteOption.css";
 @import "./composer/FileAttachment/FileAttachment.css";
 @import "./composer/ActiveFileCandidate/ActiveFileCandidate.css";
 @import "./composer/HoverCard/HoverCard.css";
-@import "./composer/ThinkingPopover/ThinkingPopover.css";
+@import "./composer/ThinkingBar/ThinkingBar.css";
 @import "./composer/ContextStatsPopover/ContextStatsPopover.css";
 @import "./composer/ContextBreakdown/ContextBreakdown.css";
 @import "./app/SessionPopover/SessionPopover.css";

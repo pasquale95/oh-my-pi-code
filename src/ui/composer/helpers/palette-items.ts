@@ -9,6 +9,13 @@ import type { ComposerTrigger } from "./detect-trigger";
 import { displayPath } from "./display-path";
 import { groupModelsByProvider } from "./group-models";
 import { formatMention } from "./highlight-mentions";
+import { providerIconOf } from "./vendor";
+
+/** The family of a slash command, each with a color of its own. */
+export type CommandKind = "command" | "custom" | "project" | "mcp" | "skill" | "extension";
+
+/** What an icon stands for, which gives it the color it has in the message box. */
+type ReferenceKind = CommandKind | "pr" | "issue";
 
 /** A selectable row in the completion palette. */
 export interface PaletteOption {
@@ -18,6 +25,8 @@ export interface PaletteOption {
   readonly imgSrc?: string;
   // Codicon name shown when no image or vendor mark applies.
   readonly icon: string;
+  // What a slash command's icon stands for, which gives it the color it has in the message box.
+  readonly kind?: ReferenceKind;
   // Main label of the row.
   readonly primary: string;
   // Dimmed argument shape shown right after the main label, if any.
@@ -43,6 +52,18 @@ export interface SlashPaletteGroup {
   readonly options: readonly PaletteOption[];
 }
 
+/** A category of palette rows the user can filter by. */
+export interface PaletteCategory {
+  // The command source, model provider or issue kind whose rows belong to the category.
+  readonly id: string;
+  // Human label, the same as on the group's header.
+  readonly label: string;
+  // Codicon of the category; model providers have a brand mark instead.
+  readonly icon?: string;
+  // What the icon stands for, when it has the color of that kind.
+  readonly kind?: ReferenceKind;
+}
+
 /** A provider-labelled group of model completion options. */
 export interface ModelPaletteGroup {
   // Provider whose models fill this group.
@@ -59,6 +80,8 @@ export interface IssuePaletteGroup {
   readonly label: string;
   // Codicon shown on the header and on each row.
   readonly icon: string;
+  // What the header's icon stands for.
+  readonly kind: ReferenceKind;
   // Issue or pull request options listed under the header.
   readonly options: readonly PaletteOption[];
 }
@@ -76,14 +99,35 @@ export function slashCommandIcon(source: SlashCommandSource): string {
     case "extension":
       return "extensions";
     case "mcp_prompt":
-      return "plug";
+      return "mcp";
+    // Project commands are markdown files, custom ones are code.
     case "file":
-      return "file-code";
+      return "markdown";
     case "custom":
-      return "symbol-method";
+      return "code";
     case "builtin":
     default:
       return "terminal";
+  }
+}
+
+/**
+ * Returns the family of a slash-command source, which decides its color.
+ *
+ * @param source the host-provided command source
+ * @returns the reference kind of the command
+ */
+export function slashCommandKind(source: SlashCommandSource): CommandKind {
+  switch (source) {
+    case "builtin":
+      return "command";
+    // `file` already stands for a workspace file in the message box.
+    case "file":
+      return "project";
+    case "mcp_prompt":
+      return "mcp";
+    default:
+      return source;
   }
 }
 
@@ -97,6 +141,21 @@ const SLASH_GROUPS: readonly {
   { source: "mcp_prompt", label: () => l10n.t("MCP prompts") },
   { source: "skill", label: () => l10n.t("Skills") },
   { source: "extension", label: () => l10n.t("Extensions") },
+];
+
+const ISSUE_GROUPS: readonly {
+  readonly id: IssuePaletteGroup["id"];
+  readonly label: () => string;
+  readonly icon: string;
+  readonly kind: "pr" | "issue";
+}[] = [
+  {
+    id: "pullRequests",
+    label: () => l10n.t("Pull requests"),
+    icon: "git-pull-request",
+    kind: "pr",
+  },
+  { id: "issues", label: () => l10n.t("Issues"), icon: "issues", kind: "issue" },
 ];
 
 // The placeholder omp sends for a command that declares no argument shape of its own.
@@ -155,6 +214,55 @@ export function subcommandOptions(
 }
 
 /**
+ * Lists the sources of the given commands, in the order their groups show.
+ *
+ * @param commands the host-provided commands
+ * @returns one category per represented source
+ */
+export function slashCategories(
+  commands: readonly RpcAvailableSlashCommand[],
+): readonly PaletteCategory[] {
+  return SLASH_GROUPS.filter(({ source }) =>
+    commands.some((command) => command.source === source),
+  ).map(({ source, label }) => ({
+    id: source,
+    label: label(),
+    icon: slashCommandIcon(source),
+    kind: slashCommandKind(source),
+  }));
+}
+
+/**
+ * Lists whether the catalog holds pull requests, issues or both, pull requests first.
+ *
+ * @param catalog the loaded issue catalog
+ * @returns one category per represented kind
+ */
+export function issueCategories(catalog: IssueCatalog): readonly PaletteCategory[] {
+  return ISSUE_GROUPS.filter(({ kind }) =>
+    catalog.issues.some((issue) => issue.isPullRequest === (kind === "pr")),
+  ).map(({ id, label, icon, kind }) => ({ id, label: label(), icon, kind }));
+}
+
+/**
+ * Lists the providers of the given models, in catalog order, with the names both model lists show.
+ *
+ * @param models the model catalog
+ * @returns one category per provider
+ */
+export function modelCategories(models: readonly ModelSummary[]): readonly PaletteCategory[] {
+  const providers = [...new Set(models.map((model) => model.provider))];
+  const names = providers.map((provider) => providerIconOf(provider)?.name ?? provider);
+
+  // Providers that share a name, such as `openai` and `openai-codex`, show their ids instead.
+  return providers.map((id, index) => {
+    const name = names[index]!;
+
+    return { id, label: names.indexOf(name) === names.lastIndexOf(name) ? name : id };
+  });
+}
+
+/**
  * Groups slash-command options in their established source order.
  *
  * @param commands the host-provided matching commands
@@ -171,6 +279,7 @@ export function groupSlashCommands(
     const option = {
       value: command.name,
       icon: slashCommandIcon(command.source),
+      kind: slashCommandKind(command.source),
       primary: command.name,
       hint: argumentHint(command),
       secondary: command.description,
@@ -265,26 +374,15 @@ export function groupIssueOptions(
   // Move the exact number match to the top, so Enter after a typed number picks that entry.
   const exact = matches.find((issue) => String(issue.number) === needle);
   const ranked = exact ? [exact, ...matches.filter((issue) => issue !== exact)] : matches;
-  const kinds = [
-    {
-      id: "pullRequests" as const,
-      label: l10n.t("Pull requests"),
-      icon: "git-pull-request",
-      isPullRequest: true,
-    },
-    { id: "issues" as const, label: l10n.t("Issues"), icon: "issues", isPullRequest: false },
-  ];
-  if (exact && !exact.isPullRequest) {
-    kinds.reverse();
-  }
+  const kinds = exact && !exact.isPullRequest ? [...ISSUE_GROUPS].reverse() : ISSUE_GROUPS;
 
   // Split the matches by kind, keeping the newest-first order inside each group.
-  return kinds.flatMap(({ id, label, icon, isPullRequest }) => {
+  return kinds.flatMap(({ id, label, icon, kind }) => {
     const options = ranked
-      .filter((issue) => issue.isPullRequest === isPullRequest)
+      .filter((issue) => issue.isPullRequest === (kind === "pr"))
       .map((issue) => ({
         // omp reads these addresses itself, and they say which of the two they are.
-        value: `${isPullRequest ? "pr" : "issue"}://${catalog.repo}/${issue.number}`,
+        value: `${kind}://${catalog.repo}/${issue.number}`,
         // Drafts keep the default dimmed icon, like GitHub's grey draft badge.
         icon: issue.isDraft ? "git-pull-request-draft" : icon,
         isOpen: !issue.isDraft,
@@ -292,7 +390,7 @@ export function groupIssueOptions(
         secondary: `#${issue.number}`,
       }));
 
-    return options.length > 0 ? [{ id, label, icon, options }] : [];
+    return options.length > 0 ? [{ id, label: label(), icon, kind, options }] : [];
   });
 }
 

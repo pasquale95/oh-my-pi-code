@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* ── Dock popovers (model picker, thinking level) ─────────────────────── */
+/* ── Dock popovers ────────────────────────────────────────────────────── */
 
 /* Same floating surface as the palette and hover cards. The dock row is
    static, so these position against .omp-composer and spawn above the
@@ -57,7 +57,6 @@
 
 /* Composer and header controls share a compact header and the dock's surface radius. */
 .omp-context-popover,
-.omp-thinking-popover,
 .omp-mode-toggle-popover,
 .omp-todo-popover,
 .omp-subagents-popover,

@@ -45,17 +45,20 @@ import { TranscriptStore } from "./transcript-store";
  * provider-routing internals.
  *
  * @param model the catalog model to narrow
+ * @param row what omp's own picker says about the model, if anything
  * @returns the protocol model summary
  */
-function toModelSummary(model: {
-  id: string;
-  name: string;
-  provider: string;
-  contextWindow: number | null;
-  reasoning: boolean;
-  cost: { input: number; output: number };
-  thinking?: { efforts: readonly string[] };
-}): ModelSummary {
+function toModelSummary(
+  model: {
+    id: string;
+    name: string;
+    provider: string;
+    contextWindow: number | null;
+    reasoning: boolean;
+    cost: { input: number; output: number };
+  },
+  row: ResponseDataFor<"get_model_picker">["rows"][number] | undefined,
+): ModelSummary {
   return {
     id: model.id,
     name: model.name,
@@ -63,7 +66,9 @@ function toModelSummary(model: {
     contextWindow: model.contextWindow,
     reasoning: model.reasoning,
     cost: { input: model.cost.input, output: model.cost.output },
-    thinkingEfforts: model.thinking?.efforts,
+    thinkingLevels: row?.thinking,
+    thinkingLevel: row?.thinkingLevel,
+    roles: row?.roles,
   };
 }
 
@@ -801,10 +806,15 @@ export class SessionController implements Disposable {
    *
    * @param provider the provider id
    * @param modelId the model id within that provider
+   * @param thinkingLevel the level to use with the model; omp keeps the session's one without it
    * @returns resolves once the state has been refreshed
    */
-  async setModel(provider: string, modelId: string): Promise<void> {
-    return this.#commands.setModel(provider, modelId);
+  async setModel(
+    provider: string,
+    modelId: string,
+    thinkingLevel?: ThinkingLevelSetting,
+  ): Promise<void> {
+    return this.#commands.setModel(provider, modelId, thinkingLevel);
   }
 
   /**
@@ -1123,17 +1133,30 @@ export class SessionController implements Disposable {
 
         return;
       case "requestModels": {
-        const models = await this.getAvailableModels();
+        // Roles only decorate the list, so the models still arrive when omp cannot name them.
+        const [models, rows] = await Promise.all([
+          this.getAvailableModels(),
+          this.#commands.getModelRoles().catch((error: unknown) => {
+            this.logger.warn(`Could not read the model roles: ${errorMessage(error)}`);
+
+            return [];
+          }),
+        ]);
+
+        // Several providers can serve the same model id, so both name a model.
+        const rowOf = new Map(rows.map((row) => [`${row.provider}/${row.id}`, row]));
         this.#emitOutbound({
           kind: "modelResults",
           requestId: intent.requestId,
-          models: models.map(toModelSummary),
+          models: models.map((model) =>
+            toModelSummary(model, rowOf.get(`${model.provider}/${model.id}`)),
+          ),
         });
 
         return;
       }
       case "setModel":
-        await this.setModel(intent.provider, intent.modelId);
+        await this.setModel(intent.provider, intent.modelId, intent.thinkingLevel);
 
         return;
       case "requestSessionStats": {

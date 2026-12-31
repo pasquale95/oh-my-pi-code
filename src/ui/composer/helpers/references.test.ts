@@ -3,7 +3,14 @@
 
 import { describe, expect, test } from "bun:test";
 import type { RpcAvailableSlashCommand } from "../../../protocol/omp";
-import { commandHint, fileReference, findReferences, issueReference } from "./references";
+import { groupSlashCommands } from "./palette-items";
+import {
+  commandHint,
+  commandReference,
+  fileReference,
+  findReferences,
+  issueReference,
+} from "./references";
 
 const NO_PATHS: ReadonlySet<string> = new Set();
 const COMMANDS: readonly RpcAvailableSlashCommand[] = [
@@ -28,6 +35,21 @@ const COMMANDS: readonly RpcAvailableSlashCommand[] = [
 function marks(...args: Parameters<typeof findReferences>): string[] {
   return findReferences(...args).map(({ from, to }) => args[0].slice(from, to));
 }
+
+test("each family of commands has one kind of its own, the same in the list and in the message", () => {
+  const sources = ["builtin", "custom", "file", "mcp_prompt", "skill", "extension"] as const;
+  const commands = sources.map((source) => ({ name: `skill:${source}`, source }));
+
+  // The kind decides the color, so the list and the message must agree on it.
+  const listed = groupSlashCommands(commands).map((group) => group.options[0]!.kind);
+  const written = commands.map(
+    ({ name }) => commandReference(`/${name}`, commands)!.reference.kind,
+  );
+  expect(written).toEqual(listed as typeof written);
+
+  // No family shares a kind with another one, or with files, pull requests and issues.
+  expect(new Set([...written, "file", "pr", "issue"]).size).toBe(sources.length + 3);
+});
 
 describe("findReferences", () => {
   test("finds the command that starts the draft, by name or alias, but not an unknown one", () => {

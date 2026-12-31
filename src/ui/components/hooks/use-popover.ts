@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { slideOut } from "../../helpers/motion";
 import { usePaneEvents } from "./use-pane-events";
 
 // First control a keyboard user can start from; rows marked tabindex=-1 are managed by the popover.
@@ -14,6 +15,7 @@ const FOCUSABLE = 'input:not(:disabled), button:not(:disabled):not([tabindex="-1
  * focus inside on open, closes on Escape, on a pointer press outside it and its trigger, and when
  * focus leaves both. Escape returns focus to the trigger; a pick can send it to the composer.
  * A popover opened without taking focus also closes on Escape or typing in its trigger.
+ * When the owner unmounts it, it slides back out.
  *
  * @param onClose asks the owner to unmount the popover
  * @param takeFocus whether opening moves focus inside the popover
@@ -52,6 +54,17 @@ export function usePopover<T extends HTMLElement>(
     },
     [trigger],
   );
+
+  // A layout cleanup still finds the popover in the page.
+  useLayoutEffect(() => {
+    const root = ref.current;
+
+    return () => {
+      if (root) {
+        slideOut(root);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const root = ref.current;

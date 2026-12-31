@@ -90,6 +90,16 @@ button {
   cursor: default;
 }
 
+/* The characters that open a list look the same on the start page and in the empty message box. */
+.omp-empty-hints code,
+.cm-placeholder code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--omp-code-bg);
+  font-family: var(--omp-mono);
+  font-size: 0.95em;
+}
+
 /* ── Agent chips ──────────────────────────────────────────────────────── */
 
 /* Agent profile and model role chips share one compact, outlined shape

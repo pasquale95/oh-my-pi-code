@@ -2,7 +2,15 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { RpcSessionState } from "../../../protocol/omp";
 import type { ModelSummary } from "../../../protocol/webview-messages";
 import { usePopover } from "../../components/hooks/use-popover";
@@ -10,8 +18,14 @@ import { Icon, VendorMark } from "../../components/Icon/Icon";
 import { formatTokens } from "../../helpers/format";
 import { revealOption } from "../../helpers/reveal-option";
 import type { HostStore } from "../../state/store";
+import { FilterRail } from "../FilterRail/FilterRail";
 import { groupModelsByProvider } from "../helpers/group-models";
+import { modelCategories } from "../helpers/palette-items";
+import { toggled } from "../helpers/toggled";
 import { providerIconOf, shortModelName, vendorOf } from "../helpers/vendor";
+import { currentModelIndex, useModelThinking } from "../hooks/use-model-thinking";
+import { RoleChip } from "../RoleChip/RoleChip";
+import { ThinkingBar } from "../ThinkingBar/ThinkingBar";
 
 /** One visible row: model rows of expanded groups only. */
 interface FlatRow {
@@ -19,31 +33,6 @@ interface FlatRow {
   readonly provider: string;
   // The model this row selects.
   readonly model: ModelSummary;
-}
-
-/**
- * Derives the popover's grouped rows and flat display order from the shared
- * provider grouping.
- *
- * @param models the narrowed catalog
- * @param query the search text
- * @returns provider-grouped rows and their displayed flat order
- */
-function groupModels(
-  models: readonly ModelSummary[],
-  query: string,
-): {
-  groups: readonly { provider: string; models: readonly ModelSummary[] }[];
-  flat: readonly FlatRow[];
-} {
-  const groups = groupModelsByProvider(models, query);
-
-  return {
-    groups,
-    flat: groups.flatMap((group) =>
-      group.models.map((model) => ({ provider: group.provider, model })),
-    ),
-  };
 }
 
 /**
@@ -82,34 +71,53 @@ function ProviderGlyph({ provider }: { provider: string }): ReactNode {
  * The model picker popover, spawning above the whole composer at the
  * dock's full width.
  *
+ * A column of provider icons on the left filters the list: a click turns a
+ * provider on or off, several can be on, and with none on every model shows.
+ * Only providers with a match for the search have an icon.
+ *
+ * It opens with the current model highlighted. The slider at the foot sets the
+ * thinking level of the highlighted model: at once when that is the current
+ * model, otherwise together with picking it. The mouse does not move the
+ * highlight, because on its way to the slider it would change the slider's model.
+ *
  * Search input on top, then rows grouped by provider — header casing
  * comes from the vendor map — each row: vendor mark + short model name +
- * right-aligned context window + a check on the active model. Fetches
+ * the roles omp gives the model + right-aligned context window + a check
+ * on the active model. Fetches
  * the narrowed catalog on open via requestModels — the snapshot doesn't
  * carry the catalog (hundreds of entries that only matter while this
  * popover is open). Same keyboard model as the composer palette: arrows
- * wrap, Enter and Tab accept, Escape dismisses.
+ * wrap, Enter accepts, Escape dismisses. While the search is empty, the left
+ * and right arrows move the slider.
  *
  * @param sessionState omp's own session state, when a session exists
  * @param store used to fetch models and send the setModel intent
  * @param onClose called after a pick or dismissal
+ * @param takeFocus whether opening moves the focus into the search
  * @returns the popover
  */
 export function ModelPopover({
   sessionState,
   store,
   onClose,
+  takeFocus = true,
 }: {
   sessionState: RpcSessionState | undefined;
   store: HostStore;
   onClose: () => void;
+  takeFocus?: boolean;
 }): ReactNode {
   const [models, setModels] = useState<readonly ModelSummary[]>();
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  // The row the arrow keys moved to; until then the default row is highlighted.
+  const [selected, setSelected] = useState<number>();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const { ref, close } = usePopover<HTMLDivElement>(onClose);
+  // The providers the user turned on.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [listHeight, setListHeight] = useState<number>();
+  const { ref, close } = usePopover<HTMLDivElement>(onClose, takeFocus);
+  const stepRef = useRef<((delta: number) => void) | null>(null);
   const idPrefix = useId();
 
   useEffect(() => {
@@ -134,30 +142,66 @@ export function ModelPopover({
   }, [store]);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Arrow-key selection moves off-screen otherwise: the list is capped
-  // (ModelPopover.css) but rows never scroll into view on their own.
-  useEffect(() => {
-    revealOption(listRef.current?.querySelector(`[data-selected="true"]`));
-  }, [selected]);
+  // Only providers with a match have an icon, in catalog order, so typing does not shuffle them.
+  const matches = useMemo(() => groupModelsByProvider(models ?? [], query), [models, query]);
+  const providers = useMemo(() => {
+    const matched = new Set(matches.map((group) => group.provider));
 
-  const { groups, flat } = useMemo(() => groupModels(models ?? [], query), [models, query]);
+    return modelCategories(models ?? []).filter(({ id }) => matched.has(id));
+  }, [models, matches]);
+
+  // A choice counts only while its icon shows, because the user could not turn it off otherwise.
+  const filter = useMemo(
+    () => new Set(providers.map(({ id }) => id).filter((id) => picked.has(id))),
+    [providers, picked],
+  );
+  const groups = useMemo(
+    () => matches.filter((group) => filter.size === 0 || filter.has(group.provider)),
+    [matches, filter],
+  );
 
   // Collapsed groups hide their model rows everywhere: render, keyboard
   // navigation, and Enter/Tab pick all read from the visible list only.
   const visibleFlat = useMemo(
-    () => flat.filter((row) => !collapsed.has(row.provider)),
-    [flat, collapsed],
+    () =>
+      groups.flatMap((group): readonly FlatRow[] =>
+        collapsed.has(group.provider)
+          ? []
+          : group.models.map((model) => ({ provider: group.provider, model })),
+      ),
+    [groups, collapsed],
   );
-  const selectedClamped = Math.min(selected, Math.max(0, visibleFlat.length - 1));
   const active = sessionState?.model;
 
+  // Start from the current model, or from the best match while searching.
+  const defaultIndex = query
+    ? 0
+    : currentModelIndex(
+        visibleFlat.map((row) => row.model),
+        sessionState,
+      );
+  const selectedClamped = Math.max(0, Math.min(selected ?? defaultIndex, visibleFlat.length - 1));
+
+  // Rows never scroll into view on their own, neither the first highlighted one nor the next ones.
+  useEffect(() => {
+    revealOption(listRef.current?.querySelector(`[data-selected="true"]`));
+  }, [selectedClamped, models]);
+
+  // The slider follows the highlighted model; without a row it stays with the current one.
+  const highlighted = visibleFlat[selectedClamped];
+  const thinking = useModelThinking(store, sessionState, highlighted?.model);
+
+  /**
+   * Switches to a model, with the level chosen for it on the slider, and closes the picker.
+   *
+   * @param row the picked row
+   */
   const pick = (row: FlatRow) => {
-    store.sendIntent({ kind: "setModel", provider: row.provider, modelId: row.model.id });
+    thinking.switchTo(row.model);
     close("composer");
   };
 
   // The combobox controls the provider listbox holding the highlighted row; ids follow render order.
-  const highlighted = visibleFlat[selectedClamped];
   const activeOptionId = highlighted ? `${idPrefix}-option-${selectedClamped}` : undefined;
   const activeListId = highlighted
     ? `${idPrefix}-list-${groups.findIndex((group) => group.provider === highlighted.provider)}`
@@ -171,130 +215,178 @@ export function ModelPopover({
       aria-label={l10n.t("Pick a model")}
       tabIndex={-1}
     >
-      <input
-        className="omp-popover-search"
-        type="text"
-        role="combobox"
-        aria-label={l10n.t("Search models")}
-        aria-expanded={Boolean(highlighted)}
-        aria-controls={activeListId}
-        aria-autocomplete="list"
-        aria-activedescendant={activeOptionId}
-        placeholder={l10n.t("Search models…")}
-        value={query}
-        autoFocus
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setSelected(0);
-        }}
-        onKeyDown={(e) => {
-          // Leave keys to the IME while it composes, so Enter accepts a candidate instead of picking.
-          if (e.nativeEvent.isComposing) {
-            return;
-          }
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setSelected((i) => (visibleFlat.length ? (i + 1) % visibleFlat.length : 0));
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setSelected((i) =>
-              visibleFlat.length ? (i - 1 + visibleFlat.length) % visibleFlat.length : 0,
-            );
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            const row = visibleFlat[selectedClamped];
-            if (row) {
-              pick(row);
+      <div className="omp-model-body">
+        <FilterRail
+          label={l10n.t("Filter by provider")}
+          filters={providers.map(({ id, label }) => ({
+            id,
+            name: label,
+            title: l10n.t("Show {0} models", label),
+            // Providers without a mark would all look the same as chips, so they get a letter.
+            icon: providerIconOf(id) ? <ProviderGlyph provider={id} /> : undefined,
+          }))}
+          selected={filter}
+          onToggle={(provider) => {
+            // The filtered list gets no shorter, so the icons stay under the pointer.
+            if (filter.size === 0) {
+              setListHeight(listRef.current?.offsetHeight);
             }
-          }
-        }}
-      />
-      <div ref={listRef} className="omp-model-popover-list">
-        {error ? (
-          <div className="omp-popover-empty" role="status">
-            {l10n.t("Couldn’t load models.")}
-          </div>
-        ) : models === undefined ? (
-          <div className="omp-popover-empty" role="status">
-            {l10n.t("Loading models…")}
-          </div>
-        ) : flat.length === 0 ? (
-          <div className="omp-popover-empty" role="status">
-            {l10n.t("No models match “{0}”", query)}
-          </div>
-        ) : (
-          groups.map((group, groupIndex) => {
-            const isCollapsed = collapsed.has(group.provider);
-            const label = group.provider.charAt(0).toUpperCase() + group.provider.slice(1);
-
-            // The collapse button sits between per-provider lists so no list holds a button.
-            return (
-              <div key={group.provider} data-option-group>
-                <button
-                  type="button"
-                  className="omp-popover-group"
-                  aria-expanded={!isCollapsed}
-                  onClick={() =>
-                    setCollapsed((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(group.provider)) {
-                        next.delete(group.provider);
-                      } else {
-                        next.add(group.provider);
-                      }
-
-                      return next;
-                    })
-                  }
-                >
-                  <ProviderGlyph provider={group.provider} />
-                  {label}
-                  <span className="omp-popover-chev" data-open={!isCollapsed} />
-                </button>
-                {isCollapsed ? null : (
-                  <div
-                    id={`${idPrefix}-list-${groupIndex}`}
-                    role="listbox"
-                    aria-label={l10n.t("{0} models", label)}
-                  >
-                    {group.models.map((model) => {
-                      const index = visibleFlat.findIndex(
-                        (row) => row.model.id === model.id && row.provider === group.provider,
-                      );
-                      const isActive =
-                        active?.id === model.id && active?.provider === group.provider;
-
-                      return (
-                        <div
-                          id={`${idPrefix}-option-${index}`}
-                          key={model.id}
-                          role="option"
-                          aria-selected={index === selectedClamped}
-                          aria-checked={isActive}
-                          className="omp-popover-row"
-                          data-selected={index === selectedClamped}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => pick({ provider: group.provider, model })}
-                          onMouseMove={() => setSelected(index)}
-                        >
-                          <ModelVendorGlyph model={model} />
-                          <span className="omp-popover-label">{shortModelName(model.name)}</span>
-                          <span className="omp-popover-value">
-                            {model.contextWindow
-                              ? l10n.t("{0} ctx", formatTokens(model.contextWindow))
-                              : ""}
-                          </span>
-                          {isActive ? <Icon name="check" /> : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+            setPicked((prev) => toggled(prev, provider));
+            setSelected(undefined);
+          }}
+        />
+        <div className="omp-model-main">
+          <input
+            className="omp-popover-search"
+            type="text"
+            role="combobox"
+            aria-label={l10n.t("Search models")}
+            aria-expanded={Boolean(highlighted)}
+            aria-controls={activeListId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeOptionId}
+            placeholder={l10n.t("Search models…")}
+            value={query}
+            autoFocus={takeFocus}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelected(undefined);
+            }}
+            onKeyDown={(e) => {
+              // Leave keys to the IME while it composes, so Enter accepts a candidate instead of picking.
+              if (e.nativeEvent.isComposing) {
+                return;
+              }
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSelected(visibleFlat.length ? (selectedClamped + 1) % visibleFlat.length : 0);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSelected(
+                  visibleFlat.length
+                    ? (selectedClamped - 1 + visibleFlat.length) % visibleFlat.length
+                    : 0,
+                );
+              } else if (!query && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+                // An empty search has no text to move through.
+                e.preventDefault();
+                stepRef.current?.(e.key === "ArrowRight" ? 1 : -1);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (highlighted) {
+                  pick(highlighted);
+                }
+              }
+            }}
+          />
+          <div
+            ref={listRef}
+            className="omp-model-popover-list"
+            style={
+              filter.size > 0 && listHeight
+                ? ({ "--omp-held-height": `${listHeight}px` } as CSSProperties)
+                : undefined
+            }
+          >
+            {error ? (
+              <div className="omp-popover-empty" role="status">
+                {l10n.t("Couldn’t load models.")}
               </div>
-            );
-          })
-        )}
+            ) : models === undefined ? (
+              <div className="omp-popover-empty" role="status">
+                {l10n.t("Loading models…")}
+              </div>
+            ) : groups.length === 0 ? (
+              <div className="omp-popover-empty" role="status">
+                {l10n.t("No models match “{0}”", query)}
+              </div>
+            ) : (
+              groups.map((group, groupIndex) => {
+                const isCollapsed = collapsed.has(group.provider);
+                const label =
+                  providers.find(({ id }) => id === group.provider)?.label ?? group.provider;
+
+                // The collapse button sits between per-provider lists so no list holds a button.
+                return (
+                  <div key={group.provider} data-option-group>
+                    <button
+                      type="button"
+                      className="omp-popover-group"
+                      aria-expanded={!isCollapsed}
+                      onClick={() => setCollapsed((prev) => toggled(prev, group.provider))}
+                    >
+                      <ProviderGlyph provider={group.provider} />
+                      {label}
+                      <span className="omp-popover-chev" data-open={!isCollapsed} />
+                    </button>
+                    {isCollapsed ? null : (
+                      <div
+                        id={`${idPrefix}-list-${groupIndex}`}
+                        role="listbox"
+                        aria-label={l10n.t("{0} models", label)}
+                      >
+                        {group.models.map((model) => {
+                          const index = visibleFlat.findIndex(
+                            (row) => row.model.id === model.id && row.provider === group.provider,
+                          );
+                          const isActive =
+                            active?.id === model.id && active?.provider === group.provider;
+
+                          return (
+                            <div
+                              id={`${idPrefix}-option-${index}`}
+                              key={model.id}
+                              role="option"
+                              aria-selected={index === selectedClamped}
+                              aria-checked={isActive}
+                              className="omp-popover-row"
+                              data-selected={index === selectedClamped}
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => pick({ provider: group.provider, model })}
+                            >
+                              <ModelVendorGlyph model={model} />
+                              <span className="omp-model-name">
+                                <span className="omp-popover-label">
+                                  {shortModelName(model.name)}
+                                </span>
+                                {model.roles?.map(({ role, label: tag, auto }) => (
+                                  <RoleChip key={role} role={role} label={tag} isAuto={auto} />
+                                ))}
+                              </span>
+                              <span className="omp-popover-value">
+                                {model.contextWindow
+                                  ? l10n.t("{0} ctx", formatTokens(model.contextWindow))
+                                  : ""}
+                              </span>
+                              {isActive ? <Icon name="check" /> : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
       </div>
+      {thinking.model ? (
+        <ThinkingBar
+          key={thinking.model}
+          levels={thinking.levels}
+          level={thinking.level}
+          isAuto={thinking.isAuto}
+          model={thinking.model}
+          onSelect={thinking.onSelect}
+          onAccept={() => {
+            if (highlighted) {
+              pick(highlighted);
+            }
+          }}
+          stepRef={stepRef}
+        />
+      ) : null}
     </div>
   );
 }

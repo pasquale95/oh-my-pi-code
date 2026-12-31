@@ -127,6 +127,18 @@ describe("Composer integration", () => {
     expect(store.sentIntents).toEqual([]);
   });
 
+  test("Shift+Tab in the open $ list changes the level without opening the model picker", async () => {
+    const store = createStore({}, false, [model("test-model", "Test model", "openai")]);
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox");
+    typeDraft(textarea, "$");
+    await screen.findByRole("option", { name: /Test model/ });
+
+    fireEvent.keyDown(textarea, { key: "Tab", shiftKey: true });
+    expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   test("Backspace after a picked file removes its space, then the file, without searching again", async () => {
     // A finished file reference followed by the space the list adds.
     render(<Composer store={createStore()} />);
@@ -2286,7 +2298,7 @@ describe("Composer thinking shortcut", () => {
     // Assert: focus stays, the popover shows, and omp picks the next level.
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(textarea);
-    expect(screen.getByRole("dialog", { name: "Thinking level" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Pick a model" })).toBeTruthy();
     expect(store.sentIntents).toEqual([{ kind: "cycleThinkingLevel" }]);
   });
 
@@ -2326,7 +2338,7 @@ describe("Composer thinking shortcut", () => {
     expect(document.activeElement).toBe(textarea);
     expect(draftOf(textarea)).toBe("/comp");
     expect(screen.getByRole("listbox")).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Thinking level" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
     expect(store.sentIntents).toEqual([]);
   });
 });

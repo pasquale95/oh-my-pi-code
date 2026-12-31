@@ -526,14 +526,40 @@ export class SessionCommands {
   }
 
   /**
+   * Reads which models hold a role, such as `default` or `slow`.
+   *
+   * @returns every model omp's own picker lists, with the roles it holds
+   */
+  async getModelRoles(): Promise<ResponseDataFor<"get_model_picker">["rows"]> {
+    // omp returns only the first rows unless told otherwise, and a role can sit on any model.
+    const data = await this.client.send({
+      type: "get_model_picker",
+      limit: Number.MAX_SAFE_INTEGER,
+    });
+
+    return data.rows;
+  }
+
+  /**
    * Sets the model for the current session and re-reads the resulting state.
    *
    * @param provider the provider id
    * @param modelId the model id within that provider
+   * @param thinkingLevel the level to use with the model; omp keeps the session's one without it
    * @returns resolves once the state has been refreshed
    */
-  async setModel(provider: string, modelId: string): Promise<void> {
-    await this.client.send({ type: "set_model", provider, modelId });
+  async setModel(
+    provider: string,
+    modelId: string,
+    thinkingLevel?: ThinkingLevelSetting,
+  ): Promise<void> {
+    // The declared level type is const-enum-backed; the wire accepts these strings.
+    await this.client.send({
+      type: "set_model",
+      provider,
+      modelId,
+      ...(thinkingLevel ? { thinkingLevel: thinkingLevel as never } : {}),
+    });
     await this.refresh();
   }
 

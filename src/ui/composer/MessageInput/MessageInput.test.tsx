@@ -80,6 +80,16 @@ function drawn(): (string | null)[] {
 }
 
 describe("MessageInput", () => {
+  test("draws the search characters of the empty hint as code and reads them out plainly", () => {
+    const { container } = render(<Harness />);
+
+    const codes = [...container.querySelectorAll(".cm-placeholder code")];
+    expect(codes.map((code) => code.textContent)).toEqual(["@", "#", "/", "$"]);
+    const hint = "Ask anything. @ for files, # for issues, / for commands, $ for models";
+    expect(container.querySelector(".cm-placeholder")?.textContent).toBe(hint);
+    expect(screen.getByRole("textbox").getAttribute("aria-placeholder")).toBe(hint);
+  });
+
   test("draws references by name while the draft keeps the text omp reads", async () => {
     // One of each kind, with a missing file and an email that stay text.
     const { store } = createStore(["src/app.ts"]);

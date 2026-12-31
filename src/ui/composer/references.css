@@ -11,16 +11,40 @@
   font-weight: 600;
 }
 
-.omp-mention:is([data-kind="pr"], [data-kind="issue"]) > .codicon {
+/* The lists that `/` and `#` open show their icons in the same colors as the text. */
+.omp-mention:is([data-kind="pr"], [data-kind="issue"]) > .codicon,
+.omp-palette .codicon:is([data-kind="pr"], [data-kind="issue"]) {
   color: var(--omp-github-green);
 }
 
-.omp-mention[data-kind="skill"] > .codicon {
+.omp-mention[data-kind="skill"] > .codicon,
+.omp-palette .codicon[data-kind="skill"] {
   color: var(--omp-ref-skill);
 }
 
-.omp-mention[data-kind="command"] > .codicon {
+.omp-mention[data-kind="command"] > .codicon,
+.omp-palette .codicon[data-kind="command"] {
   color: var(--omp-ref-command);
+}
+
+.omp-mention[data-kind="custom"] > .codicon,
+.omp-palette .codicon[data-kind="custom"] {
+  color: var(--omp-ref-custom);
+}
+
+.omp-mention[data-kind="project"] > .codicon,
+.omp-palette .codicon[data-kind="project"] {
+  color: var(--omp-ref-project);
+}
+
+.omp-mention[data-kind="mcp"] > .codicon,
+.omp-palette .codicon[data-kind="mcp"] {
+  color: var(--omp-ref-mcp);
+}
+
+.omp-mention[data-kind="extension"] > .codicon,
+.omp-palette .codicon[data-kind="extension"] {
+  color: var(--omp-ref-extension);
 }
 
 /* The icon stands in the padding, so it stays with the first letters when a long name wraps,

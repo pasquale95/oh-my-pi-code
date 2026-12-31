@@ -46,10 +46,14 @@
   font-size: 0.9em;
 }
 
-.omp-palette-item[aria-selected="true"],
+/* Next to a thinking slider the mouse only tints a row, because the slider follows the highlight. */
 .omp-palette-item:hover {
+  background: var(--omp-list-hover-bg);
+}
+
+.omp-palette-item[aria-selected="true"],
+.omp-palette:not(:has(.omp-thinking-bar)) .omp-palette-item:hover {
   --omp-description-fg: var(--omp-list-active-fg);
-  --omp-github-green: var(--omp-list-active-fg);
   background: var(--omp-list-active-bg);
   color: var(--omp-list-active-fg);
 }

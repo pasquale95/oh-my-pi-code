@@ -3,7 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import { afterEach, expect, test } from "bun:test";
-import { levelLabel } from "./ThinkingPopover";
+import { levelLabel } from "./thinking-level";
 
 // Every case installs a pseudo bundle and drops it again, so the rest of the file reads English.
 afterEach(() => {

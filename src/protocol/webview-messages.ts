@@ -3,7 +3,7 @@
 
 import type { ImageContent } from "@oh-my-pi/pi-wire";
 import type { HostDelta, HostSnapshot, PendingForm, PendingFormPayload } from "./host-state";
-import type { ContextCategoryBreakdown } from "./omp";
+import type { ContextCategoryBreakdown, ModelPickerRole } from "./omp";
 import type { ThinkingLevelSetting } from "./thinking";
 /**
  * One piece of editor context pushed from a command (`omp.addFileToChat`/
@@ -676,6 +676,8 @@ export type ConversationIntent =
       provider: string;
       // Provider-specific model identifier.
       modelId: string;
+      // Thinking level to use with the model; without it omp keeps the session's level.
+      thinkingLevel?: ThinkingLevelSetting;
     }
   | {
       // Shows a subagent's transcript one level below the one on screen.
@@ -830,9 +832,7 @@ export interface SessionTree {
  * What the model popover and the model hover card need from a catalog
  * entry, narrowed from the ~40-field catalog `Model` (which carries
  * provider routing internals a webview must not depend on).
- * `thinkingEfforts` is the model's supported efforts, ordered least →
- * most intensive, or undefined when the model has no controllable
- * effort surface.
+ * The thinking levels and roles come from omp's own model picker.
  */
 export interface ModelSummary {
   // Catalog identifier used to select the model.
@@ -852,8 +852,12 @@ export interface ModelSummary {
     // Price per output token.
     readonly output: number;
   };
-  // Supported thinking effort values, from least to most intensive.
-  readonly thinkingEfforts?: readonly string[];
+  // Thinking levels omp offers for the model, Auto included; absent when it has none.
+  readonly thinkingLevels?: readonly string[];
+  // The session's thinking level as this model would run it.
+  readonly thinkingLevel?: string;
+  // Roles omp gives the model, built-in ones first; absent when it holds none.
+  readonly roles?: readonly ModelPickerRole[];
 }
 
 /**
