@@ -45,7 +45,7 @@
   "Starting agents…": "Agenten werden gestartet…",
   "No agent activity available.": "Keine Agentenaktivität verfügbar.",
   "Star the project on GitHub": "Dem Projekt auf GitHub einen Stern geben",
-  "Enjoying Oh My Pi Code?": "Gefällt dir Oh My Pi Code?",
+  "Enjoying {0}?": "Gefällt Ihnen {0}?",
   "A star on GitHub helps other people find it, and gives us the energy to keep making it better.": "Ein Stern auf GitHub hilft anderen, es zu finden, und gibt uns die Energie, es immer besser zu machen.",
   "Star on GitHub": "Stern auf GitHub geben",
   "Command output": "Befehlsausgabe",

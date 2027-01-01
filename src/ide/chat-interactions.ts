@@ -574,6 +574,10 @@ export class ChatInteractions implements vscode.Disposable {
       return;
     }
     // The answer holds for every window, so it is not tied to the conversation.
+    if (intent.kind === "openStarPage") {
+      await this.starCard.open();
+      return;
+    }
     if (intent.kind === "dismissStarCard") {
       await this.starCard.dismiss();
       return;

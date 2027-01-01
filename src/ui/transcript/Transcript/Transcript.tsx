@@ -25,9 +25,9 @@ import { WorkFlow } from "../WorkFlow/WorkFlow";
 /**
  * Shows the resting chat surface before a conversation starts.
  *
- * @param store the host store the star card and the tip carousel are dismissed through
- * @param showTips whether the star card or the tip carousel replaces the static key hints
- * @param starCardDueAt when the star card may take the place of the tips, or null for never
+ * @param store the host store the star card and the tip carousel send their actions through
+ * @param showTips whether the tip carousel replaces the static key hints when no star card is shown
+ * @param starCardDueAt when the star card may take the place of the tips or key hints, or null for never
  * @returns the brand mark, prompt guidance, and either the star card, the tip carousel or the keys that open a list
  */
 function EmptyState({
@@ -39,9 +39,9 @@ function EmptyState({
   showTips: boolean;
   starCardDueAt: number | null;
 }): ReactNode {
-  // The opening time decides, so a card never replaces a tip while the user reads it.
-  const [openedAt] = useState(() => Date.now());
-  const showStarCard = starCardDueAt !== null && openedAt >= starCardDueAt;
+  // Decide once per start screen so the card never replaces a tip mid-read; only a host dismissal removes it.
+  const [eligibleOnOpen] = useState(() => starCardDueAt !== null && Date.now() >= starCardDueAt);
+  const showStarCard = eligibleOnOpen && starCardDueAt !== null;
 
   return (
     <div className="omp-empty">
@@ -50,8 +50,11 @@ function EmptyState({
       </span>
       <div className="omp-empty-lede">{l10n.t("Ready when you are")}</div>
       <div>{l10n.t("Ask a question, or describe a change to make.")}</div>
-      {showTips && showStarCard ? (
-        <StarCard onDone={() => store.sendIntent({ kind: "dismissStarCard" })} />
+      {showStarCard ? (
+        <StarCard
+          onStar={() => store.sendIntent({ kind: "openStarPage" })}
+          onDismiss={() => store.sendIntent({ kind: "dismissStarCard" })}
+        />
       ) : showTips ? (
         <TipCarousel store={store} />
       ) : (
@@ -90,7 +93,7 @@ function EmptyState({
  * @param store the rendered host store supplying transcript state and receiving explicit approval and editor intents
  * @param density the comfortable or compact spacing preset applied to the transcript
  * @param showTips whether the empty state shows the tip carousel
- * @param starCardDueAt when the empty state may show the star card instead of the tips, or null for never
+ * @param starCardDueAt when the empty state may show the star card, or null for never
  * @param collapseThinking whether readable reasoning disclosures start collapsed; manual disclosure choices are preserved
  * @param preferences reader preferences for tool and thinking previews, kept stable while unchanged
  * @param fileIconsRevision optional refresh revision after the file-icon manifest loads, invalidating cached mentions without remounting rows

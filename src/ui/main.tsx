@@ -65,8 +65,10 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
 
   // The next start screen compares this with the time it opens.
   if (event.data?.kind === "starCard") {
-    settings = { ...settings, starCardDueAt: event.data.dueAt };
-    render();
+    if (settings.starCardDueAt !== event.data.dueAt) {
+      settings = { ...settings, starCardDueAt: event.data.dueAt };
+      render();
+    }
 
     return;
   }

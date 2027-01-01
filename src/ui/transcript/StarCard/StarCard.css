@@ -3,7 +3,12 @@
  * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
  */
 
-/* The star card borrows the tip card's surface and fills its text area with a sentence and a link. */
+/* Reserve the tip carousel's arrow slots (22px button + 4px gap each side) so the card stays the same width when dismissed. */
+.omp-star-card {
+  padding-inline: 26px;
+}
+
+/* The star card borrows the tip card's surface and fills its text area with a sentence and an action button. */
 .omp-star-body {
   grid-area: text;
   display: flex;
@@ -17,13 +22,9 @@
   margin: 0;
 }
 
-/* A link drawn as a button, so it drops the link color and underline in every state. */
-.omp-star-link,
-.omp-star-link:hover {
+.omp-star-action {
   display: inline-flex;
   align-self: center;
   align-items: center;
   gap: var(--omp-s1);
-  color: var(--vscode-button-foreground);
-  text-decoration: none;
 }

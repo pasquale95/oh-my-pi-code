@@ -11,7 +11,7 @@ import { TranscriptStore } from "../../../session/transcript-store";
 import { HostStore } from "../../state/store";
 import { Transcript } from "./Transcript";
 
-test("the star card replaces the tips once it is due, until the host says it was answered", () => {
+test("the star card shows once due even when tips are off, never mid-read, until dismissed", () => {
   // Record what the card reports to the host.
   const intents: ConversationIntent[] = [];
   const store = new HostStore((intent) => intents.push(intent));
@@ -27,27 +27,36 @@ test("the star card replaces the tips once it is due, until the host says it was
   );
   const past = Date.now() - 1;
 
-  // Before the due time the tips show, and with tips off the card stays away too.
+  // Before the due time the tips show, and becoming due while open does not replace them mid-read.
   const early = render(transcript(Date.now() + 60_000));
-  expect(early.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  expect(early.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(early.getByLabelText("Next tip")).toBeTruthy();
+  early.rerender(transcript(past));
+  expect(early.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
   expect(early.getByLabelText("Next tip")).toBeTruthy();
   early.unmount();
+
+  // With tips off, the star card still shows once due and falls back to key hints once dismissed.
   const quiet = render(transcript(past, false));
-  expect(quiet.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  expect(quiet.getByRole("button", { name: "Star on GitHub" })).toBeTruthy();
+  expect(quiet.queryByLabelText("Next tip")).toBeNull();
+  quiet.rerender(transcript(null, false));
+  expect(quiet.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(quiet.getByText("files")).toBeTruthy();
   quiet.unmount();
 
-  // Following the link and closing the card both count as an answer.
+  // Opening the page and closing the card send distinct intents.
   const due = render(transcript(past));
-  const link = due.getByRole("link", { name: "Star on GitHub" });
-  expect(link.getAttribute("href")).toBe("https://github.com/pasquale95/oh-my-pi-code");
+  expect(due.getByText("Enjoying Oh My Pi Code?")).toBeTruthy();
+  const starButton = due.getByRole("button", { name: "Star on GitHub" });
   expect(due.queryByLabelText("Next tip")).toBeNull();
-  fireEvent.click(link);
+  fireEvent.click(starButton);
   fireEvent.click(due.getByLabelText("Close"));
-  expect(intents).toEqual([{ kind: "dismissStarCard" }, { kind: "dismissStarCard" }]);
+  expect(intents).toEqual([{ kind: "openStarPage" }, { kind: "dismissStarCard" }]);
 
-  // The host's reply brings the tips back.
+  // The host's dismissal brings the tips back.
   due.rerender(transcript(null));
-  expect(due.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  expect(due.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
   expect(due.getByLabelText("Next tip")).toBeTruthy();
 });
 

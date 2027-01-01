@@ -3,28 +3,36 @@
 
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
+import { EXTENSION_DISPLAY_NAME } from "../../../protocol/branding";
 import { Icon } from "../../components/Icon/Icon";
 
 /**
  * Invites the user to star the project on GitHub, drawn on the same surface as a tip.
  *
- * @param onDone called once the user opens the GitHub page or closes the card
+ * @param onStar called when the user asks to open the project's GitHub page
+ * @param onDismiss called when the user closes the card
  * @returns the star card
  */
-export function StarCard({ onDone }: { onDone: () => void }): ReactNode {
+export function StarCard({
+  onStar,
+  onDismiss,
+}: {
+  onStar: () => void;
+  onDismiss: () => void;
+}): ReactNode {
   return (
-    <div className="omp-tips-carousel">
+    <div className="omp-tips-carousel omp-star-card">
       <section className="omp-tips" aria-label={l10n.t("Star the project on GitHub")}>
         <span className="omp-tip-badge">
           <Icon name="star-full" />
         </span>
-        <span className="omp-tip-label">{l10n.t("Enjoying Oh My Pi Code?")}</span>
+        <span className="omp-tip-label">{l10n.t("Enjoying {0}?", EXTENSION_DISPLAY_NAME)}</span>
         <button
           type="button"
           className="omp-icon-button omp-tips-close"
           aria-label={l10n.t("Close")}
           title={l10n.t("Close")}
-          onClick={onDone}
+          onClick={onDismiss}
         >
           <Icon name="close" />
         </button>
@@ -34,15 +42,10 @@ export function StarCard({ onDone }: { onDone: () => void }): ReactNode {
               "A star on GitHub helps other people find it, and gives us the energy to keep making it better.",
             )}
           </p>
-          {/* VS Code opens web links itself, so the host needs no message. */}
-          <a
-            className="omp-primary-button omp-star-link"
-            href="https://github.com/pasquale95/oh-my-pi-code"
-            onClick={onDone}
-          >
+          <button type="button" className="omp-primary-button omp-star-action" onClick={onStar}>
             <Icon name="github" />
             {l10n.t("Star on GitHub")}
-          </a>
+          </button>
         </div>
       </section>
     </div>

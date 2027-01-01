@@ -841,6 +841,11 @@ test("disabled automatic startup stays stopped until manual start and launch cha
     } as never);
     receive({ kind: "webviewReady" });
     expect(lookups).toBe(0);
+    // The page learns about the star card before drawing the tabs so tips never flash first.
+    const starCardIndex = messages.findIndex((message) => message.kind === "starCard");
+    const layoutIndex = messages.findIndex((message) => message.kind === "layout");
+    expect(starCardIndex).toBeGreaterThanOrEqual(0);
+    expect(starCardIndex).toBeLessThan(layoutIndex);
     expect(messages).toContainEqual(
       expect.objectContaining({
         kind: "conversation",

@@ -393,7 +393,11 @@ export type ConversationIntent =
       kind: "dismissTips";
     }
   | {
-      // Reports that the user followed or closed the star card.
+      // Asks the host to open the project's GitHub page and mark the star card answered once opened.
+      kind: "openStarPage";
+    }
+  | {
+      // Reports that the user closed the star card.
       kind: "dismissStarCard";
     }
   | {

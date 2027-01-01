@@ -7,7 +7,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Added
 
 - You can now hold **Shift** and drop files from your system onto the message box to attach them. The agent sees dropped images and gets a copy of any other file, so your original does not change ([#85](https://github.com/pasquale95/oh-my-pi-code/pull/85) by [@beetrootpaul](https://github.com/beetrootpaul)).
-- A week after you first open the chat, the start page shows a card that invites you to star the project on GitHub. Click its button or close it, and it never comes back. It stays hidden when tips are off.
+- A week after you first open the chat, the start page shows a card inviting you to star the project on GitHub. Opening the page or closing the card hides it permanently.
 
 ### Fixed
 
