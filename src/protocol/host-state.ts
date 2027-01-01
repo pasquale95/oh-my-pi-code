@@ -198,6 +198,8 @@ export interface SubagentSnapshot {
   readonly task?: string;
   // Parent tool call that created the worker.
   readonly parentToolCallId?: string;
+  // Launch position in its conversation, shared by workers of one Task call, when known.
+  readonly launchRank?: number;
   // Tool currently running for the worker.
   readonly currentTool?: string;
   // Programs the worker's running bash call started, joined for display.

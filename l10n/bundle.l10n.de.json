@@ -608,5 +608,9 @@
   "Show less": "Weniger anzeigen",
   "{0} more lines": "{0} weitere Zeilen",
   "Created": "Erstellt",
-  "Deleted": "Gelöscht"
+  "Deleted": "Gelöscht",
+  "Subagent sort order": "Reihenfolge der Subagenten",
+  "Newest tasks first": "Neueste Aufgaben zuerst",
+  "Oldest tasks first": "Älteste Aufgaben zuerst",
+  "Name": "Name"
 }

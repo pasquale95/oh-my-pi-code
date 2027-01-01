@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "Linhas que uma saída de ferramenta recolhida mostra.",
   "view.omp.chat.name": "Chat",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "Ordem dos subagentes na lista.",
   "setting.omp.tips.enabled.description": "Mostra dicas sobre os recursos da extensão na tela inicial de uma nova sessão.",
   "setting.omp.dictation.enabled.description": "Mostra o botão do microfone e o atalho de ditado na caixa de mensagem. O omp grava e transcreve, então ative também a configuração `stt.enabled` dele."
 }

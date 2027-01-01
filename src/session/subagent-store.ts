@@ -42,7 +42,7 @@ export function subagentSnapshotFromPayload(
   const lastIntent = stringOrUndefined(progress?.lastIntent);
   const currentCommands = commandNames(progress?.currentToolCommands);
   const task = stringOrUndefined(payload.task);
-  const parentToolCallId = stringOrUndefined(payload.parentToolCallId);
+  const parentToolCallId = stringOrUndefined(payload.parentToolCallId) || undefined;
 
   // Live frames nest the run figures under progress; saved Task results carry them directly.
   const figures = runFigures(progress ?? payload);
@@ -156,6 +156,10 @@ function isSubagentStatus(value: unknown): value is SubagentSnapshot["status"] {
  */
 export class SubagentStore {
   #subagents = new Map<string, SubagentSnapshot>();
+  // Launch positions per conversation, keyed by Task call, or by worker when no call started it.
+  readonly #launches = new Map<string, Map<string, number>>();
+  // Launch keys seen only in live frames, which a history rebuild must not forget.
+  readonly #unsaved = new Set<string>();
 
   /**
    * Creates a subagent store.
@@ -184,16 +188,156 @@ export class SubagentStore {
   applyPayload(payload: unknown, status: unknown): void {
     const subagent = subagentSnapshotFromPayload(payload, status);
     if (subagent) {
+      if (!this.#subagents.has(subagent.id)) {
+        this.#recordLaunch(subagent);
+      }
       this.upsert(subagent);
     }
   }
 
   /**
-   * Restores worker identity and status from structured Task and background-job results.
+   * Gives a new live worker the next position when its conversation has no Task call for it,
+   * such as a worker that an eval cell started. Workers of one call share its position.
    *
-   * @param message one persisted or live tool-result message
+   * @param worker worker seen for the first time
    */
-  restoreResult(message: unknown): void {
+  #recordLaunch(worker: SubagentSnapshot): void {
+    const scope = parentScope(worker.id);
+    const ranks = this.#launches.get(scope) ?? new Map<string, number>();
+    const key = worker.parentToolCallId ?? worker.id;
+    if (!ranks.has(key)) {
+      ranks.set(key, ranks.size);
+      this.#unsaved.add(key);
+      this.#launches.set(scope, ranks);
+    }
+  }
+
+  /**
+   * Rebuilds one conversation's task order, including turns hidden by compaction.
+   *
+   * @param messages messages on the active path in conversation order
+   * @param scope parent worker ID, empty for the main chat
+   */
+  restoreHistory(messages: readonly unknown[], scope = ""): void {
+    // Replacing a branch must also forget calls that no longer belong to it.
+    const previous = this.#launches.get(scope);
+    const ranks = new Map<string, number>();
+    this.#launches.set(scope, ranks);
+    for (const message of messages) {
+      if (isRecord(message) && message.role === "assistant") {
+        recordTasks(message.content, ranks);
+      } else {
+        this.#restoreWorkers(message);
+      }
+    }
+    if (previous) {
+      this.#launches.set(scope, this.#keepLiveLaunches(ranks, previous));
+    }
+    this.#refreshRanks(scope);
+  }
+
+  /**
+   * Puts launches that the history does not hold back after the launches they followed.
+   *
+   * @param calls positions of the Task calls in the history
+   * @param previous positions before the history was read
+   * @returns positions of the calls and of those launches
+   */
+  #keepLiveLaunches(
+    calls: ReadonlyMap<string, number>,
+    previous: ReadonlyMap<string, number>,
+  ): Map<string, number> {
+    const order = [...calls.keys()];
+    let next = 0;
+    for (const key of previous.keys()) {
+      // A saved call that left the history matches neither case and is forgotten.
+      const position = order.indexOf(key);
+      if (position !== -1) {
+        next = Math.max(next, position + 1);
+        this.#unsaved.delete(key);
+      } else if (this.#unsaved.has(key)) {
+        order.splice(next, 0, key);
+        next++;
+      }
+    }
+
+    return new Map(order.map((key, rank) => [key, rank]));
+  }
+
+  /**
+   * Records task invocations or restores the workers described by a result.
+   *
+   * @param message a finished conversation message
+   * @param scope parent worker ID, empty for the main chat
+   */
+  restoreResult(message: unknown, scope = ""): void {
+    if (!isRecord(message) || message.role !== "assistant") {
+      this.#restoreWorkers(message);
+      return;
+    }
+
+    // A worker may already be running when its assistant turn becomes permanent.
+    const ranks = this.#launches.get(scope) ?? new Map<string, number>();
+    const before = ranks.size;
+    recordTasks(message.content, ranks);
+    this.#launches.set(scope, ranks);
+    if (ranks.size !== before) {
+      this.#refreshRanks(scope);
+    }
+  }
+
+  /**
+   * Resolves a worker against its own parent's transcript only.
+   *
+   * @param worker worker to locate
+   * @returns worker with its current launch rank, or no rank for missing history
+   */
+  #ranked(worker: SubagentSnapshot): SubagentSnapshot {
+    const ranks = this.#launches.get(parentScope(worker.id));
+    if (!ranks) {
+      return worker;
+    }
+    const call = worker.parentToolCallId;
+    const rank = (call ? ranks.get(call) : undefined) ?? ranks.get(worker.id);
+    if (worker.launchRank === rank) {
+      return worker;
+    }
+    if (rank === undefined) {
+      const { launchRank: _, ...unranked } = worker;
+      return unranked;
+    }
+
+    return { ...worker, launchRank: rank };
+  }
+
+  /**
+   * Publishes a correction only when a known worker gains or loses a position.
+   *
+   * @param scope conversation whose calls changed
+   */
+  #refreshRanks(scope: string): void {
+    let changed = false;
+    for (const [id, worker] of this.#subagents) {
+      if (parentScope(id) !== scope) {
+        continue;
+      }
+      const ranked = this.#ranked(worker);
+      if (ranked !== worker) {
+        this.#subagents.set(id, ranked);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.#emitRegistry();
+    }
+  }
+
+  /**
+   * Restores worker identity and status from Task and background-job results.
+   *
+   * @param message one persisted or live result
+   */
+  #restoreWorkers(message: unknown): void {
     // Only tool results and delivered async completions carry worker details.
     if (
       !isRecord(message) ||
@@ -220,25 +364,23 @@ export class SubagentStore {
    * @param liveSubagents workers known to the connected CLI process
    */
   reconcile(liveSubagents: readonly SubagentSnapshot[]): void {
-    // Mark persisted in-flight workers that no longer have a live process as interrupted.
+    // The live registry can omit the parent recorded by the saved Task result.
     const liveIds = new Set<string>();
-    for (const subagent of liveSubagents) {
-      liveIds.add(subagent.id);
-    }
-    const restored = this.snapshot();
-    for (let index = 0; index < restored.length; index++) {
-      const subagent = restored[index];
-      if (
-        subagent &&
-        (subagent.status === "pending" || subagent.status === "running") &&
-        !liveIds.has(subagent.id)
-      ) {
-        restored[index] = { ...subagent, status: "aborted" };
-      }
+    for (const worker of liveSubagents) {
+      liveIds.add(worker.id);
+      const parent = this.#subagents.get(worker.id)?.parentToolCallId;
+      const live =
+        parent && !worker.parentToolCallId ? { ...worker, parentToolCallId: parent } : worker;
+      this.#subagents.set(worker.id, this.#ranked(live));
     }
 
-    // Preserve terminal history and let the live snapshot win for matching workers.
-    this.replace([...restored, ...liveSubagents]);
+    // A saved worker with no remaining process was interrupted.
+    for (const [id, worker] of this.#subagents) {
+      if ((worker.status === "pending" || worker.status === "running") && !liveIds.has(id)) {
+        this.#subagents.set(id, { ...worker, status: "aborted" });
+      }
+    }
+    this.#emitRegistry();
   }
 
   /**
@@ -248,6 +390,8 @@ export class SubagentStore {
    */
   replace(subagents: readonly SubagentSnapshot[]): void {
     this.#subagents.clear();
+    this.#launches.clear();
+    this.#unsaved.clear();
     for (const subagent of subagents) {
       this.#subagents.set(subagent.id, subagent);
     }
@@ -261,7 +405,7 @@ export class SubagentStore {
    */
   upsert(subagent: SubagentSnapshot): void {
     const current = this.#subagents.get(subagent.id);
-    this.#subagents.set(subagent.id, { ...current, ...subagent });
+    this.#subagents.set(subagent.id, this.#ranked({ ...current, ...subagent }));
     this.#emitRegistry();
   }
 
@@ -297,6 +441,9 @@ export class SubagentStore {
         (current.status === "running" && snapshot.status !== "pending")
       ) {
         this.upsert(snapshot);
+      } else if (!current.parentToolCallId && snapshot.parentToolCallId) {
+        // A late launch record can identify an already finished worker without reviving it.
+        this.upsert({ ...current, parentToolCallId: snapshot.parentToolCallId });
       }
     }
   }
@@ -332,6 +479,49 @@ export class SubagentStore {
   /** Publishes the ordered registry. */
   #emitRegistry(): void {
     this.emit({ kind: "subagents", value: this.snapshot() });
+  }
+}
+
+/**
+ * Names the conversation that started a worker.
+ *
+ * @param id worker registry ID
+ * @returns the parent worker's ID, or empty for the main chat
+ */
+function parentScope(id: string): string {
+  return id.substring(0, id.lastIndexOf("."));
+}
+
+/**
+ * Recognizes an invocation with an ID that workers can reference.
+ *
+ * @param part assistant content block
+ * @returns whether this is a named Task call
+ */
+function isTaskCall(part: unknown): part is { id: string } {
+  return (
+    isRecord(part) &&
+    part.type === "toolCall" &&
+    part.name === "task" &&
+    typeof part.id === "string" &&
+    part.id !== ""
+  );
+}
+
+/**
+ * Adds each invocation at its first position, never at its result's position.
+ *
+ * @param content assistant message blocks in protocol order
+ * @param ranks call positions in the conversation
+ */
+function recordTasks(content: unknown, ranks: Map<string, number>): void {
+  if (!Array.isArray(content)) {
+    return;
+  }
+  for (const part of content) {
+    if (isTaskCall(part) && !ranks.has(part.id)) {
+      ranks.set(part.id, ranks.size);
+    }
   }
 }
 

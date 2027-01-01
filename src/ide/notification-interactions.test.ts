@@ -37,6 +37,7 @@ function harness() {
     {} as never,
     {
       transcriptDensity: "comfortable",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
