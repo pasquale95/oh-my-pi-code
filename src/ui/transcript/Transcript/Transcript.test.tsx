@@ -45,19 +45,32 @@ test("the star card shows once due even when tips are off, never mid-read, until
   expect(quiet.getByText("files")).toBeTruthy();
   quiet.unmount();
 
-  // Opening the page and closing the card send distinct intents.
+  // Opening the page, asking for later and closing the card send distinct intents.
   const due = render(transcript(past));
   expect(due.getByText("Enjoying Oh My Pi Code?")).toBeTruthy();
   const starButton = due.getByRole("button", { name: "Star on GitHub" });
   expect(due.queryByLabelText("Next tip")).toBeNull();
   fireEvent.click(starButton);
+  fireEvent.click(due.getByRole("button", { name: "Maybe later" }));
   fireEvent.click(due.getByLabelText("Close"));
-  expect(intents).toEqual([{ kind: "openStarPage" }, { kind: "dismissStarCard" }]);
+  expect(intents).toEqual([
+    { kind: "openStarPage" },
+    { kind: "snoozeStarCard" },
+    { kind: "dismissStarCard" },
+  ]);
 
-  // The host's dismissal brings the tips back.
-  due.rerender(transcript(null));
+  // A later due time brings the tips back.
+  due.rerender(transcript(Date.now() + 60_000));
   expect(due.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
   expect(due.getByLabelText("Next tip")).toBeTruthy();
+  due.unmount();
+
+  // So does the host's dismissal.
+  const closed = render(transcript(past));
+  expect(closed.getByRole("button", { name: "Star on GitHub" })).toBeTruthy();
+  closed.rerender(transcript(null));
+  expect(closed.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(closed.getByLabelText("Next tip")).toBeTruthy();
 });
 
 test("advisor batches stay on the timeline and do not group across a reply", () => {

@@ -182,6 +182,7 @@ function setup(post?: (message: ConversationMessage) => void) {
   );
   const settingWrites: Array<{ name: string; value: unknown }> = [];
   let starOpens = 0;
+  let starSnoozes = 0;
   let starDismissals = 0;
   const saved = new SavedChat(undefined, async () => {});
   const layout = new TabLayout(registry, () => {}, saved);
@@ -199,12 +200,14 @@ function setup(post?: (message: ConversationMessage) => void) {
     { set: async (name: string, value: unknown) => settingWrites.push({ name, value }) } as never,
     {
       open: async () => void starOpens++,
+      snooze: async () => void starSnoozes++,
       dismiss: async () => void starDismissals++,
     } as never,
   );
 
   return {
     starOpens: () => starOpens,
+    starSnoozes: () => starSnoozes,
     starDismissals: () => starDismissals,
     handlers,
     errors,
@@ -1166,12 +1169,14 @@ test("/delete confirms, starts a new session, then deletes only the old one", as
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("opening and dismissing the star card notify the reminder without touching settings", async () => {
+test("opening, snoozing and dismissing the star card notify the reminder without touching settings", async () => {
   const state = setup();
   state.emitFor(state.first.id, { kind: "openStarPage" });
+  state.emitFor(state.first.id, { kind: "snoozeStarCard" });
   state.emitFor(state.first.id, { kind: "dismissStarCard" });
   await Promise.resolve();
   expect(state.starOpens()).toBe(1);
+  expect(state.starSnoozes()).toBe(1);
   expect(state.starDismissals()).toBe(1);
   expect(state.settingWrites).toEqual([]);
   state.interactions.dispose();

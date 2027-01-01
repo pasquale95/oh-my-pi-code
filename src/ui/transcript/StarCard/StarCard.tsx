@@ -10,14 +10,17 @@ import { Icon } from "../../components/Icon/Icon";
  * Invites the user to star the project on GitHub, drawn on the same surface as a tip.
  *
  * @param onStar called when the user asks to open the project's GitHub page
+ * @param onLater called when the user asks to see the card again later
  * @param onDismiss called when the user closes the card
  * @returns the star card
  */
 export function StarCard({
   onStar,
+  onLater,
   onDismiss,
 }: {
   onStar: () => void;
+  onLater: () => void;
   onDismiss: () => void;
 }): ReactNode {
   return (
@@ -42,10 +45,15 @@ export function StarCard({
               "A star on GitHub helps other people find it, and gives us the energy to keep making it better.",
             )}
           </p>
-          <button type="button" className="omp-primary-button omp-star-action" onClick={onStar}>
-            <Icon name="github" />
-            {l10n.t("Star on GitHub")}
-          </button>
+          <div className="omp-star-actions">
+            <button type="button" className="omp-primary-button omp-star-action" onClick={onStar}>
+              <Icon name="github" />
+              {l10n.t("Star on GitHub")}
+            </button>
+            <button type="button" className="omp-secondary-button" onClick={onLater}>
+              {l10n.t("Maybe later")}
+            </button>
+          </div>
         </div>
       </section>
     </div>

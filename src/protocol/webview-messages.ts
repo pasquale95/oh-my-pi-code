@@ -172,7 +172,7 @@ export type HostMessage =
   | {
       // When the start screen may invite the user to star the project.
       kind: "starCard";
-      // Time in milliseconds since the epoch, or null once the user answered the card.
+      // Time in milliseconds since the epoch, or null when the card never shows again.
       dueAt: number | null;
     }
   | {
@@ -395,6 +395,10 @@ export type ConversationIntent =
   | {
       // Asks the host to open the project's GitHub page and mark the star card answered once opened.
       kind: "openStarPage";
+    }
+  | {
+      // Asks to show the star card again in a month.
+      kind: "snoozeStarCard";
     }
   | {
       // Reports that the user closed the star card.

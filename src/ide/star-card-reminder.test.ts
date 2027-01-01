@@ -103,14 +103,14 @@ test("open dismisses the card only when VS Code confirms the external link", asy
   // Cancelling the VS Code confirmation leaves the card eligible.
   await cancelled.reminder.open();
   expect(cancelled.openedUrls).toEqual(["https://github.com/pasquale95/oh-my-pi-code"]);
-  expect(cancelled.due).toEqual([start + WEEK_MS]);
+  expect(cancelled.due).toEqual([start]);
   expect(stored.get("starCard")).toBe(start);
 
   // Confirming the link saves "done" and hides the card.
   const confirmed = openWindow(stored, { openResult: true });
   confirmed.openChat();
   await confirmed.reminder.open();
-  expect(confirmed.due).toEqual([start + WEEK_MS, null]);
+  expect(confirmed.due).toEqual([start, null]);
   expect(stored.get("starCard")).toBe("done");
 });
 
@@ -125,17 +125,59 @@ test("an answered card is never due again, and unchanged focus events post nothi
 
   // Dismissing in one window hides it there at once and in the other on its next focus only.
   await first.reminder.dismiss();
-  expect(first.due).toEqual([start + WEEK_MS, null]);
+  expect(first.due).toEqual([start, null]);
   second.focus(false);
-  expect(second.due).toEqual([start + WEEK_MS]);
+  expect(second.due).toEqual([start]);
   second.focus(true);
   second.focus(true);
-  expect(second.due).toEqual([start + WEEK_MS, null]);
+  expect(second.due).toEqual([start, null]);
 
   // Opening the chat after a restart does not begin a new wait.
   const restarted = openWindow(stored);
   restarted.openChat();
   expect(restarted.due).toEqual([null]);
+});
+
+test("a snoozed card is due again a month later, each time the user asks, until it is dismissed", async () => {
+  // Start with a card that is due.
+  const start = Date.UTC(2030, 0, 1);
+  const monthMs = 30 * 24 * 60 * 60 * 1000;
+  const stored = new Map<string, unknown>([["starCard", start]]);
+  const window = openWindow(stored);
+  try {
+    setSystemTime(start);
+    window.openChat();
+
+    // Each "Maybe later" counts a month from the moment it was chosen.
+    await window.reminder.snooze();
+    setSystemTime(start + monthMs + 5000);
+    await window.reminder.snooze();
+    expect(window.due).toEqual([start, start + monthMs, start + 2 * monthMs + 5000]);
+
+    // A restart keeps the chosen date, and closing the card ends the reminders.
+    const restarted = openWindow(stored);
+    restarted.openChat();
+    await restarted.reminder.dismiss();
+    expect(restarted.due).toEqual([start + 2 * monthMs + 5000, null]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("asking for later on a stale card does not undo a dismissal from another window", async () => {
+  // Two windows show the card, and one of them closes it for good.
+  const start = Date.UTC(2030, 0, 1);
+  const stored = new Map<string, unknown>([["starCard", start]]);
+  const first = openWindow(stored);
+  const second = openWindow(stored);
+  first.openChat();
+  second.openChat();
+  await first.reminder.dismiss();
+
+  // The other window's late answer only takes its own card away.
+  await second.reminder.snooze();
+  expect(stored.get("starCard")).toBe("done");
+  expect(second.due).toEqual([start, null]);
 });
 
 test("a failed save on dismiss logs a warning and still hides the card", async () => {
@@ -146,7 +188,7 @@ test("a failed save on dismiss logs a warning and still hides the card", async (
   failing.openChat();
   await failing.reminder.dismiss();
   failing.focus(true);
-  expect(failing.due).toEqual([start + WEEK_MS, null]);
+  expect(failing.due).toEqual([start, null]);
   expect(failing.warnings).toHaveLength(1);
 });
 
