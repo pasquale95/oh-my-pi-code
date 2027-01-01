@@ -355,6 +355,8 @@
   "Loading issues and pull requests…": "Caricamento di issue e pull request…",
   "Loading files…": "Caricamento dei file…",
   "Loading sessions…": "Caricamento delle sessioni…",
+  "Allow GitHub access from the Accounts menu to list issues and pull requests.": "Consenti l'accesso a GitHub dal menu Account per elencare issue e pull request.",
+  "No github.com repository in this workspace.": "Nessun repository github.com in quest'area di lavoro.",
   "No open issues or pull requests.": "Nessuna issue o pull request aperta.",
   "No sessions found.": "Nessuna sessione trovata.",
   "No sessions match “{0}”": "Nessuna sessione corrisponde a “{0}”",

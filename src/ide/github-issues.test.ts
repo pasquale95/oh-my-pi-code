@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import { afterEach, describe, expect, test } from "bun:test";
 import { findGitHubIssues, parseGitHubRemote } from "./github-issues";
 import type { VscodeEnv } from "./vscode-env";
@@ -9,6 +10,7 @@ const realFetch = globalThis.fetch;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  l10n.config({ contents: {} });
 });
 
 /**
@@ -376,6 +378,16 @@ describe("findGitHubIssues", () => {
 
     expect(await loadAll(env)).toEqual([
       { repo: "", issues: [], warning: expect.stringContaining("No github.com repository") },
+    ]);
+  });
+
+  test("warns in the display language", async () => {
+    l10n.config({ contents: { "Couldn’t load GitHub issues.": "Impossibile caricare." } });
+    stubFetch({ status: 500, body: {} });
+    const env = fakeEnv([{ name: "origin", fetchUrl: "https://github.com/owner/repo" }]);
+
+    expect(await loadAll(env)).toEqual([
+      { repo: "owner/repo", issues: [], warning: "Impossibile caricare." },
     ]);
   });
 

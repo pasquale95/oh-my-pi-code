@@ -355,6 +355,8 @@
   "Loading issues and pull requests…": "正在加载问题和拉取请求…",
   "Loading files…": "正在加载文件…",
   "Loading sessions…": "正在加载会话…",
+  "Allow GitHub access from the Accounts menu to list issues and pull requests.": "请在“帐户”菜单中允许访问 GitHub，以列出问题和拉取请求。",
+  "No github.com repository in this workspace.": "此工作区中没有 github.com 仓库。",
   "No open issues or pull requests.": "没有打开的问题或拉取请求。",
   "No sessions found.": "未找到会话。",
   "No sessions match “{0}”": "没有匹配“{0}”的会话",

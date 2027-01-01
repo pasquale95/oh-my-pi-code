@@ -355,6 +355,8 @@
   "Loading issues and pull requests…": "Issue とプルリクエストを読み込んでいます…",
   "Loading files…": "ファイルを読み込んでいます…",
   "Loading sessions…": "セッションを読み込んでいます…",
+  "Allow GitHub access from the Accounts menu to list issues and pull requests.": "Issue とプルリクエストを一覧表示するには、アカウント メニューから GitHub へのアクセスを許可してください。",
+  "No github.com repository in this workspace.": "このワークスペースに github.com のリポジトリはありません。",
   "No open issues or pull requests.": "オープンな Issue やプルリクエストはありません。",
   "No sessions found.": "セッションが見つかりません。",
   "No sessions match “{0}”": "「{0}」に一致するセッションはありません",

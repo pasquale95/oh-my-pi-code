@@ -355,6 +355,8 @@
   "Loading issues and pull requests…": "Загрузка задач и запросов на включение…",
   "Loading files…": "Загрузка файлов…",
   "Loading sessions…": "Загрузка сеансов…",
+  "Allow GitHub access from the Accounts menu to list issues and pull requests.": "Разрешите доступ к GitHub в меню «Учётные записи», чтобы видеть задачи и запросы на включение.",
+  "No github.com repository in this workspace.": "В этой рабочей области нет репозитория github.com.",
   "No open issues or pull requests.": "Нет открытых задач и запросов на включение.",
   "No sessions found.": "Сеансы не найдены.",
   "No sessions match “{0}”": "Нет сеансов, соответствующих «{0}»",

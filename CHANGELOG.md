@@ -7,6 +7,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 ### Fixed
 
 - The `#` list no longer closes by itself when the repository has no open issues or pull requests, for example on a branch that tracks a fork. It now also looks in your `origin` and `upstream` remotes, and says so when there is nothing to list.
+- The `#` list now explains in your display language why it cannot show issues and pull requests, for example when VS Code has no access to GitHub.
 
 ## [1.3.1] - 2026-12-31
 

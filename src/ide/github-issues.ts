@@ -33,10 +33,6 @@ const GITHUB_REMOTE =
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-const NO_REPOSITORY = "No github.com repository in this workspace.";
-const SIGNED_OUT = "Allow GitHub access from the Accounts menu to list issues and pull requests.";
-const FAILED = "Couldn’t load GitHub issues.";
-
 /**
  * Reads `owner/repo` from a github.com remote URL.
  *
@@ -80,7 +76,11 @@ export async function* findGitHubIssues(
     .sort((a, b) => b.rank - a.rank);
   const [first] = candidates;
   if (!first) {
-    yield { repo: "", issues: [], warning: NO_REPOSITORY };
+    yield {
+      repo: "",
+      issues: [],
+      warning: l10n.t("No github.com repository in this workspace."),
+    };
     return;
   }
   const preferred = first.repo;
@@ -99,7 +99,13 @@ export async function* findGitHubIssues(
     // Without options VS Code shows no dialog, only an Accounts-menu entry to grant this extension access.
     const session = await env.authentication.getSession("github", ["repo"]);
     if (!session) {
-      yield { repo: preferred, issues: [], warning: SIGNED_OUT };
+      yield {
+        repo: preferred,
+        issues: [],
+        warning: l10n.t(
+          "Allow GitHub access from the Accounts menu to list issues and pull requests.",
+        ),
+      };
       return;
     }
 
@@ -146,11 +152,13 @@ export async function* findGitHubIssues(
     yield {
       repo: preferred,
       issues: [],
-      warning: answered ? l10n.t("No open issues or pull requests.") : FAILED,
+      warning: answered
+        ? l10n.t("No open issues or pull requests.")
+        : l10n.t("Couldn’t load GitHub issues."),
     };
   } catch {
     if (!loaded && !signal.aborted) {
-      yield { repo: preferred, issues: [], warning: FAILED };
+      yield { repo: preferred, issues: [], warning: l10n.t("Couldn’t load GitHub issues.") };
     }
   }
 }

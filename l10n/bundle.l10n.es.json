@@ -355,6 +355,8 @@
   "Loading issues and pull requests…": "Cargando los problemas y las solicitudes de incorporación de cambios…",
   "Loading files…": "Cargando los archivos…",
   "Loading sessions…": "Cargando las sesiones…",
+  "Allow GitHub access from the Accounts menu to list issues and pull requests.": "Permite el acceso a GitHub desde el menú Cuentas para ver los problemas y las solicitudes de incorporación de cambios.",
+  "No github.com repository in this workspace.": "No hay ningún repositorio de github.com en esta área de trabajo.",
   "No open issues or pull requests.": "No hay problemas ni solicitudes de incorporación de cambios abiertos.",
   "No sessions found.": "No se encontró ninguna sesión.",
   "No sessions match “{0}”": "Ninguna sesión coincide con “{0}”",
