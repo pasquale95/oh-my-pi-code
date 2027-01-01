@@ -31,6 +31,7 @@ import { withExtensionCommands } from "../helpers/extension-commands";
 import type { MessageInputHandle } from "../helpers/message-editor";
 import { useCompletionPalette } from "../hooks/use-completion-palette";
 import { useComposerDraft } from "../hooks/use-composer-draft";
+import { useFileDrop } from "../hooks/use-file-drop";
 import { usePromptHistory } from "../hooks/use-prompt-history";
 import { useSideQuestion } from "../hooks/use-side-question";
 
@@ -198,6 +199,13 @@ export const Composer = memo(function Composer({
     isSubagentIdle ||
     isNavigating ||
     dictationState !== undefined;
+  const fileDrop = useFileDrop({
+    canDrop: isMainScope && !isReadOnly,
+    onDropFiles: (files, folderNames) => {
+      draft.attachDropped(files, folderNames);
+      inputRef.current?.focus();
+    },
+  });
   const cycleThinkingRef = useRef<(() => void) | null>(null);
 
   // The final text of a capture goes into the main draft once, ahead of any editor context added
@@ -450,6 +458,7 @@ export const Composer = memo(function Composer({
       className="omp-composer"
       data-idle={isSubagentIdle || undefined}
       data-dictating={dictationState === "recording" || undefined}
+      data-drag-over={fileDrop.isDragOver || undefined}
       style={
         dictationState === "recording" && dictation?.level !== undefined
           ? ({
@@ -459,6 +468,7 @@ export const Composer = memo(function Composer({
           : undefined
       }
       onKeyDown={side.onBoundaryKeyDown}
+      {...fileDrop.handlers}
     >
       {/* An open topic names its opening question above the input, where the main attachments were. */}
       {isTopicMode ? (
@@ -491,14 +501,27 @@ export const Composer = memo(function Composer({
             workspaceFolders={workspaceFolders}
             isActiveTabAttachable={isActiveTabAttachable}
             attachedPaths={draft.attachedPaths}
+            copies={draft.copies}
             images={draft.images}
             onAttach={(path) => {
               draft.attachFile(path);
               inputRef.current?.focus();
             }}
             onRemoveFile={draft.removeFile}
+            onRemoveCopy={draft.removeCopy}
             onRemoveImage={draft.removeImage}
           />
+          {draft.notice === undefined ? null : (
+            <div className="omp-composer-notice" role="alert">
+              <span>{draft.notice}</span>
+              <ChipAction
+                icon="close"
+                aria-label={l10n.t("Dismiss message")}
+                title={l10n.t("Dismiss message")}
+                onClick={draft.dismissNotice}
+              />
+            </div>
+          )}
         </>
       ) : null}
       {/* omp has no command to remove or steer a subagent's queued message, so its rows only show what waits. */}

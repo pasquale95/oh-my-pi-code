@@ -60,6 +60,7 @@ export function ImageCard({
           src={src}
           alt=""
           aria-hidden
+          draggable={false}
           onLoad={(event) => {
             // Values are read before any state update because React may replay
             // the updater after the load event's currentTarget is cleared.

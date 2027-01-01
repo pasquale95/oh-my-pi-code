@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import type { DroppedFile } from "../../protocol/dropped-files";
 import type {
   HostSnapshot,
   PendingForm,
@@ -442,6 +443,20 @@ export class HostStore {
    */
   async pickFiles(): Promise<readonly string[]> {
     return this.requests.pickFiles();
+  }
+
+  /**
+   * Asks the host to save copies of dropped files with the session.
+   *
+   * @param files the files to save
+   * @param sessionId the session on screen when the user sent the message
+   * @returns the path of each copy, in the given order
+   */
+  async saveDroppedFiles(
+    files: readonly DroppedFile[],
+    sessionId: string,
+  ): Promise<readonly string[]> {
+    return this.requests.saveDroppedFiles(files, sessionId);
   }
 
   /**
