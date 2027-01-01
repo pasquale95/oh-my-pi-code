@@ -1,0 +1,30 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
+ */
+
+/* Reserve the tip carousel's arrow slots (22px button + 4px gap each side) so the card stays the same width when dismissed. */
+.omp-star-card {
+  padding-inline: 26px;
+}
+
+/* The star card borrows the tip card's surface and fills its text area with a sentence and an action button. */
+.omp-star-body {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--omp-s2);
+  line-height: 1.6;
+}
+
+.omp-star-body p {
+  margin: 0;
+}
+
+.omp-star-action {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: var(--omp-s1);
+}
