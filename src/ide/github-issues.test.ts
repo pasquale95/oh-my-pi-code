@@ -122,7 +122,7 @@ describe("findGitHubIssues", () => {
   });
 
   test("prefers the remote the current branch tracks over origin", async () => {
-    const urls = stubFetch({ status: 200, body: [] });
+    const urls = stubFetch({ status: 200, body: [{ number: 1, title: "Bug" }] });
     const env = fakeEnv(
       [
         { name: "origin", fetchUrl: "git@github.com:me/fork.git" },
@@ -131,8 +131,53 @@ describe("findGitHubIssues", () => {
       "upstream",
     );
 
-    expect(await loadAll(env)).toEqual([{ repo: "owner/repo", issues: [] }]);
+    expect(await loadAll(env)).toEqual([
+      {
+        repo: "owner/repo",
+        issues: [{ number: 1, title: "Bug", isPullRequest: false, isDraft: false }],
+      },
+    ]);
+    expect(urls).toHaveLength(1);
     expect(urls[0]).toStartWith("https://api.github.com/repos/owner/repo/");
+  });
+
+  test("lists the next GitHub remote when the tracked fork has no open entries", async () => {
+    const urls = stubFetch(
+      { status: 200, body: [] },
+      { status: 200, body: [{ number: 1, title: "Bug" }] },
+    );
+    const env = fakeEnv(
+      [
+        { name: "origin", fetchUrl: "git@github.com:owner/repo.git" },
+        { name: "fork", fetchUrl: "git@github.com:me/fork.git" },
+      ],
+      "fork",
+    );
+
+    expect(await loadAll(env)).toEqual([
+      {
+        repo: "owner/repo",
+        issues: [{ number: 1, title: "Bug", isPullRequest: false, isDraft: false }],
+      },
+    ]);
+    expect(urls.map((url) => new URL(url).pathname)).toEqual([
+      "/repos/me/fork/issues",
+      "/repos/owner/repo/issues",
+    ]);
+  });
+
+  test("says so when no repository has open entries, asking each one once", async () => {
+    const urls = stubFetch({ status: 200, body: [] });
+    const env = fakeEnv([
+      { name: "origin", fetchUrl: "git@github.com:owner/repo.git" },
+      { name: "https", fetchUrl: "https://github.com/owner/repo" },
+      { name: "fork", fetchUrl: "git@github.com:me/fork.git" },
+    ]);
+
+    expect(await loadAll(env)).toEqual([
+      { repo: "owner/repo", issues: [], warning: "No open issues or pull requests." },
+    ]);
+    expect(urls).toHaveLength(2);
   });
 
   test("follows the Link header's page and cursor without fetching its URL", async () => {
