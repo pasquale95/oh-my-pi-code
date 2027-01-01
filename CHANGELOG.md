@@ -4,6 +4,8 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [1.3.2] - 2027-01-01
+
 ### Added
 
 - The **Subagents** list now shows the newest tasks first, so a subagent you just launched is easy to find. To show the oldest first or sort by name, use the new **Subagent sort order** setting ([#84](https://github.com/pasquale95/oh-my-pi-code/pull/84) by [@vlakam](https://github.com/vlakam)).
