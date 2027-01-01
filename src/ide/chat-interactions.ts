@@ -578,6 +578,10 @@ export class ChatInteractions implements vscode.Disposable {
       await this.starCard.open();
       return;
     }
+    if (intent.kind === "snoozeStarCard") {
+      await this.starCard.snooze();
+      return;
+    }
     if (intent.kind === "dismissStarCard") {
       await this.starCard.dismiss();
       return;

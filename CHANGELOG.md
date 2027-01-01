@@ -8,7 +8,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 - The **Subagents** list now shows the newest tasks first, so a subagent you just launched is easy to find. To show the oldest first or sort by name, use the new **Subagent sort order** setting ([#84](https://github.com/pasquale95/oh-my-pi-code/pull/84) by [@vlakam](https://github.com/vlakam)).
 - You can now hold **Shift** and drop files from your system onto the message box to attach them. The agent sees dropped images and gets a copy of any other file, so your original does not change ([#85](https://github.com/pasquale95/oh-my-pi-code/pull/85) by [@beetrootpaul](https://github.com/beetrootpaul)).
-- A week after you first open the chat, the start page shows a card inviting you to star the project on GitHub. Opening the page or closing the card hides it permanently.
+- A week after you first open the chat, the start page shows a card inviting you to star the project on GitHub. Opening the page or closing the card hides it permanently, and **Maybe later** brings it back after a month.
 
 ### Fixed
 

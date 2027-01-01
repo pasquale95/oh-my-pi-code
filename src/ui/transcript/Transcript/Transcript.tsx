@@ -39,9 +39,11 @@ function EmptyState({
   showTips: boolean;
   starCardDueAt: number | null;
 }): ReactNode {
-  // Decide once per start screen so the card never replaces a tip mid-read; only a host dismissal removes it.
-  const [eligibleOnOpen] = useState(() => starCardDueAt !== null && Date.now() >= starCardDueAt);
-  const showStarCard = eligibleOnOpen && starCardDueAt !== null;
+  // Decide once per start screen so the card never replaces a tip mid-read; any answer changes the due time and removes it.
+  const [dueOnOpen] = useState(() =>
+    starCardDueAt !== null && Date.now() >= starCardDueAt ? starCardDueAt : null,
+  );
+  const showStarCard = dueOnOpen !== null && starCardDueAt === dueOnOpen;
 
   return (
     <div className="omp-empty">
@@ -53,6 +55,7 @@ function EmptyState({
       {showStarCard ? (
         <StarCard
           onStar={() => store.sendIntent({ kind: "openStarPage" })}
+          onLater={() => store.sendIntent({ kind: "snoozeStarCard" })}
           onDismiss={() => store.sendIntent({ kind: "dismissStarCard" })}
         />
       ) : showTips ? (

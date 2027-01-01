@@ -8,7 +8,7 @@
   padding-inline: 26px;
 }
 
-/* The star card borrows the tip card's surface and fills its text area with a sentence and an action button. */
+/* The star card borrows the tip card's surface and fills its text area with a sentence and its actions. */
 .omp-star-body {
   grid-area: text;
   display: flex;
@@ -22,9 +22,17 @@
   margin: 0;
 }
 
+/* The buttons sit side by side and stack in a narrow sidebar. */
+.omp-star-actions {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--omp-s2);
+}
+
 .omp-star-action {
   display: inline-flex;
-  align-self: center;
   align-items: center;
   gap: var(--omp-s1);
 }

@@ -8,14 +8,17 @@ import type { VscodeChatViewAdapter } from "./chat-view";
 import type { OutputChannelLoggerAdapter } from "./output-channel-logger";
 import type { VscodeEnv } from "./vscode-env";
 
-// Holds the time the chat first opened, then "done" once the user answered the card.
+// Holds the time the card is due, then "done" once the user opened the page or closed the card.
 const STAR_CARD_KEY = "starCard";
-const WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FIRST_WAIT_MS = 7 * DAY_MS;
+const LATER_WAIT_MS = 30 * DAY_MS;
 const PROJECT_URL = "https://github.com/pasquale95/oh-my-pi-code";
 
 /**
  * Decides when the chat may invite the user to star the project: a week after the
- * chat first opened on this machine, until the user opens the GitHub page or closes the card.
+ * chat first opened on this machine, and again a month after each "Maybe later", until the
+ * user opens the GitHub page or closes the card.
  */
 export class StarCardReminder implements Disposable {
   readonly #subscriptions: Disposable[];
@@ -66,14 +69,38 @@ export class StarCardReminder implements Disposable {
   }
 
   /**
-   * Remembers that the user answered the card, so it never shows again.
+   * Puts the card away for good.
    *
    * @returns resolves once the answer is saved and the card is gone
    */
   async dismiss(): Promise<void> {
+    await this.#answer("done");
+  }
+
+  /**
+   * Puts the card away for a month, because the user asked to see it again.
+   *
+   * @returns resolves once the answer is saved and the card is gone
+   */
+  async snooze(): Promise<void> {
+    // Another window may still show a card that was already put away for good.
+    if (this.memory.get(STAR_CARD_KEY) === "done") {
+      this.#post(false);
+      return;
+    }
+    await this.#answer(Date.now() + LATER_WAIT_MS);
+  }
+
+  /**
+   * Saves the user's answer and takes the card off the page.
+   *
+   * @param answer the next time the card is due, or "done" for never
+   * @returns resolves once the answer is saved and the card is gone
+   */
+  async #answer(answer: number | "done"): Promise<void> {
     // VS Code keeps the answer in memory even when saving fails, so the card still goes away.
     try {
-      await this.memory.update(STAR_CARD_KEY, "done");
+      await this.memory.update(STAR_CARD_KEY, answer);
     } catch (error) {
       this.logger.warn(`Could not save the star card answer: ${errorMessage(error)}`);
     }
@@ -89,9 +116,11 @@ export class StarCardReminder implements Disposable {
     if (this.memory.get(STAR_CARD_KEY) !== undefined) {
       return;
     }
-    this.memory.update(STAR_CARD_KEY, Date.now()).then(undefined, (error: unknown) => {
-      this.logger.warn(`Could not save when the chat first opened: ${errorMessage(error)}`);
-    });
+    this.memory
+      .update(STAR_CARD_KEY, Date.now() + FIRST_WAIT_MS)
+      .then(undefined, (error: unknown) => {
+        this.logger.warn(`Could not save when the chat first opened: ${errorMessage(error)}`);
+      });
   }
 
   /**
@@ -101,9 +130,9 @@ export class StarCardReminder implements Disposable {
    * @returns nothing
    */
   #post(force: boolean): void {
-    // Only a first-open time leads to a card; an answered one is never due.
-    const firstOpen = this.memory.get(STAR_CARD_KEY);
-    const dueAt = typeof firstOpen === "number" ? firstOpen + WAIT_MS : null;
+    // Anything but a time, such as "done", means the card is never due.
+    const saved = this.memory.get(STAR_CARD_KEY);
+    const dueAt = typeof saved === "number" ? saved : null;
     if (!force && dueAt === this.#lastPostedDueAt) {
       return;
     }
