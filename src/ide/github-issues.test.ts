@@ -145,7 +145,7 @@ describe("findGitHubIssues", () => {
 
   test.each([
     ["has no open entries", 200, []],
-    ["is forbidden", 403, {}],
+    ["is forbidden", 403, { message: "Resource not accessible by integration" }],
     ["is deleted or private", 404, {}],
     ["is gone", 410, {}],
   ])("lists origin when the tracked fork %s", async (_case, status, body) => {
@@ -222,11 +222,20 @@ describe("findGitHubIssues", () => {
   });
 
   test.each([
-    ["an exhausted rate limit", 403, { "x-ratelimit-remaining": "0" }],
-    ["a secondary rate limit", 403, { "retry-after": "60" }],
-    ["a rejected token", 401, {}],
-  ])("stops at %s without asking the next repository", async (_case, status, headers) => {
-    const urls = stubFetch({ status, body: {}, headers: headers as Record<string, string> });
+    ["an exhausted rate limit", { status: 403, headers: { "x-ratelimit-remaining": "0" } }],
+    ["a secondary rate limit", { status: 403, headers: { "retry-after": "60" } }],
+    [
+      "a secondary rate limit told only by its message",
+      {
+        status: 403,
+        headers: { "x-ratelimit-remaining": "4999" },
+        body: { message: "You have exceeded a secondary rate limit." },
+      },
+    ],
+    ["a rate limit with its own status", { status: 429 }],
+    ["a rejected token", { status: 401 }],
+  ])("stops at %s without asking the next repository", async (_case, answer) => {
+    const urls = stubFetch({ body: {}, ...answer } as Parameters<typeof stubFetch>[0]);
     const env = fakeEnv([
       { name: "origin", fetchUrl: "git@github.com:me/fork.git" },
       { name: "upstream", fetchUrl: "git@github.com:owner/repo.git" },

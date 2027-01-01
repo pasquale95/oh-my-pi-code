@@ -119,7 +119,7 @@ export async function* findGitHubIssues(
           },
           signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
         });
-        if (isUnavailable(response)) {
+        if (await isUnavailable(response)) {
           break;
         }
         if (!response.ok) {
@@ -158,13 +158,21 @@ export async function* findGitHubIssues(
 /**
  * Tells whether GitHub refused only this repository, so another one can still answer.
  *
- * @param response GitHub's answer
+ * @param response GitHub's answer; the body of a 403 is consumed
  * @returns true for a deleted, private or forbidden repository; false for a rate limit, which also uses 403
  */
-function isUnavailable({ status, headers }: Response): boolean {
-  const isRateLimited = headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after");
+async function isUnavailable(response: Response): Promise<boolean> {
+  const { status, headers } = response;
+  if (status !== 403) {
+    return status === 404 || status === 410;
+  }
 
-  return status === 404 || status === 410 || (status === 403 && !isRateLimited);
+  // A secondary rate limit can come without either header, and then only its message tells.
+  return (
+    headers.get("x-ratelimit-remaining") !== "0" &&
+    !headers.has("retry-after") &&
+    !/rate limit/i.test(await response.text())
+  );
 }
 
 /**
