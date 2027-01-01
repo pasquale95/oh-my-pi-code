@@ -184,7 +184,7 @@ test("keeps saved parent and launch rank when live progress and reconciliation o
   expect(store.snapshot()[0]).toMatchObject({ parentToolCallId: "saved-task", launchRank: 0 });
 });
 
-test("a delayed live progress frame cannot revive a settled Task result", () => {
+test("a finished worker that omp starts again is running and keeps its launch position", () => {
   const store = new SubagentStore(() => {});
   store.restoreResult({
     role: "toolResult",
@@ -206,16 +206,98 @@ test("a delayed live progress frame cannot revive a settled Task result", () => 
     launchRank: 0,
   });
 
-  // A delayed launch/progress frame may arrive after the saved terminal result.
-  store.applyPayload(
-    { index: 0, agent: "scout", progress: { id: "worker", status: "running" } },
-    "running",
-  );
+  // A message to a finished worker makes omp start it again under the same ID.
+  store.applyPayload({ id: "worker", index: 0, agent: "scout" }, "started");
 
   expect(store.snapshot()[0]).toMatchObject({
     id: "worker",
-    status: "completed",
+    status: "running",
     parentToolCallId: "task-1",
     launchRank: 0,
   });
+});
+
+/**
+ * Builds an assistant message with one Task call.
+ *
+ * @param id the Task call ID
+ * @returns a synthetic assistant message
+ */
+function taskCall(id: string): Record<string, unknown> {
+  return { role: "assistant", content: [{ type: "toolCall", id, name: "task" }] };
+}
+
+/**
+ * Starts a live worker.
+ *
+ * @param store the store that receives the frame
+ * @param id the worker ID
+ * @param parentToolCallId the call that started it, absent for an eval worker
+ */
+function start(store: SubagentStore, id: string, parentToolCallId?: string): void {
+  store.applyPayload({ id, index: 0, agent: "task", parentToolCallId }, "started");
+}
+
+/**
+ * Lists worker IDs by launch position.
+ *
+ * @param store the store to read
+ * @returns IDs of ranked workers, oldest first
+ */
+function launchOrder(store: SubagentStore): string[] {
+  return store
+    .snapshot()
+    .filter((worker) => worker.launchRank !== undefined)
+    .sort((left, right) => left.launchRank! - right.launchRank!)
+    .map((worker) => worker.id);
+}
+
+test("live workers without a saved Task call keep their place when history is rebuilt", () => {
+  // Z and Y come from eval cells; B's call follows them.
+  const store = new SubagentStore(() => {});
+  store.restoreResult(taskCall("call-a"));
+  start(store, "A", "call-a");
+  start(store, "Z");
+  start(store, "Y", "js-task-1");
+  store.restoreResult(taskCall("call-b"));
+  start(store, "B", "call-b");
+  expect(launchOrder(store)).toEqual(["A", "Z", "Y", "B"]);
+
+  // The same history, as after a compaction, changes nothing.
+  store.restoreHistory([taskCall("call-a"), taskCall("call-b")]);
+  expect(launchOrder(store)).toEqual(["A", "Z", "Y", "B"]);
+
+  // A branch without B's call forgets only B.
+  store.restoreHistory([taskCall("call-a")]);
+  expect(launchOrder(store)).toEqual(["A", "Z", "Y"]);
+});
+
+test("live workers of one call outside the history share a position", () => {
+  // An eval cell launched X and Y with one task call, and Z started between them.
+  const store = new SubagentStore(() => {});
+  start(store, "X", "js-task-1");
+  start(store, "Z");
+  start(store, "Y", "js-task-1");
+  const ranks = () => store.snapshot().map((worker) => [worker.id, worker.launchRank]);
+  const expected = [
+    ["X", 0],
+    ["Y", 0],
+    ["Z", 1],
+  ];
+  expect(ranks()).toEqual(expected);
+
+  // A rebuild keeps the batch together.
+  store.restoreHistory([]);
+  expect(ranks()).toEqual(expected);
+});
+
+test("nested workers seen before their parent is opened keep their launch order", () => {
+  const store = new SubagentStore(() => {});
+  start(store, "Parent.A", "call-a");
+  start(store, "Parent.Z");
+  start(store, "Parent.B", "call-b");
+
+  // Opening the parent reads its Task calls for the first time.
+  store.restoreHistory([taskCall("call-a"), taskCall("call-b")], "Parent");
+  expect(launchOrder(store)).toEqual(["Parent.A", "Parent.Z", "Parent.B"]);
 });

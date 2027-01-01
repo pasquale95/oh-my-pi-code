@@ -156,8 +156,10 @@ function isSubagentStatus(value: unknown): value is SubagentSnapshot["status"] {
  */
 export class SubagentStore {
   #subagents = new Map<string, SubagentSnapshot>();
-  // A tool call ID belongs to one conversation, not the whole worker tree.
+  // Launch positions per conversation, keyed by Task call, or by worker when no call started it.
   readonly #launches = new Map<string, Map<string, number>>();
+  // Launch keys seen only in live frames, which a history rebuild must not forget.
+  readonly #unsaved = new Set<string>();
 
   /**
    * Creates a subagent store.
@@ -186,7 +188,27 @@ export class SubagentStore {
   applyPayload(payload: unknown, status: unknown): void {
     const subagent = subagentSnapshotFromPayload(payload, status);
     if (subagent) {
+      if (!this.#subagents.has(subagent.id)) {
+        this.#recordLaunch(subagent);
+      }
       this.upsert(subagent);
+    }
+  }
+
+  /**
+   * Gives a new live worker the next position when its conversation has no Task call for it,
+   * such as a worker that an eval cell started. Workers of one call share its position.
+   *
+   * @param worker worker seen for the first time
+   */
+  #recordLaunch(worker: SubagentSnapshot): void {
+    const scope = parentScope(worker.id);
+    const ranks = this.#launches.get(scope) ?? new Map<string, number>();
+    const key = worker.parentToolCallId ?? worker.id;
+    if (!ranks.has(key)) {
+      ranks.set(key, ranks.size);
+      this.#unsaved.add(key);
+      this.#launches.set(scope, ranks);
     }
   }
 
@@ -198,6 +220,7 @@ export class SubagentStore {
    */
   restoreHistory(messages: readonly unknown[], scope = ""): void {
     // Replacing a branch must also forget calls that no longer belong to it.
+    const previous = this.#launches.get(scope);
     const ranks = new Map<string, number>();
     this.#launches.set(scope, ranks);
     for (const message of messages) {
@@ -207,7 +230,38 @@ export class SubagentStore {
         this.#restoreWorkers(message);
       }
     }
+    if (previous) {
+      this.#launches.set(scope, this.#keepLiveLaunches(ranks, previous));
+    }
     this.#refreshRanks(scope);
+  }
+
+  /**
+   * Puts launches that the history does not hold back after the launches they followed.
+   *
+   * @param calls positions of the Task calls in the history
+   * @param previous positions before the history was read
+   * @returns positions of the calls and of those launches
+   */
+  #keepLiveLaunches(
+    calls: ReadonlyMap<string, number>,
+    previous: ReadonlyMap<string, number>,
+  ): Map<string, number> {
+    const order = [...calls.keys()];
+    let next = 0;
+    for (const key of previous.keys()) {
+      // A saved call that left the history matches neither case and is forgotten.
+      const position = order.indexOf(key);
+      if (position !== -1) {
+        next = Math.max(next, position + 1);
+        this.#unsaved.delete(key);
+      } else if (this.#unsaved.has(key)) {
+        order.splice(next, 0, key);
+        next++;
+      }
+    }
+
+    return new Map(order.map((key, rank) => [key, rank]));
   }
 
   /**
@@ -239,13 +293,12 @@ export class SubagentStore {
    * @returns worker with its current launch rank, or no rank for missing history
    */
   #ranked(worker: SubagentSnapshot): SubagentSnapshot {
-    const scope = worker.id.substring(0, worker.id.lastIndexOf("."));
-    const ranks = this.#launches.get(scope);
+    const ranks = this.#launches.get(parentScope(worker.id));
     if (!ranks) {
       return worker;
     }
     const call = worker.parentToolCallId;
-    const rank = call ? ranks.get(call) : undefined;
+    const rank = (call ? ranks.get(call) : undefined) ?? ranks.get(worker.id);
     if (worker.launchRank === rank) {
       return worker;
     }
@@ -265,7 +318,7 @@ export class SubagentStore {
   #refreshRanks(scope: string): void {
     let changed = false;
     for (const [id, worker] of this.#subagents) {
-      if (id.substring(0, id.lastIndexOf(".")) !== scope) {
+      if (parentScope(id) !== scope) {
         continue;
       }
       const ranked = this.#ranked(worker);
@@ -338,6 +391,7 @@ export class SubagentStore {
   replace(subagents: readonly SubagentSnapshot[]): void {
     this.#subagents.clear();
     this.#launches.clear();
+    this.#unsaved.clear();
     for (const subagent of subagents) {
       this.#subagents.set(subagent.id, subagent);
     }
@@ -351,18 +405,7 @@ export class SubagentStore {
    */
   upsert(subagent: SubagentSnapshot): void {
     const current = this.#subagents.get(subagent.id);
-    const merged = { ...current, ...subagent };
-    // A delayed progress frame cannot revive a worker whose saved result is settled.
-    if (
-      current &&
-      (current.status === "completed" ||
-        current.status === "failed" ||
-        current.status === "aborted") &&
-      (merged.status === "pending" || merged.status === "running")
-    ) {
-      merged.status = current.status;
-    }
-    this.#subagents.set(subagent.id, this.#ranked(merged));
+    this.#subagents.set(subagent.id, this.#ranked({ ...current, ...subagent }));
     this.#emitRegistry();
   }
 
@@ -437,6 +480,16 @@ export class SubagentStore {
   #emitRegistry(): void {
     this.emit({ kind: "subagents", value: this.snapshot() });
   }
+}
+
+/**
+ * Names the conversation that started a worker.
+ *
+ * @param id worker registry ID
+ * @returns the parent worker's ID, or empty for the main chat
+ */
+function parentScope(id: string): string {
+  return id.substring(0, id.lastIndexOf("."));
 }
 
 /**

@@ -2451,6 +2451,7 @@ describe("SessionController — live transcript events", () => {
         status: "completed",
         task: "Read ports/cli.ts",
         parentToolCallId: "task-1",
+        launchRank: 0,
         currentTool: "read",
         model: "anthropic/claude-x",
         contextWindow: 200000,
