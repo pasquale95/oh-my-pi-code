@@ -20,25 +20,33 @@ export function ComposerAttachments({
   workspaceFolders,
   isActiveTabAttachable,
   attachedPaths,
+  copies = [],
   images,
   onAttach,
   onRemoveFile,
+  onRemoveCopy,
   onRemoveImage,
 }: {
   activeFile?: string;
   workspaceFolders?: readonly string[];
   isActiveTabAttachable: boolean;
   attachedPaths: readonly string[];
+  copies?: readonly File[];
   images: readonly ImageContent[];
   onAttach: (path: string) => void;
   onRemoveFile: (path: string) => void;
+  onRemoveCopy?: (file: File) => void;
   onRemoveImage: (index: number) => void;
 }): ReactNode {
   return (
     <div
       className="omp-context-chips omp-active-file-row"
       hidden={
-        !isActiveTabAttachable && !activeFile && attachedPaths.length === 0 && images.length === 0
+        !isActiveTabAttachable &&
+        !activeFile &&
+        attachedPaths.length === 0 &&
+        copies.length === 0 &&
+        images.length === 0
       }
     >
       {attachedPaths.map((path) => (
@@ -47,6 +55,14 @@ export function ComposerAttachments({
           path={path}
           workspaceFolders={workspaceFolders}
           onRemove={onRemoveFile}
+        />
+      ))}
+      {copies.map((file, index) => (
+        <FileAttachment
+          key={`copy:${index}`}
+          path={file.name}
+          isCopy
+          onRemove={() => onRemoveCopy?.(file)}
         />
       ))}
       {images.map((image, index) => (

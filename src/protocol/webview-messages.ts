@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import type { ImageContent } from "@oh-my-pi/pi-wire";
+import type { DroppedFile } from "./dropped-files";
 import type { HostDelta, HostSnapshot, PendingForm, PendingFormPayload } from "./host-state";
 import type { ContextCategoryBreakdown, ModelPickerRole } from "./omp";
 import type { ThinkingLevelSetting } from "./thinking";
@@ -243,11 +244,11 @@ export type ConversationMessage<Form extends PendingForm = PendingForm> =
       tree: SessionTree;
     }
   | {
-      // File paths the host confirmed or the user picked.
+      // File paths the host confirmed or saved, or the user picked.
       kind: "mentionPathResults";
       // Identifier of the originating request.
       requestId: string;
-      // Original references that name a file.
+      // Original references that name a file, or the paths of the picked or saved files.
       paths: readonly string[];
     }
   | {
@@ -540,6 +541,16 @@ export type ConversationIntent =
       kind: "pickFiles";
       // Identifier for matching the reply.
       requestId: string;
+    }
+  | {
+      // Saves copies of dropped files with the session; the reply lists the path of each copy.
+      kind: "saveDroppedFiles";
+      // Identifier for matching the reply.
+      requestId: string;
+      // Session on screen when the user sent the message; the host saves nothing for another one.
+      sessionId: string;
+      // The dropped files, whose own paths the webview never learns.
+      files: readonly DroppedFile[];
     }
   | {
       // Runs an extension-owned host command.

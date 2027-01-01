@@ -16,6 +16,7 @@ import type {
   HostCommandName,
   WebviewIntent,
 } from "../protocol/webview-messages";
+import { areDroppedFiles, saveDroppedFiles } from "../session/dropped-files";
 import { readSessionHeader, SessionRegistry } from "../session/session-registry";
 import type { SettingsEditor } from "../session/settings-editor";
 import type { VscodeChatViewAdapter } from "./chat-view";
@@ -487,6 +488,7 @@ export class ChatInteractions implements vscode.Disposable {
         case "requestMentions":
         case "validateMentionPaths":
         case "pickFiles":
+        case "saveDroppedFiles":
         case "requestIssues":
         case "requestSessionTree":
         case "requestModels":
@@ -609,6 +611,27 @@ export class ChatInteractions implements vscode.Disposable {
         kind: "mentionPathResults",
         requestId: intent.requestId,
         paths: (uris ?? []).map((uri) => conversation.workspace.reference(uri.fsPath)),
+      });
+      return;
+    }
+    // Dropped files are saved with the session, so they need a session file but no CLI call.
+    if (intent.kind === "saveDroppedFiles") {
+      const session = conversation.runtime.controller?.snapshot().sessionState;
+      // The webview is untrusted: it names no folder, and a malformed or oversized list is refused.
+      // So is a request from a session the conversation left while the webview read the files.
+      if (
+        !session?.sessionFile ||
+        session.sessionId !== intent.sessionId ||
+        !areDroppedFiles(intent.files)
+      ) {
+        throw new TypeError(
+          "saveDroppedFiles expects files within the limit and the open session.",
+        );
+      }
+      this.chatView.bridge(conversation.id).post({
+        kind: "mentionPathResults",
+        requestId: intent.requestId,
+        paths: await saveDroppedFiles(session.sessionFile, intent.files),
       });
       return;
     }
