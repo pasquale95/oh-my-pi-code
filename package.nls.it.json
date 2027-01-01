@@ -52,6 +52,7 @@
   "view.omp.chat.name": "Chat",
   "viewsContainer.omp.title": "Oh My Pi Code",
   "setting.omp.language.description": "Lingua delle viste e dei messaggi dell'estensione. I titoli dei comandi e le Impostazioni native seguono sempre la lingua di VS Code.",
+  "setting.omp.subagents.sortOrder.description": "Ordine dei sottoagenti nell'elenco.",
   "setting.omp.tips.enabled.description": "Mostra suggerimenti sulle funzioni dell'estensione nella schermata iniziale di una nuova sessione.",
   "setting.omp.dictation.enabled.description": "Mostra il pulsante del microfono e la scorciatoia di dettatura nella casella del messaggio. omp registra e trascrive, quindi attiva anche la sua impostazione `stt.enabled`."
 }

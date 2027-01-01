@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "折叠的工具输出显示的行数。",
   "view.omp.chat.name": "聊天",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "子代理在列表中的排列顺序。",
   "setting.omp.tips.enabled.description": "在新会话的起始界面显示有关扩展功能的提示。",
   "setting.omp.dictation.enabled.description": "在消息框中显示麦克风按钮和听写快捷键。录音和转写由 omp 完成，因此还需开启它的 `stt.enabled` 设置。"
 }

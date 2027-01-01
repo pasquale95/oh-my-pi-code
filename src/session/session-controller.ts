@@ -191,7 +191,7 @@ export class SessionController implements Disposable {
       transcript,
       () => this.#lifecycle.isInactive(),
       (delta) => this.#emit(delta),
-      (message) => this.#subagents.restoreResult(message),
+      (messages) => this.#subagents.restoreHistory(messages),
       () => this.settings.get("transcriptCollapseCompacted"),
     );
     this.#commands = new SessionCommands(

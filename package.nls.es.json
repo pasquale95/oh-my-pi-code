@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "Líneas que muestra una salida de herramienta contraída.",
   "view.omp.chat.name": "Chat",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "Orden de los subagentes en la lista.",
   "setting.omp.tips.enabled.description": "Muestra consejos sobre las funciones de la extensión en la pantalla de inicio de una nueva sesión.",
   "setting.omp.dictation.enabled.description": "Muestra el botón del micrófono y el atajo de dictado en el cuadro de mensaje. omp graba y transcribe, así que activa también su ajuste `stt.enabled`."
 }

@@ -940,3 +940,61 @@ test("while a view loads, a held todo_updated frame older than the file's Todo r
   // The saved Todo result, replayed last, keeps its plan.
   expect(viewer.snapshot()?.todoPhases).toEqual(plan("completed", "completed"));
 });
+
+test("ranks nested Task calls within the open subagent conversation", async () => {
+  // Builds one tool call in the child conversation.
+  const call = (id: string) => ({ type: "toolCall", id, name: "task", arguments: { task: id } });
+  // Builds one persisted message entry.
+  const entry = (id: string, parentId: string | null, body: object) => ({
+    type: "message",
+    id,
+    parentId,
+    timestamp: new Date(0).toISOString(),
+    message: body,
+  });
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [
+    entry("calls", null, {
+      role: "assistant",
+      content: [call("nested-a"), call("nested-b")],
+      timestamp: 1,
+    }),
+    entry("result-b", "calls", {
+      role: "toolResult",
+      toolName: "task",
+      toolCallId: "nested-b",
+      content: [],
+      timestamp: 3,
+      details: {
+        results: [{ id: "Explore.Other", index: 1, agent: "scout", exitCode: 0 }],
+      },
+    }),
+    entry("result-a", "result-b", {
+      role: "toolResult",
+      toolName: "task",
+      toolCallId: "nested-a",
+      content: [],
+      timestamp: 1,
+      details: { results: [{ id: "Explore.Deep", index: 0, agent: "scout", exitCode: 0 }] },
+    }),
+  ]);
+  const { viewer, subagents } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "completed", launchRank: 4 },
+    { id: "Explore.Deep", index: 0, agent: "scout", status: "completed" },
+    { id: "Explore.Other", index: 1, agent: "scout", status: "completed" },
+  ]);
+
+  await viewer.open("Explore", [], 0);
+
+  // The child conversation starts at zero; the parent's rank is not inherited.
+  expect(subagents.snapshot().find((worker) => worker.id === "Explore.Deep")).toMatchObject({
+    parentToolCallId: "nested-a",
+    launchRank: 0,
+  });
+  expect(subagents.snapshot().find((worker) => worker.id === "Explore.Other")).toMatchObject({
+    parentToolCallId: "nested-b",
+    launchRank: 1,
+  });
+  expect(subagents.snapshot().find((worker) => worker.id === "Explore")).toMatchObject({
+    launchRank: 4,
+  });
+});

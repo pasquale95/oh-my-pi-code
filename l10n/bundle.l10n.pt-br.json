@@ -607,5 +607,9 @@
   "Show less": "Mostrar menos",
   "{0} more lines": "Mais {0} linhas",
   "Created": "Criado",
-  "Deleted": "Excluído"
+  "Deleted": "Excluído",
+  "Subagent sort order": "Ordem dos subagentes",
+  "Newest tasks first": "Tarefas mais recentes primeiro",
+  "Oldest tasks first": "Tarefas mais antigas primeiro",
+  "Name": "Nome"
 }

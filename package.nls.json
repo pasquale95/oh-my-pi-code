@@ -50,6 +50,7 @@
   "setting.omp.mentions.maxResults.description": "Maximum number of files offered by @-mention completion.",
   "setting.omp.notifications.enabled.description": "Show a notification when omp needs your answer, approval, or input while its chat view is not shown.",
   "setting.omp.statusLine.enabled.description": "Show the status texts that omp extensions set in the message box's control row, or on a line below it when they do not fit.",
+  "setting.omp.subagents.sortOrder.description": "Order of workers in the Subagents list.",
   "setting.omp.tips.enabled.description": "Show tips about the extension's features on the start screen of a new session.",
   "setting.omp.transcript.autoExpandToolOutput.description": "While a tool runs, grow its collapsed output as it arrives, up to twelve lines or the preview size if larger, then shrink it back to the preview when the tool finishes. Expanding or collapsing the output yourself keeps your choice for that tool.",
   "setting.omp.transcript.collapseCompactedHistory.description": "After a compaction or handoff, show only the messages omp still keeps and the summary. A control above them shows the earlier history on demand.",

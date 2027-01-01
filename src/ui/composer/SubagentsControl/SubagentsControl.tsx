@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { useCallback, useId, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { HostSnapshot } from "../../../protocol/host-state";
+import type { WebviewDisplaySettings } from "../../../protocol/webview-messages";
 import { Icon } from "../../components/Icon/Icon";
 import { usePopover } from "../../components/hooks/use-popover";
 import { subagentName } from "../../helpers/subagent-name";
 import type { HostStore } from "../../state/store";
 import { useHostSelector } from "../../state/use-host-selector";
 import { TaskWorkerRow } from "../../transcript/TaskWorkerRow/TaskWorkerRow";
+import { compareSubagents } from "../helpers/compare-subagents";
 import { directSubagents, isLive } from "../helpers/direct-subagents";
 
 /**
@@ -18,6 +20,7 @@ import { directSubagents, isLive } from "../helpers/direct-subagents";
  *
  * @param store the store supplying the workers, their model names and receiving the open request
  * @param scope the subagent whose direct children are listed, or undefined for the main chat's workers
+ * @param sortOrder the display order for both filters
  * @param count how many workers are live, shown beside the title
  * @param onClose called on Escape, a click outside, or after a row opens its subagent
  * @returns the workers popover
@@ -25,11 +28,13 @@ import { directSubagents, isLive } from "../helpers/direct-subagents";
 function SubagentsPopover({
   store,
   scope,
+  sortOrder,
   count,
   onClose,
 }: {
   store: HostStore;
   scope: string | undefined;
+  sortOrder: WebviewDisplaySettings["subagentSortOrder"];
   count: number;
   onClose: () => void;
 }): ReactNode {
@@ -38,14 +43,16 @@ function SubagentsPopover({
   const group = useId();
 
   // Only the open popover follows every worker update; the button follows the count.
-  const select = useCallback(
-    (snapshot: HostSnapshot | undefined) => {
-      const workers = directSubagents(snapshot?.subagents ?? [], scope);
-      return showAll ? workers : workers.filter(isLive);
-    },
-    [scope, showAll],
-  );
-  const workers = useHostSelector(store, select);
+  const select = useCallback((snapshot: HostSnapshot | undefined) => snapshot?.subagents, []);
+  const registry = useHostSelector(store, select);
+
+  // Filtering makes a private copy, so sorting never changes the inline Task cards.
+  const workers = useMemo(() => {
+    const children = directSubagents(registry ?? [], scope);
+    const visible = showAll ? children : children.filter(isLive);
+
+    return visible.sort((left, right) => compareSubagents(left, right, sortOrder));
+  }, [registry, scope, showAll, sortOrder]);
   const { ref } = usePopover<HTMLDivElement>(onClose);
 
   // Each row names the subagent it opens; one listener serves every row.
@@ -116,6 +123,7 @@ function SubagentsPopover({
  *
  * @param store the store supplying the workers to the popover
  * @param scope the subagent whose direct children are listed, or undefined for the main chat's workers
+ * @param sortOrder the display order for both filters
  * @param count how many workers are live
  * @param isOpen whether the dock's shared popover state selects the workers
  * @param onToggle toggles the workers while closing any other dock popover
@@ -125,6 +133,7 @@ function SubagentsPopover({
 export function SubagentsControl({
   store,
   scope,
+  sortOrder,
   count,
   isOpen,
   onToggle,
@@ -132,6 +141,7 @@ export function SubagentsControl({
 }: {
   store: HostStore;
   scope?: string;
+  sortOrder: WebviewDisplaySettings["subagentSortOrder"];
   count: number;
   isOpen: boolean;
   onToggle: () => void;
@@ -161,7 +171,13 @@ export function SubagentsControl({
         {count > 0 ? <span aria-hidden>{count}</span> : null}
       </button>
       {isOpen ? (
-        <SubagentsPopover store={store} scope={scope} count={count} onClose={onClose} />
+        <SubagentsPopover
+          store={store}
+          scope={scope}
+          count={count}
+          sortOrder={sortOrder}
+          onClose={onClose}
+        />
       ) : null}
     </>
   );

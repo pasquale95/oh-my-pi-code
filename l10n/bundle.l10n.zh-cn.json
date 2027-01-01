@@ -607,5 +607,9 @@
   "Show less": "收起",
   "{0} more lines": "另外 {0} 行",
   "Created": "已创建",
-  "Deleted": "已删除"
+  "Deleted": "已删除",
+  "Subagent sort order": "子代理排序",
+  "Newest tasks first": "最新任务优先",
+  "Oldest tasks first": "最早的任务优先",
+  "Name": "名称"
 }

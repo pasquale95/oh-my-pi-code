@@ -11,6 +11,7 @@ import { SETTINGS, type SettingKey } from "./settings-registry";
  */
 export const DISPLAY_SETTINGS: Partial<Record<SettingKey, true>> = {
   transcriptDensity: true,
+  subagentSortOrder: true,
   transcriptCollapseThinking: true,
   transcriptCollapseLongThinking: true,
   transcriptThinkingPreviewLines: true,
@@ -81,6 +82,7 @@ export class SettingsRegistry {
 
     return {
       transcriptDensity: this.get("transcriptDensity"),
+      subagentSortOrder: this.get("subagentSortOrder"),
       collapseThinking: this.get("transcriptCollapseThinking"),
       thinkingPreviewLines: this.get("transcriptCollapseLongThinking")
         ? lines("transcriptThinkingPreviewLines")

@@ -224,7 +224,7 @@ export class TranscriptHydrator {
     private readonly transcript: TranscriptStore,
     private readonly isInactive: () => boolean,
     private readonly emit: (delta: HostDelta) => void,
-    private readonly restore: (message: unknown) => void,
+    private readonly restore: (messages: readonly unknown[]) => void,
     private readonly collapsePreferred: () => boolean,
   ) {}
 
@@ -259,9 +259,7 @@ export class TranscriptHydrator {
     // Rebuild the transcript, then restore state derived from the whole path, hidden part included.
     this.transcript.rehydrate(history, earlierHistory, options.keepNoticesSince, contextStart);
     this.transcript.noteReturnedCalls(restorable);
-    for (const message of restorable) {
-      this.restore(message);
-    }
+    this.restore(restorable);
 
     // A rebuilt transcript REPLACES the webview's scrollback (new session,
     // session switch, compaction) — appending it through entriesAppended would

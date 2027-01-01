@@ -56,6 +56,21 @@ test("lists each setting with its value in effect and where it comes from", () =
   expect(entries.mentionsMaxResults).toMatchObject({ value: 500, isModified: false });
 });
 
+test("lists the subagent sort choices and their default", () => {
+  const { editor } = setup();
+  const entry = editor.entries().find((entry) => entry.name === "subagentSortOrder");
+
+  expect(entry).toMatchObject({
+    value: "newestFirst",
+    page: "Chat",
+    group: "subagents",
+    groupLabel: "Subagents",
+    title: "Subagent sort order",
+    options: ["newestFirst", "oldestFirst", "alphabetical"],
+    applies: "immediate",
+  });
+});
+
 test("greys out the preview settings whose collapse switch is off", () => {
   const disabled = (stored: Record<string, unknown>) =>
     Object.fromEntries(
@@ -93,6 +108,14 @@ test("stores a value that fits its setting under the setting's key", async () =>
   ]);
 });
 
+test("stores a valid subagent sort order under its settings key", async () => {
+  // The editor writes only the declared setting key and an allowed mode.
+  const { editor, writes } = setup();
+
+  expect(await editor.set("subagentSortOrder", "oldestFirst")).toBe(true);
+  expect(writes).toEqual([["omp.subagents.sortOrder", "oldestFirst"]]);
+});
+
 test("removes the stored value when asked to return to the default", async () => {
   const { editor, writes } = setup();
 
@@ -105,6 +128,7 @@ test.each([
   ["constructor", true],
   ["omp.autoStart", true],
   ["autoStart", "yes"],
+  ["subagentSortOrder", "spacious"],
   ["transcriptDensity", "spacious"],
   ["mentionsMaxResults", 0],
   ["mentionsMaxResults", 2.5],

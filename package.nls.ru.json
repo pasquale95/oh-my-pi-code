@@ -52,6 +52,7 @@
   "setting.omp.transcript.toolOutputPreviewLines.description": "Количество строк, показываемых свёрнутым выводом инструмента.",
   "view.omp.chat.name": "Чат",
   "viewsContainer.omp.title": "Oh My Pi Code",
+  "setting.omp.subagents.sortOrder.description": "Порядок субагентов в списке.",
   "setting.omp.tips.enabled.description": "Показывать подсказки о возможностях расширения на начальном экране нового сеанса.",
   "setting.omp.dictation.enabled.description": "Показывает кнопку микрофона и сочетание клавиш для диктовки в поле сообщения. Запись и расшифровку выполняет omp, поэтому включите и его параметр `stt.enabled`."
 }
