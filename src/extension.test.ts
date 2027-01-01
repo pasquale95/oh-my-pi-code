@@ -265,6 +265,7 @@ for (const [failure, midTurn] of [
         l10n: { bundle: undefined },
         window: {
           state: { focused: true },
+          onDidChangeWindowState: () => ({ dispose() {} }),
           createOutputChannel: () => ({
             name: "test",
             trace: noop,
@@ -351,6 +352,7 @@ for (const [failure, midTurn] of [
         subscriptions,
         extensionUri: uri,
         extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
+        globalState: { get: noop, update: async () => {} },
         workspaceState: {
           get: (key: string) => workspaceState.get(key),
           update: async (key: string, value: unknown) => {
@@ -740,6 +742,7 @@ test("disabled automatic startup stays stopped until manual start and launch cha
     l10n: { bundle: undefined },
     window: {
       state: { focused: true },
+      onDidChangeWindowState: () => ({ dispose() {} }),
       createOutputChannel: () => ({
         name: "test",
         trace: noop,
@@ -834,6 +837,7 @@ test("disabled automatic startup stays stopped until manual start and launch cha
       extensionUri: uri,
       extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
       workspaceState: { get: noop, update: async () => {} },
+      globalState: { get: noop, update: async () => {} },
     } as never);
     receive({ kind: "webviewReady" });
     expect(lookups).toBe(0);
@@ -918,6 +922,7 @@ for (const autoStart of [true, false]) {
       l10n: { bundle: undefined },
       window: {
         state: { focused: true },
+        onDidChangeWindowState: () => ({ dispose() {} }),
         createOutputChannel: () => ({
           name: "test",
           trace: noop,
@@ -985,6 +990,7 @@ for (const autoStart of [true, false]) {
         subscriptions,
         extensionUri: uri,
         extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
+        globalState: { get: noop, update: async () => {} },
         workspaceState: {
           get: () => ({ layout: savedLayout, sessionFiles: {} }),
           update: async () => {},
@@ -1154,6 +1160,7 @@ for (const notice of ["open", "replaced", "closed", "never opened"] as const) {
       l10n: { bundle: undefined },
       window: {
         state: { focused: true },
+        onDidChangeWindowState: () => ({ dispose() {} }),
         createOutputChannel: () => ({
           name: "test",
           trace: noop,
@@ -1248,6 +1255,7 @@ for (const notice of ["open", "replaced", "closed", "never opened"] as const) {
         extensionUri: uri,
         extension: { id: "pasquale95.oh-my-pi-code", packageJSON: {} },
         workspaceState: { get: noop, update: async () => {} },
+        globalState: { get: noop, update: async () => {} },
       } as never);
       const old = notice === "replaced" ? openView() : undefined;
       const first = notice === "never opened" ? undefined : openView();

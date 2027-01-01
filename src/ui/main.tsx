@@ -63,6 +63,14 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
     return;
   }
 
+  // The next start screen compares this with the time it opens.
+  if (event.data?.kind === "starCard") {
+    settings = { ...settings, starCardDueAt: event.data.dueAt };
+    render();
+
+    return;
+  }
+
   // Code colors follow the editor theme; highlighted renderers subscribe to the change.
   if (event.data?.kind === "syntaxTheme") {
     setSyntaxTheme(event.data.theme);

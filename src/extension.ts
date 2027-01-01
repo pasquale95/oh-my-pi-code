@@ -26,6 +26,7 @@ import { OutputChannelLoggerAdapter } from "./ide/output-channel-logger";
 import { SettingsInteractions } from "./ide/settings-interactions";
 import { VscodeSettingsPageAdapter } from "./ide/settings-page";
 import { VscodeSettingsStoreAdapter } from "./ide/settings-store";
+import { StarCardReminder } from "./ide/star-card-reminder";
 import { ToolOutputDocuments } from "./ide/tool-output-documents";
 import { VscodeEnv } from "./ide/vscode-env";
 import { WorkspaceFoldersAdapter } from "./ide/workspace-folders";
@@ -353,6 +354,9 @@ async function activateTrusted(
     saved,
   );
 
+  // Created before the chat interactions, so the page knows about the card before it draws the tabs.
+  const starCard = new StarCardReminder(env, logger, context.globalState, chatView);
+
   // Register cleanup before starting: shutdown can happen while the CLI is
   // still being located, spawned, or connected. The subscriptions also keep
   // the view and commands alive when a connection fails and needs a retry.
@@ -362,6 +366,7 @@ async function activateTrusted(
     chatView,
     env.window.registerWebviewViewProvider("omp.chat", chatView, CHAT_VIEW_OPTIONS),
     registry,
+    starCard,
     new SettingsInteractions(env, logger, settings, chatView, registry),
     new ChatInteractions(
       env,
@@ -371,6 +376,7 @@ async function activateTrusted(
       chatView,
       context.extension.id,
       settingsEditor,
+      starCard,
     ),
     new EditorThemeInteractions(env, logger, chatView),
     new VscodeSettingsPageAdapter(

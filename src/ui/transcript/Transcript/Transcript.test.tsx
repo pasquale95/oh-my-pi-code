@@ -11,6 +11,46 @@ import { TranscriptStore } from "../../../session/transcript-store";
 import { HostStore } from "../../state/store";
 import { Transcript } from "./Transcript";
 
+test("the star card replaces the tips once it is due, until the host says it was answered", () => {
+  // Record what the card reports to the host.
+  const intents: ConversationIntent[] = [];
+  const store = new HostStore((intent) => intents.push(intent));
+  store.handleMessage({ kind: "snapshot", state: readySnapshot({ entries: [] }) });
+  const transcript = (starCardDueAt: number | null, showTips = true) => (
+    <Transcript
+      store={store}
+      density="comfortable"
+      collapseThinking
+      showTips={showTips}
+      starCardDueAt={starCardDueAt}
+    />
+  );
+  const past = Date.now() - 1;
+
+  // Before the due time the tips show, and with tips off the card stays away too.
+  const early = render(transcript(Date.now() + 60_000));
+  expect(early.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  expect(early.getByLabelText("Next tip")).toBeTruthy();
+  early.unmount();
+  const quiet = render(transcript(past, false));
+  expect(quiet.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  quiet.unmount();
+
+  // Following the link and closing the card both count as an answer.
+  const due = render(transcript(past));
+  const link = due.getByRole("link", { name: "Star on GitHub" });
+  expect(link.getAttribute("href")).toBe("https://github.com/pasquale95/oh-my-pi-code");
+  expect(due.queryByLabelText("Next tip")).toBeNull();
+  fireEvent.click(link);
+  fireEvent.click(due.getByLabelText("Close"));
+  expect(intents).toEqual([{ kind: "dismissStarCard" }, { kind: "dismissStarCard" }]);
+
+  // The host's reply brings the tips back.
+  due.rerender(transcript(null));
+  expect(due.queryByRole("link", { name: "Star on GitHub" })).toBeNull();
+  expect(due.getByLabelText("Next tip")).toBeTruthy();
+});
+
 test("advisor batches stay on the timeline and do not group across a reply", () => {
   // Rehydrate advisor notes separated by an assistant reply.
   const transcript = new TranscriptStore();

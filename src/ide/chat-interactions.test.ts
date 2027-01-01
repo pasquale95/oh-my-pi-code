@@ -181,6 +181,7 @@ function setup(post?: (message: ConversationMessage) => void) {
     { info: () => {} } as never,
   );
   const settingWrites: Array<{ name: string; value: unknown }> = [];
+  let starDismissals = 0;
   const saved = new SavedChat(undefined, async () => {});
   const layout = new TabLayout(registry, () => {}, saved);
   const first = layout.open();
@@ -195,9 +196,11 @@ function setup(post?: (message: ConversationMessage) => void) {
     view as never,
     "pasquale95.oh-my-pi-code",
     { set: async (name: string, value: unknown) => settingWrites.push({ name, value }) } as never,
+    { dismiss: async () => void starDismissals++ } as never,
   );
 
   return {
+    starDismissals: () => starDismissals,
     handlers,
     errors,
     popups,
@@ -1156,6 +1159,15 @@ test("/delete confirms, starts a new session, then deletes only the old one", as
   expect(state.popups).toEqual([]);
   state.interactions.dispose();
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("answering the star card is remembered without touching the session", async () => {
+  const state = setup();
+  state.emitFor(state.first.id, { kind: "dismissStarCard" });
+  await Promise.resolve();
+  expect(state.starDismissals()).toBe(1);
+  expect(state.settingWrites).toEqual([]);
+  state.interactions.dispose();
 });
 
 test("dismissing tips turns the tips setting off", async () => {

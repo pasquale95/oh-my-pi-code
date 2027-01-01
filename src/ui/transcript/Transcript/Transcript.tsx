@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
 import * as l10n from "@vscode/l10n";
-import { memo, useCallback, useMemo, type MouseEvent, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { OmpMark } from "../../components/Icon/Icon";
 import type { HostStore } from "../../state/store";
 import { ApprovalList } from "../ApprovalList/ApprovalList";
@@ -18,17 +18,31 @@ import { useTranscriptScroll } from "../hooks/use-transcript-scroll";
 import { useTranscriptState } from "../hooks/use-transcript-state";
 import { useTranscriptTools } from "../hooks/use-transcript-tools";
 import { useTypingState } from "../hooks/use-typing-state";
+import { StarCard } from "../StarCard/StarCard";
 import { TipCarousel } from "../TipCarousel/TipCarousel";
 import { WorkFlow } from "../WorkFlow/WorkFlow";
 
 /**
  * Shows the resting chat surface before a conversation starts.
  *
- * @param store the host store the tip carousel reads and dismisses through
- * @param showTips whether the tip carousel replaces the static key hints
- * @returns the brand mark, prompt guidance, and either the tip carousel or the keys that open a list
+ * @param store the host store the star card and the tip carousel are dismissed through
+ * @param showTips whether the star card or the tip carousel replaces the static key hints
+ * @param starCardDueAt when the star card may take the place of the tips, or null for never
+ * @returns the brand mark, prompt guidance, and either the star card, the tip carousel or the keys that open a list
  */
-function EmptyState({ store, showTips }: { store: HostStore; showTips: boolean }): ReactNode {
+function EmptyState({
+  store,
+  showTips,
+  starCardDueAt,
+}: {
+  store: HostStore;
+  showTips: boolean;
+  starCardDueAt: number | null;
+}): ReactNode {
+  // The opening time decides, so a card never replaces a tip while the user reads it.
+  const [openedAt] = useState(() => Date.now());
+  const showStarCard = starCardDueAt !== null && openedAt >= starCardDueAt;
+
   return (
     <div className="omp-empty">
       <span className="omp-empty-mark">
@@ -36,7 +50,9 @@ function EmptyState({ store, showTips }: { store: HostStore; showTips: boolean }
       </span>
       <div className="omp-empty-lede">{l10n.t("Ready when you are")}</div>
       <div>{l10n.t("Ask a question, or describe a change to make.")}</div>
-      {showTips ? (
+      {showTips && showStarCard ? (
+        <StarCard onDone={() => store.sendIntent({ kind: "dismissStarCard" })} />
+      ) : showTips ? (
         <TipCarousel store={store} />
       ) : (
         <div className="omp-empty-hints">
@@ -74,6 +90,7 @@ function EmptyState({ store, showTips }: { store: HostStore; showTips: boolean }
  * @param store the rendered host store supplying transcript state and receiving explicit approval and editor intents
  * @param density the comfortable or compact spacing preset applied to the transcript
  * @param showTips whether the empty state shows the tip carousel
+ * @param starCardDueAt when the empty state may show the star card instead of the tips, or null for never
  * @param collapseThinking whether readable reasoning disclosures start collapsed; manual disclosure choices are preserved
  * @param preferences reader preferences for tool and thinking previews, kept stable while unchanged
  * @param fileIconsRevision optional refresh revision after the file-icon manifest loads, invalidating cached mentions without remounting rows
@@ -83,6 +100,7 @@ export const Transcript = memo(function Transcript({
   store,
   density,
   showTips = false,
+  starCardDueAt = null,
   collapseThinking,
   preferences = DEFAULT_TRANSCRIPT_PREFERENCES,
   fileIconsRevision = 0,
@@ -90,6 +108,7 @@ export const Transcript = memo(function Transcript({
   store: HostStore;
   density: "comfortable" | "compact";
   showTips?: boolean;
+  starCardDueAt?: number | null;
   collapseThinking: boolean;
   preferences?: TranscriptPreferences;
   fileIconsRevision?: number;
@@ -207,7 +226,7 @@ export const Transcript = memo(function Transcript({
               : l10n.t("Transcript not available.")}
           </div>
         ) : isEmpty ? (
-          <EmptyState store={store} showTips={showTips} />
+          <EmptyState store={store} showTips={showTips} starCardDueAt={starCardDueAt} />
         ) : (
           <div className="omp-transcript-content" ref={contentRef}>
             {earlierHistory && !(earlierHistory.expanded && earlierPlaced) ? earlierNode : null}

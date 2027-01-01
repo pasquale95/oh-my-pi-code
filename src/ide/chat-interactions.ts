@@ -21,6 +21,7 @@ import { readSessionHeader, SessionRegistry } from "../session/session-registry"
 import type { SettingsEditor } from "../session/settings-editor";
 import type { VscodeChatViewAdapter } from "./chat-view";
 import type { OutputChannelLoggerAdapter } from "./output-channel-logger";
+import type { StarCardReminder } from "./star-card-reminder";
 import type { VscodeEnv } from "./vscode-env";
 
 // A webview can request only these named commands, never a raw VS Code command
@@ -120,6 +121,7 @@ export class ChatInteractions implements vscode.Disposable {
    * @param chatView the persistent chat view
    * @param extensionId the extension's own id, which filters the keybindings editor
    * @param settingsEditor writes the settings a webview intent may change
+   * @param starCard remembers the user's answer to the star card
    */
   constructor(
     private readonly env: VscodeEnv,
@@ -129,6 +131,7 @@ export class ChatInteractions implements vscode.Disposable {
     private readonly chatView: VscodeChatViewAdapter,
     extensionId: string,
     private readonly settingsEditor: SettingsEditor,
+    private readonly starCard: StarCardReminder,
   ) {
     // Register the shared intent bridge and commands once, independent of
     // connection restarts. Each session action reads the current controller.
@@ -568,6 +571,11 @@ export class ChatInteractions implements vscode.Disposable {
     // Dismissing tips turns their setting off; the settings change then reaches every pane.
     if (intent.kind === "dismissTips") {
       await this.settingsEditor.set("tipsEnabled", false);
+      return;
+    }
+    // The answer holds for every window, so it is not tied to the conversation.
+    if (intent.kind === "dismissStarCard") {
+      await this.starCard.dismiss();
       return;
     }
     // Host commands use an allowlist and remain available when the CLI is down.
