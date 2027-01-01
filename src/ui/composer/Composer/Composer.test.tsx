@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, test } from "bun:test";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, spyOn, test } from "bun:test";
 import { Profiler } from "react";
 import { btwTopic, readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import { model } from "../../../../test/fixtures/webview";
@@ -13,6 +13,7 @@ import {
   selectionOf,
   typeDraft,
 } from "../../../../test/message-input";
+import { BYTES_PER_MB } from "../../../protocol/dropped-files";
 import type { HostSnapshot } from "../../../protocol/host-state";
 import type { BtwTopic, MessageEntry, UserMessage } from "../../../protocol/omp";
 import type { ConversationIntent, ModelSummary } from "../../../protocol/webview-messages";
@@ -2366,5 +2367,664 @@ describe("Composer thinking shortcut", () => {
     expect(screen.getByRole("listbox")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Pick a model" })).toBeNull();
     expect(store.sentIntents).toEqual([]);
+  });
+});
+
+describe("Composer file drag-and-drop", () => {
+  /**
+   * Builds a cancelable drag or drop event carrying the given files and transfer types.
+   *
+   * @param type the DOM event name
+   * @param files the dropped files
+   * @param types the declared DataTransfer types
+   * @returns the constructed event with a mock dataTransfer object
+   */
+  function createDragEvent(
+    type: "dragenter" | "dragover" | "dragleave" | "drop",
+    files: readonly File[] = [],
+    types: readonly string[] = ["Files"],
+  ): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", {
+      value: {
+        files,
+        types,
+        dropEffect: "none",
+      },
+    });
+
+    return event;
+  }
+
+  test("dropping PNG, JPEG, GIF, and WebP images attaches them in order and submits them", async () => {
+    // Render a connected composer and prepare one file for each supported raster format.
+    const store = createStore();
+    const { container } = render(<Composer store={store} />);
+    const composer = container.querySelector(".omp-composer")!;
+    const textarea = screen.getByRole("textbox");
+    const files = [
+      new File(["png-bytes"], "a.png", { type: "image/png" }),
+      new File(["jpeg-bytes"], "b.jpg", { type: "image/jpeg" }),
+      new File(["gif-bytes"], "c.gif", { type: "image/gif" }),
+      new File(["webp-bytes"], "d.webp", { type: "image/webp" }),
+    ];
+
+    // Drop the files onto the composer and verify none of their filenames enter the draft.
+    const dropEvent = drop(composer, files);
+    expect(dropEvent.defaultPrevented).toBe(true);
+    await screen.findByRole("button", { name: "Remove image 4" });
+    expect(draftOf(textarea)).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    // Submit the prompt and verify the images arrive in drop order.
+    typeDraft(textarea, "Review these");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([
+      {
+        kind: "prompt",
+        text: "Review these",
+        images: [
+          { type: "image", data: btoa("png-bytes"), mimeType: "image/png" },
+          { type: "image", data: btoa("jpeg-bytes"), mimeType: "image/jpeg" },
+          { type: "image", data: btoa("gif-bytes"), mimeType: "image/gif" },
+          { type: "image", data: btoa("webp-bytes"), mimeType: "image/webp" },
+        ],
+      },
+    ]);
+  });
+
+  test("dropping a supported image directly on the message box attaches it without inserting text", async () => {
+    // Render a connected composer and drop a PNG directly on the CodeMirror textbox.
+    const store = createStore();
+    render(<Composer store={store} />);
+    const textarea = screen.getByRole("textbox");
+    const png = new File(["png-bytes"], "photo.png", { type: "image/png" });
+    const dropEvent = drop(textarea, [png]);
+
+    // Verify capture phase intercepted the drop before CodeMirror could read it as text.
+    expect(dropEvent.defaultPrevented).toBe(true);
+    await screen.findByRole("button", { name: "Remove image 1" });
+    expect(draftOf(textarea)).toBe("");
+  });
+
+  type SaveIntent = Extract<ConversationIntent, { kind: "saveDroppedFiles" }>;
+
+  /**
+   * Renders a composer whose host holds every save request until the test answers it.
+   *
+   * @returns the store, the message box, the received save requests and their answers
+   */
+  function renderWithSaves() {
+    const store = createStore({ sessionState: settledSession({ sessionId: "s1" }) });
+    const send = store.sendIntent.bind(store);
+    const saves: SaveIntent[] = [];
+    store.sendIntent = (intent) => {
+      if (intent.kind === "saveDroppedFiles") {
+        saves.push(intent);
+      } else {
+        send(intent);
+      }
+    };
+    render(<Composer store={store} />);
+
+    return {
+      store,
+      textarea: screen.getByRole("textbox"),
+      saves,
+      // Waits for the numbered request, then answers it with one path per file or a failure.
+      answer: async (count: number, isSaved = true) => {
+        await waitFor(() => expect(saves).toHaveLength(count));
+        const { requestId, files } = saves[count - 1]!;
+        await act(async () =>
+          store.handleMessage(
+            isSaved
+              ? {
+                  kind: "mentionPathResults",
+                  requestId,
+                  paths: files.map(({ name }) => `/session/${name}`),
+                }
+              : { kind: "requestFailed", requestId },
+          ),
+        );
+      },
+    };
+  }
+
+  /**
+   * Creates a file that reports a size without holding that much content.
+   *
+   * @param name the file name
+   * @param megabytes the reported size
+   * @param type the MIME type
+   * @returns the file
+   */
+  function fileOfSize(name: string, megabytes: number, type = "text/csv"): File {
+    return Object.defineProperty(new File(["x"], name, { type }), "size", {
+      value: megabytes * BYTES_PER_MB,
+    });
+  }
+
+  /**
+   * Drops files on the composer.
+   *
+   * @param target the element under the pointer
+   * @param files the dropped files
+   * @returns the drop event
+   */
+  function drop(target: Element, files: readonly File[]): Event {
+    const event = createDragEvent("drop", files);
+    act(() => {
+      target.dispatchEvent(event);
+    });
+
+    return event;
+  }
+
+  test.each([
+    { name: "page.html", type: "text/html", content: "<p>hi</p>" },
+    { name: "icon.svg", type: "image/svg+xml", content: "<svg></svg>" },
+    { name: "paper.pdf", type: "application/pdf", content: "%PDF-\u0000\u0001" },
+    { name: "Makefile", type: "", content: "all:" },
+    { name: "empty.png", type: "image/png", content: "" },
+  ])("a dropped $name is attached as a copy and saved on send", async ({ name, type, content }) => {
+    // Drop the file on the message box, which would otherwise insert its text.
+    const { store, textarea, saves, answer } = renderWithSaves();
+    const event = drop(textarea, [new File([content], name, { type })]);
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByRole("button", { name: `Remove ${name}` })).toBeTruthy();
+    expect(screen.getByText("copy")).toBeTruthy();
+
+    // Nothing is saved before the message goes out.
+    typeDraft(textarea, "Read this");
+    expect(saves).toEqual([]);
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await answer(1);
+
+    // The host got the exact content, and the prompt names the copy.
+    expect(saves[0]!.files.map((file) => file.name)).toEqual([name]);
+    expect(new TextDecoder().decode(saves[0]!.files[0]!.data)).toBe(content);
+    expect(store.sentIntents).toEqual([
+      {
+        kind: "prompt",
+        text: `Read this\n\n<ide_opened_file>/session/${name}</ide_opened_file>`,
+        images: undefined,
+      },
+    ]);
+    expect(draftOf(textarea)).toBe("");
+    expect(screen.queryByRole("button", { name: `Remove ${name}` })).toBeNull();
+  });
+
+  test("a mixed drop attaches every file", async () => {
+    // Drop an image together with a CSV.
+    const { store, textarea, answer } = renderWithSaves();
+    drop(textarea, [
+      new File(["png-bytes"], "photo.png", { type: "image/png" }),
+      new File(["a,b"], "data.csv", { type: "text/csv" }),
+    ]);
+    await screen.findByRole("button", { name: "Remove image 1" });
+
+    // Both go out with one message.
+    typeDraft(textarea, "Compare");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await answer(1);
+    expect(store.sentIntents).toEqual([
+      {
+        kind: "prompt",
+        text: "Compare\n\n<ide_opened_file>/session/data.csv</ide_opened_file>",
+        images: [{ type: "image", data: btoa("png-bytes"), mimeType: "image/png" }],
+      },
+    ]);
+    expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
+  });
+
+  test.each([
+    ["alone", []],
+    ["with a CSV", [new File(["a,b"], "data.csv", { type: "text/csv" })]],
+  ])("a message waits for an image dropped %s that is still being read", async (_name, others) => {
+    // Hold the image read.
+    const { store, textarea, saves, answer } = renderWithSaves();
+    const original = FileReader.prototype.readAsDataURL;
+    let finishRead = () => {};
+    const readSpy = spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (
+      this: FileReader,
+      blob: Blob,
+    ) {
+      finishRead = () => original.call(this, blob);
+    });
+    try {
+      drop(textarea, [new File(["png-bytes"], "photo.png", { type: "image/png" }), ...others]);
+
+      // Enter keeps the message while the image is missing.
+      typeDraft(textarea, "Compare");
+      fireEvent.keyDown(textarea, { key: "Enter" });
+      expect(saves).toEqual([]);
+      expect(store.sentIntents).toEqual([]);
+      expect(draftOf(textarea)).toBe("Compare");
+
+      // Once it is attached, the same message carries it.
+      finishRead();
+      await screen.findByRole("button", { name: "Remove image 1" });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+      if (others.length > 0) {
+        await answer(1);
+      }
+      expect(store.sentIntents).toMatchObject([
+        { kind: "prompt", images: [{ data: btoa("png-bytes") }] },
+      ]);
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  test("a failed save keeps the message and its files, and sending again works", async () => {
+    // Let the host refuse the first save.
+    const { store, textarea, answer } = renderWithSaves();
+    drop(textarea, [new File(["a,b"], "data.csv", { type: "text/csv" })]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await answer(1, false);
+
+    // Nothing was sent or lost, and the user is told.
+    expect(store.sentIntents).toEqual([]);
+    expect(draftOf(textarea)).toBe("Read this");
+    expect(screen.getByRole("button", { name: "Remove data.csv" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Your message was not sent");
+
+    // The next attempt goes out and clears the notice.
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await answer(2);
+    expect(store.sentIntents).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("a file deleted after the drop keeps the message unsent", async () => {
+    // The browser refuses to read a file that changed on disk.
+    const { store, textarea, saves } = renderWithSaves();
+    const file = new File(["a,b"], "data.csv", { type: "text/csv" });
+    file.arrayBuffer = async () => {
+      throw new DOMException("gone", "NotReadableError");
+    };
+    drop(textarea, [file]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    // Nothing reached the host, and the message is still there.
+    await screen.findByRole("alert");
+    expect(saves).toEqual([]);
+    expect(store.sentIntents).toEqual([]);
+    expect(draftOf(textarea)).toBe("Read this");
+  });
+
+  test.each([
+    ["with its file still attached", false],
+    ["after its file was removed", true],
+  ])("a second Enter while the copies are saved, %s, sends once", async (_name, isRemoved) => {
+    // Send a message with one file and leave its save pending.
+    const { store, textarea, saves, answer } = renderWithSaves();
+    drop(textarea, [new File(["a,b"], "data.csv", { type: "text/csv" })]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    // Press Enter again before the host answers.
+    if (isRemoved) {
+      fireEvent.click(screen.getByRole("button", { name: "Remove data.csv" }));
+    }
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(store.sentIntents).toEqual([]);
+    await answer(1);
+
+    // Only the first message went out.
+    expect(saves).toHaveLength(1);
+    expect(store.sentIntents).toHaveLength(1);
+  });
+
+  test("a connection lost while the copies are saved keeps the message unsent", async () => {
+    // Send a message with one file and leave its save pending.
+    const { store, textarea, saves, answer } = renderWithSaves();
+    drop(textarea, [new File(["a,b"], "data.csv", { type: "text/csv" })]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await waitFor(() => expect(saves).toHaveLength(1));
+
+    // The CLI goes away before the host answers.
+    act(() => {
+      store.handleMessage({
+        kind: "snapshot",
+        state: readySnapshot({
+          connectionState: "dead",
+          sessionState: settledSession({ sessionId: "s1" }),
+        }),
+      });
+    });
+    await answer(1);
+
+    // The draft stays, and the notice does not blame the files.
+    expect(store.sentIntents).toEqual([]);
+    expect(draftOf(textarea)).toBe("Read this");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Your message was not sent. Try again, or remove the dropped files.",
+    );
+  });
+
+  test("an unreadable image adds to the notice of its drop, and an empty drop keeps it", async () => {
+    // Every image read fails.
+    const readSpy = spyOn(FileReader.prototype, "readAsDataURL").mockImplementation(function (
+      this: FileReader,
+    ) {
+      this.onerror?.(new ProgressEvent("error") as ProgressEvent<FileReader>);
+    });
+    try {
+      // Drop it beside a file that is too large, then drop nothing.
+      const { textarea } = renderWithSaves();
+      drop(textarea, [
+        fileOfSize("big.csv", 21),
+        new File(["png-bytes"], "photo.png", { type: "image/png" }),
+      ]);
+      await waitFor(() =>
+        expect(screen.getByRole("alert").textContent).toContain("Could not read photo.png."),
+      );
+      drop(textarea, []);
+
+      // Both files are still named.
+      expect(screen.getByRole("alert").textContent).toContain("Too large to drop: big.csv.");
+      expect(screen.getByRole("alert").textContent).toContain("Could not read photo.png.");
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  test("a message whose session changed while its copies were saved is not sent", async () => {
+    // Replace the session between the save request and its answer.
+    const { store, textarea, saves, answer } = renderWithSaves();
+    drop(textarea, [new File(["a,b"], "data.csv", { type: "text/csv" })]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    await waitFor(() => expect(saves).toHaveLength(1));
+    act(() => {
+      store.handleMessage({
+        kind: "snapshot",
+        state: readySnapshot({ sessionState: settledSession({ sessionId: "another" }) }),
+      });
+    });
+    await answer(1);
+
+    // The new session gets nothing.
+    expect(store.sentIntents).toEqual([]);
+  });
+
+  test("a session change while the files are read saves and sends nothing", async () => {
+    // Hold the file read, which happens before the host hears of the copies.
+    const { store, textarea, saves } = renderWithSaves();
+    const read = Promise.withResolvers<ArrayBuffer>();
+    const file = new File(["a,b"], "data.csv", { type: "text/csv" });
+    file.arrayBuffer = async () => read.promise;
+    drop(textarea, [file]);
+    typeDraft(textarea, "Read this");
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    // Switch first, then let the read finish.
+    act(() => {
+      store.handleMessage({
+        kind: "snapshot",
+        state: readySnapshot({ sessionState: settledSession({ sessionId: "another" }) }),
+      });
+    });
+    await act(async () => {
+      read.resolve(new ArrayBuffer(3));
+      await Bun.sleep(0);
+    });
+
+    // The new session gets neither the files nor the message.
+    expect(saves).toEqual([]);
+    expect(store.sentIntents).toEqual([]);
+  });
+
+  test("a slash command leaves a dropped file attached", () => {
+    // Run a command with a file in the draft.
+    const { store, textarea, saves } = renderWithSaves();
+    drop(textarea, [new File(["a,b"], "data.csv", { type: "text/csv" })]);
+    typeDraft(textarea, "/hotkeys");
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+
+    // The command ran, and the file waits for the next message.
+    expect(store.sentIntents).toEqual([{ kind: "runHostCommand", command: "showHotkeys" }]);
+    expect(saves).toEqual([]);
+    expect(screen.getByRole("button", { name: "Remove data.csv" })).toBeTruthy();
+  });
+
+  test("copies share one size limit across drops, and removing one frees its space", () => {
+    // Two files fit together; the third would pass the limit.
+    const { textarea } = renderWithSaves();
+    drop(textarea, [fileOfSize("a.csv", 12), fileOfSize("b.csv", 8)]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    drop(textarea, [fileOfSize("c.csv", 1)]);
+    expect(screen.getByRole("alert").textContent).toContain("Too large to drop: c.csv.");
+    expect(screen.queryByRole("button", { name: "Remove c.csv" })).toBeNull();
+
+    // With one file removed, the same drop is accepted and the notice goes away.
+    fireEvent.click(screen.getByRole("button", { name: "Remove b.csv" }));
+    drop(textarea, [fileOfSize("c.csv", 1)]);
+    expect(screen.getByRole("button", { name: "Remove c.csv" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("images over 20 MB, or over 40 MB together, are left out and named", async () => {
+    // The second drop comes before the first images are read, and still counts them.
+    const { textarea } = renderWithSaves();
+    drop(textarea, [fileOfSize("huge.png", 21, "image/png")]);
+    expect(screen.getByRole("alert").textContent).toContain("Too large to drop: huge.png.");
+    drop(textarea, [fileOfSize("a.png", 20, "image/png"), fileOfSize("b.png", 20, "image/png")]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    drop(textarea, [fileOfSize("c.png", 1, "image/png")]);
+    expect(screen.getByRole("alert").textContent).toContain("Too large to drop: c.png.");
+
+    await screen.findByRole("button", { name: "Remove image 2" });
+    expect(screen.queryByRole("button", { name: "Remove image 3" })).toBeNull();
+  });
+
+  test("a dropped folder is refused by name while the files beside it attach", () => {
+    // A folder is a file entry that only its filesystem entry gives away.
+    const { textarea } = renderWithSaves();
+    const event = createDragEvent("drop", [
+      new File([], "src"),
+      new File(["a,b"], "data.csv", { type: "text/csv" }),
+    ]);
+    Object.assign((event as DragEvent).dataTransfer!, {
+      items: [true, false].map((isDirectory) => ({
+        kind: "file",
+        webkitGetAsEntry: () => ({ isDirectory }),
+      })),
+    });
+    act(() => {
+      textarea.dispatchEvent(event);
+    });
+
+    // The notice names the folder and can be dismissed.
+    expect(screen.getByRole("alert").textContent).toContain("Folders cannot be attached: src.");
+    expect(screen.queryByRole("button", { name: "Remove src" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove data.csv" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test.each([
+    ["an accepted file drag from", "ready", []],
+    ["no file drag from a disconnected composer from", "dead", ["dragenter", "dragover"]],
+  ] as const)("hides %s VS Code, which blocks drops without Shift", (_name, state, expected) => {
+    // Listen on the window, where VS Code does.
+    const seen: string[] = [];
+    const listener = (event: Event) => seen.push(event.type);
+    window.addEventListener("dragenter", listener);
+    window.addEventListener("dragover", listener);
+    try {
+      // Drag a file over the message box.
+      render(<Composer store={createStore({ connectionState: state })} />);
+      const textarea = screen.getByRole("textbox");
+      const file = new File(["a,b"], "data.csv", { type: "text/csv" });
+      act(() => {
+        textarea.dispatchEvent(createDragEvent("dragenter", [file]));
+        textarea.dispatchEvent(createDragEvent("dragover", [file]));
+      });
+
+      // VS Code hears only of drags the composer does not take.
+      expect(seen).toEqual([...expected]);
+    } finally {
+      window.removeEventListener("dragenter", listener);
+      window.removeEventListener("dragover", listener);
+    }
+  });
+
+  test("dropping non-file data is not prevented", () => {
+    // Render a connected composer and prepare a drop event without Files or file objects.
+    const store = createStore();
+    const { container } = render(<Composer store={store} />);
+    const composer = container.querySelector(".omp-composer")!;
+
+    // Dispatch the non-file drop event.
+    const dropEvent = createDragEvent("drop", [], ["text/plain"]);
+    act(() => {
+      composer.dispatchEvent(dropEvent);
+    });
+
+    // Verify the drop is left unhandled with no attachment.
+    expect(dropEvent.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("button", { name: "Remove image 1" })).toBeNull();
+  });
+
+  test("dropping an image onto the message box in a subagent view neither attaches nor inserts text", () => {
+    // Spy on FileReader so ignored drops are caught even when ComposerAttachments is not rendered.
+    const readSpy = spyOn(FileReader.prototype, "readAsDataURL");
+    try {
+      const store = createStore({
+        isStreaming: true,
+        connectionState: "streaming",
+        subagents: [{ id: "worker-1", index: 0, agent: "scout", status: "running" }],
+        subagentView: {
+          path: ["worker-1"],
+          available: true,
+          entries: [],
+          activeTools: [],
+          senders: {},
+          queue: [],
+        },
+      });
+      render(<Composer store={store} />);
+      const textarea = screen.getByRole("textbox");
+      const png = new File(["png-bytes"], "photo.png", { type: "image/png" });
+      const dropEvent = createDragEvent("drop", [png]);
+
+      // Drop the PNG onto the textbox in the subagent view.
+      act(() => {
+        textarea.dispatchEvent(dropEvent);
+      });
+
+      // Verify the drop is blocked from CodeMirror and no image read was attempted.
+      expect(dropEvent.defaultPrevented).toBe(true);
+      expect(readSpy).not.toHaveBeenCalled();
+      expect(draftOf(textarea)).toBe("");
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  test("dropping an image onto the message box in a side-question topic neither attaches nor inserts text", () => {
+    const readSpy = spyOn(FileReader.prototype, "readAsDataURL");
+    try {
+      const topic = btwTopic({ id: "t1", question: "Why is this slow?" });
+      const store = createStore({
+        btwTopics: [topic],
+        btwOpenTopicId: topic.id,
+      });
+      render(<Composer store={store} />);
+      const textarea = screen.getByRole("textbox");
+      const png = new File(["png-bytes"], "photo.png", { type: "image/png" });
+      const dropEvent = createDragEvent("drop", [png]);
+
+      // Drop the PNG onto the textbox while viewing a side-question topic.
+      act(() => {
+        textarea.dispatchEvent(dropEvent);
+      });
+
+      // Verify the drop is blocked from CodeMirror and no image read was attempted.
+      expect(dropEvent.defaultPrevented).toBe(true);
+      expect(readSpy).not.toHaveBeenCalled();
+      expect(draftOf(textarea)).toBe("");
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  test("dropping an image in a disconnected state does not attach it", () => {
+    // Spy on FileReader so ignored drops are caught even when ComposerAttachments is not rendered.
+    const readSpy = spyOn(FileReader.prototype, "readAsDataURL");
+    try {
+      const store = createStore({ connectionState: "dead" });
+      const { container } = render(<Composer store={store} />);
+      const composer = container.querySelector(".omp-composer")!;
+      const png = new File(["png-bytes"], "photo.png", { type: "image/png" });
+
+      // Drop the PNG onto the disconnected composer.
+      act(() => {
+        composer.dispatchEvent(createDragEvent("drop", [png]));
+      });
+
+      // Verify no read was attempted.
+      expect(readSpy).not.toHaveBeenCalled();
+    } finally {
+      readSpy.mockRestore();
+    }
+  });
+
+  test.each([
+    { name: "unsupported.txt", type: "text/plain", content: "plain-text-content" },
+    { name: "unsupported.svg", type: "image/svg+xml", content: "<svg></svg>" },
+  ])(
+    "dropping a non-raster file on the message box while disconnected does not insert text ($name)",
+    ({ name, type, content }) => {
+      const store = createStore({ connectionState: "dead" });
+      render(<Composer store={store} />);
+      const textarea = screen.getByRole("textbox");
+      const file = new File([content], name, { type });
+      const dropEvent = createDragEvent("drop", [file]);
+
+      act(() => {
+        textarea.dispatchEvent(dropEvent);
+      });
+
+      // Verify the read-only draft stays empty.
+      expect(dropEvent.defaultPrevented).toBe(true);
+      expect(draftOf(textarea)).toBe("");
+    },
+  );
+
+  test("dragenter and dragleave track nested crossings before clearing data-drag-over", () => {
+    // Render a connected composer and cross into the root and a nested child.
+    const store = createStore();
+    const { container } = render(<Composer store={store} />);
+    const composer = container.querySelector(".omp-composer")!;
+    const textarea = screen.getByRole("textbox");
+
+    act(() => {
+      composer.dispatchEvent(createDragEvent("dragenter"));
+    });
+    expect(composer.hasAttribute("data-drag-over")).toBe(true);
+
+    act(() => {
+      textarea.dispatchEvent(createDragEvent("dragenter"));
+    });
+    expect(composer.hasAttribute("data-drag-over")).toBe(true);
+
+    // Leaving the child keeps the highlight active while the cursor remains inside the composer.
+    act(() => {
+      textarea.dispatchEvent(createDragEvent("dragleave"));
+    });
+    expect(composer.hasAttribute("data-drag-over")).toBe(true);
+
+    // Leaving the composer root clears the highlight.
+    act(() => {
+      composer.dispatchEvent(createDragEvent("dragleave"));
+    });
+    expect(composer.hasAttribute("data-drag-over")).toBe(false);
   });
 });

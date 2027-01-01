@@ -3,7 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import { beforeAll, expect, mock, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConversationRegistry } from "../application/conversation-registry";
@@ -612,6 +612,42 @@ test("the file picker answers with referenced paths, or none when cancelled, wit
   expect(await store.pickFiles()).toEqual([]);
   expect(state.errors).toEqual([]);
   state.interactions.dispose();
+});
+
+test("dropped files are saved with the conversation's session, and refused without one", async () => {
+  const store = new HostStore();
+  const state = setup((message) => store.handleMessage(message));
+  store.sendIntent = (intent) => state.emitFor(state.first.id, intent);
+  const files = [{ name: "data.csv", data: new TextEncoder().encode("a,b").buffer }];
+
+  // No session file means no place that belongs to the session.
+  await expect(store.saveDroppedFiles(files, "s1")).rejects.toThrow("Host request failed.");
+
+  // With a session file the copy lands in that session's artifacts folder.
+  const folder = mkdtempSync(join(tmpdir(), "omp-dropped-"));
+  try {
+    state.runtime.controller = {
+      snapshot: () => ({
+        sessionState: { sessionId: "s1", sessionFile: join(folder, "s.jsonl") },
+      }),
+    };
+
+    // A message from a session the conversation already left writes nothing into the new one.
+    await expect(store.saveDroppedFiles(files, "left")).rejects.toThrow("Host request failed.");
+    expect(existsSync(join(folder, "s"))).toBe(false);
+
+    const [path] = await store.saveDroppedFiles(files, "s1");
+    expect(path).toStartWith(join(folder, "s", "dropped-files"));
+    expect(readFileSync(path!, "utf8")).toBe("a,b");
+
+    // The webview is untrusted, so content that is not raw bytes is refused.
+    await expect(
+      store.saveDroppedFiles([{ name: "x", data: "text" }] as never, "s1"),
+    ).rejects.toThrow("Host request failed.");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+    state.interactions.dispose();
+  }
 });
 
 test.each([

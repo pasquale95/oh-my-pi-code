@@ -87,6 +87,7 @@ The webview never speaks the CLI's protocol and never calls editor commands dire
 | A fixed allowlist of host actions, such as opening settings or the logs | The view sends an action name, never a raw editor command id |
 | The view owns no authoritative state | A reloaded or compromised view cannot change what the host believes the session is (see [Snapshots and deltas](sessions.md#snapshots-and-deltas)) |
 | Answers are checked against the request they claim to answer | A stale, repeated or invalid reply is dropped |
+| A dropped file carries a name and content | The host picks the folder, keeps only the last part of the name, checks the size again and never replaces a file |
 | A code-color request names a theme | The host reads only the file of an installed theme with that name |
 | The settings page names a setting and a value | The host stores it only for a declared extension setting whose value fits its type and choices, so the page cannot write other configuration |
 

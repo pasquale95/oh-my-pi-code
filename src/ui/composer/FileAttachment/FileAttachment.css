@@ -25,6 +25,17 @@
   flex: 1 1 auto;
 }
 
+/* The copy mark gets its own room, so it does not cut a short file name. */
+.omp-active-file:has(> .omp-active-file-copy) {
+  width: 180px;
+}
+
+/* The copy mark stays readable when a long file name is cut. */
+.omp-active-file-copy {
+  flex: 0 0 auto;
+  font-style: italic;
+}
+
 .omp-active-file > .codicon {
   width: 16px;
   height: 16px;
