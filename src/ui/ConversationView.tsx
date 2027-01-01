@@ -58,6 +58,8 @@ export interface WebviewSettings extends WebviewDisplaySettings {
   fileIconsBaseUri: string;
   // Webview URI of the material-icon-theme icon lookup manifest.
   fileIconsManifestUri: string;
+  // When the star card may show, in milliseconds since the epoch; absent or null means never.
+  starCardDueAt?: number | null;
 }
 
 export const DEFAULT_SETTINGS: WebviewSettings = {
@@ -196,6 +198,7 @@ export function ConversationView({
             store={store}
             density={settings.transcriptDensity}
             showTips={settings.showTips}
+            starCardDueAt={settings.starCardDueAt}
             collapseThinking={settings.collapseThinking}
             preferences={preferences}
             fileIconsRevision={fileIconsRevision}

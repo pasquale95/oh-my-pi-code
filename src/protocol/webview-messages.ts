@@ -172,6 +172,12 @@ export type HostMessage =
       settings: WebviewDisplaySettings;
     }
   | {
+      // When the start screen may invite the user to star the project.
+      kind: "starCard";
+      // Time in milliseconds since the epoch, or null once the user answered the card.
+      dueAt: number | null;
+    }
+  | {
       // Syntax colors of the active editor theme.
       kind: "syntaxTheme";
       // Theme the webview highlights code with.
@@ -387,6 +393,14 @@ export type ConversationIntent =
   | {
       // Asks to stop showing tips, by turning off their setting.
       kind: "dismissTips";
+    }
+  | {
+      // Asks the host to open the project's GitHub page and mark the star card answered once opened.
+      kind: "openStarPage";
+    }
+  | {
+      // Reports that the user closed the star card.
+      kind: "dismissStarCard";
     }
   | {
       // Reports deliberate focus within this conversation's pane.

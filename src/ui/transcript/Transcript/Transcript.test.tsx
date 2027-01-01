@@ -11,6 +11,55 @@ import { TranscriptStore } from "../../../session/transcript-store";
 import { HostStore } from "../../state/store";
 import { Transcript } from "./Transcript";
 
+test("the star card shows once due even when tips are off, never mid-read, until dismissed", () => {
+  // Record what the card reports to the host.
+  const intents: ConversationIntent[] = [];
+  const store = new HostStore((intent) => intents.push(intent));
+  store.handleMessage({ kind: "snapshot", state: readySnapshot({ entries: [] }) });
+  const transcript = (starCardDueAt: number | null, showTips = true) => (
+    <Transcript
+      store={store}
+      density="comfortable"
+      collapseThinking
+      showTips={showTips}
+      starCardDueAt={starCardDueAt}
+    />
+  );
+  const past = Date.now() - 1;
+
+  // Before the due time the tips show, and becoming due while open does not replace them mid-read.
+  const early = render(transcript(Date.now() + 60_000));
+  expect(early.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(early.getByLabelText("Next tip")).toBeTruthy();
+  early.rerender(transcript(past));
+  expect(early.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(early.getByLabelText("Next tip")).toBeTruthy();
+  early.unmount();
+
+  // With tips off, the star card still shows once due and falls back to key hints once dismissed.
+  const quiet = render(transcript(past, false));
+  expect(quiet.getByRole("button", { name: "Star on GitHub" })).toBeTruthy();
+  expect(quiet.queryByLabelText("Next tip")).toBeNull();
+  quiet.rerender(transcript(null, false));
+  expect(quiet.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(quiet.getByText("files")).toBeTruthy();
+  quiet.unmount();
+
+  // Opening the page and closing the card send distinct intents.
+  const due = render(transcript(past));
+  expect(due.getByText("Enjoying Oh My Pi Code?")).toBeTruthy();
+  const starButton = due.getByRole("button", { name: "Star on GitHub" });
+  expect(due.queryByLabelText("Next tip")).toBeNull();
+  fireEvent.click(starButton);
+  fireEvent.click(due.getByLabelText("Close"));
+  expect(intents).toEqual([{ kind: "openStarPage" }, { kind: "dismissStarCard" }]);
+
+  // The host's dismissal brings the tips back.
+  due.rerender(transcript(null));
+  expect(due.queryByRole("button", { name: "Star on GitHub" })).toBeNull();
+  expect(due.getByLabelText("Next tip")).toBeTruthy();
+});
+
 test("advisor batches stay on the timeline and do not group across a reply", () => {
   // Rehydrate advisor notes separated by an assistant reply.
   const transcript = new TranscriptStore();
