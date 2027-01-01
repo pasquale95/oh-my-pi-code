@@ -19,11 +19,11 @@ describe("settings-registry", () => {
   test("registers subagent sort order as an immediate application choice", () => {
     expect(SETTINGS.subagentSortOrder).toMatchObject({
       key: "omp.subagents.sortOrder",
-      default: "default",
+      default: "newestFirst",
       scope: "application",
       applies: "immediate",
       group: "subagents",
-      enum: ["default", "newestFirst", "oldestFirst", "alphabetical"],
+      enum: ["newestFirst", "oldestFirst", "alphabetical"],
     });
     expect(SETTING_GROUPS.subagents).toMatchObject({ page: "Chat", title: "Subagents" });
   });

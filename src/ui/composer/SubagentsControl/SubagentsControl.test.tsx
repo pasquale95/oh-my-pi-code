@@ -64,7 +64,7 @@ test("keeps keyboard focus on the same worker when launch sorting moves rows", (
     worker("Gamma", { index: 2, launchRank: 2 }),
   ];
   const store = storeWith(workers);
-  const view = render(<ControlHarness store={store} sortOrder="default" count={3} />);
+  const view = render(<ControlHarness store={store} sortOrder="oldestFirst" count={3} />);
   const trigger = view.getByRole("button", { name: "3 active subagents" });
   trigger.focus();
   fireEvent.click(trigger);
@@ -117,7 +117,7 @@ test("Active and All filtering and inline Task card order stay independent of so
       subagents={workers}
     />,
   );
-  const view = render(<ControlHarness store={store} sortOrder="default" count={2} />);
+  const view = render(<ControlHarness store={store} sortOrder="oldestFirst" count={2} />);
   const trigger = view.getByRole("button", { name: "2 active subagents" });
   trigger.focus();
   fireEvent.click(trigger);
@@ -136,23 +136,4 @@ test("Active and All filtering and inline Task card order stay independent of so
   );
   expect(inlineRows.map((row) => row.dataset.subagentId)).toEqual(["Zebra", "Alpha", "Middle"]);
   expect(store.getSnapshot()?.subagents.map(({ id }) => id)).toEqual(["Zebra", "Alpha", "Middle"]);
-});
-
-test.each([
-  ["missing", undefined],
-  ["invalid", "invalid"],
-] as const)("injected %s sort setting falls back to registry order", (_kind, sortOrder) => {
-  const workers = [
-    worker("Zebra", { index: 0, launchRank: 1 }),
-    worker("Alpha", { index: 1, launchRank: 0 }),
-  ];
-  const view = render(
-    <ControlHarness store={storeWith(workers)} sortOrder={sortOrder as SortOrder} count={2} />,
-  );
-  const trigger = view.getByRole("button", { name: "2 active subagents" });
-  trigger.focus();
-  fireEvent.click(trigger);
-  const dialog = view.getByRole("dialog", { name: "Subagents" });
-
-  expect(rowIds(dialog)).toEqual(["Zebra", "Alpha"]);
 });

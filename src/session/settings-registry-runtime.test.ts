@@ -30,9 +30,9 @@ test("preview sizes are whole lines of at least one, and an invalid value uses t
 
 test("reads a valid subagent sort order and falls back when unset", () => {
   expect(
-    registry({ "omp.subagents.sortOrder": "newestFirst" }).displaySettings().subagentSortOrder,
-  ).toBe("newestFirst");
-  expect(registry({}).displaySettings().subagentSortOrder).toBe("default");
+    registry({ "omp.subagents.sortOrder": "oldestFirst" }).displaySettings().subagentSortOrder,
+  ).toBe("oldestFirst");
+  expect(registry({}).displaySettings().subagentSortOrder).toBe("newestFirst");
 });
 
 test("a section whose collapse switch is off never collapses", () => {

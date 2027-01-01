@@ -42,7 +42,7 @@ These settings change how the conversation looks and tune the message box. They 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **Density** | Comfortable | Spacing between entries: **Comfortable** or **Compact**.<br>`omp.transcript.density` |
-| **Subagent sort order** | Default | Sort **Active** and **All** by task launch order (newest or oldest first) or by name. **Default** groups subagents by their position within each task, then by ID. Task cards keep their original order.<br>`omp.subagents.sortOrder` |
+| **Subagent sort order** | Newest tasks first | Sort **Active** and **All** by task launch order (**Newest tasks first** or **Oldest tasks first**) or by **Name**. Task cards keep their original order.<br>`omp.subagents.sortOrder` |
 | **Collapse compacted history** | `true` | After a compaction or [handoff](../guides/sessions.md#hand-off-a-session), show only what omp still keeps and its summary. A control above them shows the earlier history.<br>`omp.transcript.collapseCompactedHistory` |
 | **Show tips** | `true` | Show one tip about the extension on the start screen of a new session. The close button on the tip turns this off.<br>`omp.tips.enabled` |
 | **Start thinking closed** | `false` | Show thinking blocks closed; open one to read it.<br>`omp.transcript.collapseThinking` |

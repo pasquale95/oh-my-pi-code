@@ -152,13 +152,13 @@ export const SETTINGS = {
   subagentSortOrder: setting({
     key: "omp.subagents.sortOrder",
     type: "string",
-    default: "default",
+    default: "newestFirst",
     scope: "application",
     description: "Order of workers in the Subagents list.",
     title: "Subagent sort order",
     group: "subagents",
     applies: "immediate",
-    enum: ["default", "newestFirst", "oldestFirst", "alphabetical"],
+    enum: ["newestFirst", "oldestFirst", "alphabetical"],
   }),
   transcriptCollapseCompacted: setting({
     key: "omp.transcript.collapseCompactedHistory",

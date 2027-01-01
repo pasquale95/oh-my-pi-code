@@ -104,7 +104,7 @@ export function DockBar({
   unavailableModeToggles = [],
   disabled = false,
   subagent,
-  subagentSortOrder = "default",
+  subagentSortOrder = "newestFirst",
   canAttach = false,
   onAttachFiles,
   sideQuestion,

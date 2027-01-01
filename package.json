@@ -552,11 +552,10 @@
         },
         "omp.subagents.sortOrder": {
           "type": "string",
-          "default": "default",
+          "default": "newestFirst",
           "description": "%setting.omp.subagents.sortOrder.description%",
           "scope": "application",
           "enum": [
-            "default",
             "newestFirst",
             "oldestFirst",
             "alphabetical"

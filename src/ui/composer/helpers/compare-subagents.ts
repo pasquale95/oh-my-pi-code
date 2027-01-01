@@ -16,7 +16,7 @@ import { subagentName } from "../../helpers/subagent-name";
 export function compareSubagents(
   left: SubagentSnapshot,
   right: SubagentSnapshot,
-  order: Exclude<WebviewDisplaySettings["subagentSortOrder"], "default">,
+  order: WebviewDisplaySettings["subagentSortOrder"],
 ): number {
   // Nested names omit the parent path.
   if (order === "alphabetical") {
@@ -31,7 +31,7 @@ export function compareSubagents(
   }
 
   // Reverse batches only. The registry already orders each batch by index and ID.
-  return order === "newestFirst"
-    ? right.launchRank - left.launchRank
-    : left.launchRank - right.launchRank;
+  return order === "oldestFirst"
+    ? left.launchRank - right.launchRank
+    : right.launchRank - left.launchRank;
 }

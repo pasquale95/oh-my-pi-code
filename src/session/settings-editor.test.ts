@@ -61,12 +61,12 @@ test("lists the subagent sort choices and their default", () => {
   const entry = editor.entries().find((entry) => entry.name === "subagentSortOrder");
 
   expect(entry).toMatchObject({
-    value: "default",
+    value: "newestFirst",
     page: "Chat",
     group: "subagents",
     groupLabel: "Subagents",
     title: "Subagent sort order",
-    options: ["default", "newestFirst", "oldestFirst", "alphabetical"],
+    options: ["newestFirst", "oldestFirst", "alphabetical"],
     applies: "immediate",
   });
 });

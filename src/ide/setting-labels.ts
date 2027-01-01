@@ -107,8 +107,6 @@ export function optionLabel(value: string): string {
       return l10n.t("Comfortable");
     case "compact":
       return l10n.t("Compact");
-    case "default":
-      return l10n.t("Default");
     case "newestFirst":
       return l10n.t("Newest tasks first");
     case "oldestFirst":

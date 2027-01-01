@@ -107,7 +107,7 @@ describe("VscodeChatViewAdapter", () => {
     const contexts = new Map<string, unknown>();
     const provider = new VscodeChatViewAdapter(fakeEnv(undefined, contexts), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -160,7 +160,7 @@ describe("VscodeChatViewAdapter", () => {
   test("a view replaced before it closes no longer reaches the chat", () => {
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -198,7 +198,7 @@ describe("VscodeChatViewAdapter", () => {
   test("emits a policy that only the extension's own resources and embedded images satisfy", () => {
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -233,7 +233,7 @@ describe("VscodeChatViewAdapter", () => {
       {} as never,
       {
         transcriptDensity: "comfortable",
-        subagentSortOrder: "default",
+        subagentSortOrder: "newestFirst",
         collapseThinking: false,
         thinkingPreviewLines: 5,
         autoExpandToolOutput: false,
@@ -258,7 +258,7 @@ describe("VscodeChatViewAdapter", () => {
       {} as never,
       {
         transcriptDensity: "comfortable",
-        subagentSortOrder: "default",
+        subagentSortOrder: "newestFirst",
         collapseThinking: false,
         thinkingPreviewLines: 5,
         autoExpandToolOutput: false,
@@ -281,7 +281,7 @@ describe("VscodeChatViewAdapter", () => {
     // Visibility follows the view alone, not focus, so a shown but unfocused chat counts as visible.
     const provider = new VscodeChatViewAdapter(fakeEnv({ focused: false }), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -321,7 +321,7 @@ describe("VscodeChatViewAdapter", () => {
     // Keep the original host deadline when a new webview asks for a snapshot.
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -381,7 +381,7 @@ describe("VscodeChatViewAdapter", () => {
     // Queue two notification actions before the revealed page finishes loading.
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -414,7 +414,7 @@ describe("VscodeChatViewAdapter", () => {
   test("delivers queued context in order only after the view is ready", () => {
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -459,7 +459,7 @@ describe("VscodeChatViewAdapter", () => {
   test("coalesces pending composer focus requests and delivers live messages", () => {
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -486,7 +486,7 @@ describe("VscodeChatViewAdapter", () => {
     // Resolve a webview whose page has not signalled readiness yet.
     const provider = new VscodeChatViewAdapter(fakeEnv(), {} as never, {
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -500,7 +500,7 @@ describe("VscodeChatViewAdapter", () => {
     provider.resolveWebviewView(current.view as never);
     provider.updateSettings({
       transcriptDensity: "compact",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: true,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: true,
@@ -519,7 +519,7 @@ describe("VscodeChatViewAdapter", () => {
         kind: "settings",
         settings: {
           transcriptDensity: "compact",
-          subagentSortOrder: "default",
+          subagentSortOrder: "newestFirst",
           collapseThinking: true,
           thinkingPreviewLines: 5,
           autoExpandToolOutput: true,
@@ -535,7 +535,7 @@ describe("VscodeChatViewAdapter", () => {
     // A ready page receives later changes without rebuilding its HTML.
     provider.updateSettings({
       transcriptDensity: "comfortable",
-      subagentSortOrder: "default",
+      subagentSortOrder: "newestFirst",
       collapseThinking: false,
       thinkingPreviewLines: 5,
       autoExpandToolOutput: false,
@@ -550,7 +550,7 @@ describe("VscodeChatViewAdapter", () => {
         kind: "settings",
         settings: {
           transcriptDensity: "compact",
-          subagentSortOrder: "default",
+          subagentSortOrder: "newestFirst",
           collapseThinking: true,
           thinkingPreviewLines: 5,
           autoExpandToolOutput: true,
@@ -565,7 +565,7 @@ describe("VscodeChatViewAdapter", () => {
         kind: "settings",
         settings: {
           transcriptDensity: "comfortable",
-          subagentSortOrder: "default",
+          subagentSortOrder: "newestFirst",
           collapseThinking: false,
           thinkingPreviewLines: 5,
           autoExpandToolOutput: false,
@@ -585,7 +585,7 @@ describe("VscodeChatViewAdapter", () => {
       kind: "settings",
       settings: {
         transcriptDensity: "comfortable",
-        subagentSortOrder: "default",
+        subagentSortOrder: "newestFirst",
         collapseThinking: false,
         thinkingPreviewLines: 5,
         autoExpandToolOutput: false,
@@ -607,7 +607,7 @@ describe("VscodeChatViewAdapter", () => {
         kind: "settings",
         settings: {
           transcriptDensity: "comfortable",
-          subagentSortOrder: "default",
+          subagentSortOrder: "newestFirst",
           collapseThinking: false,
           thinkingPreviewLines: 5,
           autoExpandToolOutput: false,

@@ -62,7 +62,7 @@ export interface WebviewSettings extends WebviewDisplaySettings {
 
 export const DEFAULT_SETTINGS: WebviewSettings = {
   transcriptDensity: "comfortable",
-  subagentSortOrder: "default",
+  subagentSortOrder: "newestFirst",
   collapseThinking: false,
   thinkingPreviewLines: 5,
   autoExpandToolOutput: false,

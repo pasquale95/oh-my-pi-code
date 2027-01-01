@@ -123,15 +123,13 @@ describe("ConversationView", () => {
     const names = () => dialog.getAllByRole("button").map((row) => row.dataset.subagentId);
     expect(names()).toEqual(["Middle", "Zebra", "Alpha"]);
     fireEvent.click(dialog.getByRole("radio", { name: "All" }));
-    expect(names()).toEqual(["Middle", "Tango", "Zebra", "Alpha"]);
+    expect(names()).toEqual(["Tango", "Middle", "Zebra", "Alpha"]);
 
-    // Apply the preference in place, then settle another worker.
+    // Newest first is the default. Settling another worker does not move it.
     const change = (subagentSortOrder: typeof DEFAULT_SETTINGS.subagentSortOrder) =>
       view.rerender(
         <ConversationView store={store} settings={{ ...DEFAULT_SETTINGS, subagentSortOrder }} />,
       );
-    change("newestFirst");
-    expect(names()).toEqual(["Tango", "Middle", "Zebra", "Alpha"]);
     act(() =>
       store.handleMessage({
         kind: "delta",
@@ -152,11 +150,10 @@ describe("ConversationView", () => {
     expect(names()).toEqual(["Alpha", "Middle", "Tango", "Zebra"]);
     fireEvent.click(dialog.getByRole("radio", { name: "Active (2)" }));
     expect(names()).toEqual(["Alpha", "Middle"]);
-    change("default");
+    change("newestFirst");
     expect(names()).toEqual(["Middle", "Alpha"]);
 
     // The open Active filter can shrink to one row and then to none.
-    change("newestFirst");
     for (const id of ["Middle", "Alpha"]) {
       act(() =>
         store.handleMessage({
@@ -182,7 +179,7 @@ describe("ConversationView", () => {
     const store = new HostStore();
     store.handleMessage({ kind: "snapshot", state: BASE_SNAPSHOT });
     const settings = {
-      subagentSortOrder: "default" as const,
+      subagentSortOrder: "newestFirst" as const,
       transcriptDensity: "comfortable" as const,
       collapseThinking: false,
       thinkingPreviewLines: 5,
@@ -1132,7 +1129,7 @@ describe("ConversationView", () => {
       state: { ...BASE_SNAPSHOT, activeFile: "docs/readme.md", isActiveTabAttachable: true },
     });
     const settings = {
-      subagentSortOrder: "default" as const,
+      subagentSortOrder: "newestFirst" as const,
       transcriptDensity: "comfortable" as const,
       collapseThinking: true,
       thinkingPreviewLines: 5,

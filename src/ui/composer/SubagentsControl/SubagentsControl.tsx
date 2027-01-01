@@ -50,15 +50,8 @@ function SubagentsPopover({
   const workers = useMemo(() => {
     const children = directSubagents(registry ?? [], scope);
     const visible = showAll ? children : children.filter(isLive);
-    if (
-      sortOrder === "newestFirst" ||
-      sortOrder === "oldestFirst" ||
-      sortOrder === "alphabetical"
-    ) {
-      visible.sort((left, right) => compareSubagents(left, right, sortOrder));
-    }
 
-    return visible;
+    return visible.sort((left, right) => compareSubagents(left, right, sortOrder));
   }, [registry, scope, showAll, sortOrder]);
   const { ref } = usePopover<HTMLDivElement>(onClose);
 
