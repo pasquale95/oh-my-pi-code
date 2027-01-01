@@ -84,8 +84,11 @@ export class StarCardReminder implements Disposable {
    */
   async snooze(): Promise<void> {
     // Another window may still show a card that was already put away for good.
-    const isDone = this.memory.get(STAR_CARD_KEY) === "done";
-    await this.#answer(isDone ? "done" : Date.now() + LATER_WAIT_MS);
+    if (this.memory.get(STAR_CARD_KEY) === "done") {
+      this.#post(false);
+      return;
+    }
+    await this.#answer(Date.now() + LATER_WAIT_MS);
   }
 
   /**

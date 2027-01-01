@@ -11,7 +11,7 @@ import { TranscriptStore } from "../../../session/transcript-store";
 import { HostStore } from "../../state/store";
 import { Transcript } from "./Transcript";
 
-test("the star card shows once due even when tips are off, never mid-read, until dismissed", () => {
+test("the star card shows once due even when tips are off, never mid-read, until answered", () => {
   // Record what the card reports to the host.
   const intents: ConversationIntent[] = [];
   const store = new HostStore((intent) => intents.push(intent));
