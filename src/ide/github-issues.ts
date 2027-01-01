@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import type * as vscode from "vscode";
 import type { IssueCatalog, IssueSummary } from "../protocol/webview-messages";
 import type { VscodeEnv } from "./vscode-env";
@@ -32,10 +33,6 @@ const GITHUB_REMOTE =
 
 const FETCH_TIMEOUT_MS = 10_000;
 
-const NO_REPOSITORY = "No github.com repository in this workspace.";
-const SIGNED_OUT = "Allow GitHub access from the Accounts menu to list issues and pull requests.";
-const FAILED = "Couldn’t load GitHub issues.";
-
 /**
  * Reads `owner/repo` from a github.com remote URL.
  *
@@ -52,7 +49,8 @@ export function parseGitHubRemote(url: string): string | undefined {
  * Loads the open issues and pull requests of the GitHub repository that owns a file, one page at a time.
  *
  * Never opens a sign-in dialog; without access, VS Code shows a sign-in entry in the Accounts menu.
- * A failure before the first page becomes a warning; a later failure ends the list early.
+ * A repository without open entries or access, such as a fork, gives way to origin, then upstream.
+ * A failure before the first entries becomes a warning; a later failure ends the list early.
  *
  * @param env the VS Code facade
  * @param file the active file, used to pick its repository; the first repository otherwise
@@ -64,57 +62,125 @@ export async function* findGitHubIssues(
   file: vscode.Uri | undefined,
   signal: AbortSignal,
 ): AsyncGenerator<IssueCatalog> {
-  // Find the repository, preferring the remote the current branch tracks, then origin, then any GitHub remote.
+  // Order the GitHub remotes: the one the current branch tracks, then origin, then upstream, then the others.
   const repository = await gitRepository(env, file);
   const remotes = repository?.state.remotes ?? [];
   const tracked = repository?.state.HEAD?.upstream?.remote;
-  const rank = (remote: GitRemote) =>
-    remote.name === tracked ? 2 : remote.name === "origin" ? 1 : 0;
-  const ordered = [...remotes].sort((a, b) => rank(b) - rank(a));
-  const repo = ordered
-    .map((remote) => (remote.fetchUrl ? parseGitHubRemote(remote.fetchUrl) : undefined))
-    .find((name) => name !== undefined);
-  if (!repo) {
-    yield { repo: "", issues: [], warning: NO_REPOSITORY };
+  const names = ["upstream", "origin", tracked];
+  const candidates = remotes
+    .flatMap(({ name, fetchUrl }) => {
+      const repo = parseGitHubRemote(fetchUrl ?? "");
+
+      return repo ? [{ repo, rank: names.lastIndexOf(name) }] : [];
+    })
+    .sort((a, b) => b.rank - a.rank);
+  const [first] = candidates;
+  if (!first) {
+    yield {
+      repo: "",
+      issues: [],
+      warning: l10n.t("No github.com repository in this workspace."),
+    };
     return;
   }
+  const preferred = first.repo;
 
-  let next: URLSearchParams | undefined = new URLSearchParams({ page: "1" });
+  // Any other remote can be a stranger's fork, so it counts only when it is the best one there is.
+  // GitHub ignores case in names, so each repository is asked once whatever its spelling.
+  const repos = new Map(
+    candidates
+      .filter((candidate) => candidate === first || candidate.rank >= 0)
+      .map(({ repo }) => [repo.toLowerCase(), repo]),
+  );
+
   let loaded = false;
+  let answered = false;
   try {
     // Without options VS Code shows no dialog, only an Accounts-menu entry to grant this extension access.
     const session = await env.authentication.getSession("github", ["repo"]);
     if (!session) {
-      yield { repo, issues: [], warning: SIGNED_OUT };
+      yield {
+        repo: preferred,
+        issues: [],
+        warning: l10n.t(
+          "Allow GitHub access from the Accounts menu to list issues and pull requests.",
+        ),
+      };
       return;
     }
 
-    // Load every page of open issues; GitHub lists pull requests among them.
-    while (next && !signal.aborted) {
-      // Page URLs are always built here, so the token only ever goes to api.github.com.
-      const url = new URL(`https://api.github.com/repos/${repo}/issues?state=open&per_page=100`);
-      for (const [key, value] of next) {
-        url.searchParams.set(key, value);
+    for (const repo of repos.values()) {
+      // Load every page of open issues; GitHub lists pull requests among them.
+      let next: URLSearchParams | undefined = new URLSearchParams({ page: "1" });
+      while (next && !signal.aborted) {
+        // Page URLs are always built here, so the token only ever goes to api.github.com.
+        const url = new URL(`https://api.github.com/repos/${repo}/issues?state=open&per_page=100`);
+        for (const [key, value] of next) {
+          url.searchParams.set(key, value);
+        }
+        const response = await fetch(url, {
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${session.accessToken}`,
+          },
+          signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
+        });
+        if (await isUnavailable(response)) {
+          break;
+        }
+        if (!response.ok) {
+          throw new Error(`GitHub answered ${response.status}`);
+        }
+        const issues = toIssues(await response.json());
+        answered = true;
+        next = nextPage(response.headers.get("link"));
+
+        // Hold back empty pages until the first entries, so another page or repository can still answer.
+        if (loaded || issues.length > 0) {
+          yield { repo, issues };
+          loaded = true;
+        }
       }
-      const response = await fetch(url, {
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${session.accessToken}`,
-        },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
-      });
-      if (!response.ok) {
-        throw new Error(`GitHub answered ${response.status}`);
+
+      // The list shows one repository, so the first one with entries is the last one asked.
+      if (loaded || signal.aborted) {
+        return;
       }
-      yield { repo, issues: toIssues(await response.json()) };
-      loaded = true;
-      next = nextPage(response.headers.get("link"));
     }
+
+    // One repository that answered is enough to know there is nothing open.
+    yield {
+      repo: preferred,
+      issues: [],
+      warning: answered
+        ? l10n.t("No open issues or pull requests.")
+        : l10n.t("Couldn’t load GitHub issues."),
+    };
   } catch {
-    if (!loaded) {
-      yield { repo, issues: [], warning: FAILED };
+    if (!loaded && !signal.aborted) {
+      yield { repo: preferred, issues: [], warning: l10n.t("Couldn’t load GitHub issues.") };
     }
   }
+}
+
+/**
+ * Tells whether GitHub refused only this repository, so another one can still answer.
+ *
+ * @param response GitHub's answer; the body of a 403 is consumed
+ * @returns true for a deleted, private or forbidden repository; false for a rate limit, which also uses 403
+ */
+async function isUnavailable(response: Response): Promise<boolean> {
+  const { status, headers } = response;
+  if (status !== 403) {
+    return status === 404 || status === 410;
+  }
+
+  // A secondary rate limit can come without either header, and then only its message tells.
+  return (
+    headers.get("x-ratelimit-remaining") !== "0" &&
+    !headers.has("retry-after") &&
+    !/rate limit/i.test(await response.text())
+  );
 }
 
 /**
