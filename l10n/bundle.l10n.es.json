@@ -355,6 +355,7 @@
   "Loading issues and pull requests…": "Cargando los problemas y las solicitudes de incorporación de cambios…",
   "Loading files…": "Cargando los archivos…",
   "Loading sessions…": "Cargando las sesiones…",
+  "No open issues or pull requests.": "No hay problemas ni solicitudes de incorporación de cambios abiertos.",
   "No sessions found.": "No se encontró ninguna sesión.",
   "No sessions match “{0}”": "Ninguna sesión coincide con “{0}”",
   "Current": "Actual",

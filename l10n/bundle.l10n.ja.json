@@ -355,6 +355,7 @@
   "Loading issues and pull requests…": "Issue とプルリクエストを読み込んでいます…",
   "Loading files…": "ファイルを読み込んでいます…",
   "Loading sessions…": "セッションを読み込んでいます…",
+  "No open issues or pull requests.": "オープンな Issue やプルリクエストはありません。",
   "No sessions found.": "セッションが見つかりません。",
   "No sessions match “{0}”": "「{0}」に一致するセッションはありません",
   "Current": "現在",

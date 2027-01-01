@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Pasquale Convertini <pasqualeconvertini95@gmail.com>
 
+import * as l10n from "@vscode/l10n";
 import type * as vscode from "vscode";
 import type { IssueCatalog, IssueSummary } from "../protocol/webview-messages";
 import type { VscodeEnv } from "./vscode-env";
@@ -35,7 +36,6 @@ const FETCH_TIMEOUT_MS = 10_000;
 const NO_REPOSITORY = "No github.com repository in this workspace.";
 const SIGNED_OUT = "Allow GitHub access from the Accounts menu to list issues and pull requests.";
 const FAILED = "Couldn’t load GitHub issues.";
-const NO_ENTRIES = "No open issues or pull requests.";
 
 /**
  * Reads `owner/repo` from a github.com remote URL.
@@ -125,7 +125,7 @@ export async function* findGitHubIssues(
         return;
       }
     }
-    yield { repo: preferred, issues: [], warning: NO_ENTRIES };
+    yield { repo: preferred, issues: [], warning: l10n.t("No open issues or pull requests.") };
   } catch {
     if (!loaded) {
       yield { repo: preferred, issues: [], warning: FAILED };
