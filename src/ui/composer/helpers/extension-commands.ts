@@ -97,6 +97,18 @@ function extensionCommands(): readonly ExtensionCommand[] {
       keepsAttachments: true,
       run: (store) => store.sendIntent({ kind: "runHostCommand", command: "restartCli" }),
     },
+    // omp offers /pause only in its terminal, where a full screen holds the pause; here a second
+    // /pause or the paused banner resumes.
+    {
+      name: "pause",
+      description: l10n.t("Pause all agents, or resume them"),
+      keepsAttachments: true,
+      run: (store) =>
+        store.sendIntent({
+          kind: "setPaused",
+          paused: store.getSnapshot()?.sessionState?.paused !== true,
+        }),
+    },
     // omp offers /hotkeys only in its terminal; the host shows the extension's own shortcuts.
     {
       name: "hotkeys",

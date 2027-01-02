@@ -130,11 +130,12 @@ These commands install and manage plugins. `/reload keep` reloads them without b
 
 ## Help
 
-These commands ask a quick question, recover omp, or show information about it.
+These commands ask a quick question, pause or recover omp, or show information about it.
 
 | Command | What it does |
 | --- | --- |
 | `/btw [question]` | Ask a side question without interrupting the agent. Without a question, list the topics |
+| `/pause` | Pause the main agent, its subagents and its advisors before their next step. Run it again to resume. See [Stop or pause](../guides/chatting.md#stop-or-pause) |
 | `/restart` | Restart omp and reopen the session. Interrupted or queued messages are not sent again |
 | `/hotkeys` | Show the extension's keyboard shortcuts |
 | `/changelog` | Show omp's changelog |

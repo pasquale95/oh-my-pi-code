@@ -79,7 +79,7 @@
   background: var(--omp-ok-fg);
 }
 
-.omp-tab-dot[data-status="running"] {
+.omp-tab-dot:is([data-status="running"], [data-status="paused"]) {
   background: var(--omp-focus-border);
 }
 

@@ -433,7 +433,9 @@ export class ChatInteractions implements vscode.Disposable {
       const isConnected =
         snapshot?.connectionState === "ready" || snapshot?.connectionState === "streaming";
 
-      return status === "needs-you" || (status === "running" && isConnected);
+      return (
+        status === "needs-you" || ((status === "running" || status === "paused") && isConnected)
+      );
     });
     if (needsConfirmation) {
       this.#closing.add(tabId);
@@ -531,6 +533,18 @@ export class ChatInteractions implements vscode.Disposable {
             this.env.window.showErrorMessage(
               l10n.t(
                 "{0}: could not move to that message — {1}",
+                EXTENSION_DISPLAY_NAME,
+                errorMessage(error),
+              ),
+            );
+          }
+          break;
+        case "setPaused":
+          // Nothing changed on screen; say so, unless the connection was replaced meanwhile.
+          if (controller && conversation.runtime.controller === controller) {
+            this.env.window.showErrorMessage(
+              l10n.t(
+                "{0}: could not pause or resume omp — {1}",
                 EXTENSION_DISPLAY_NAME,
                 errorMessage(error),
               ),

@@ -18,6 +18,7 @@ import { useFloatingPanelBounds } from "./app/hooks/use-floating-panel-bounds";
 import { useFocusRestoration } from "./app/hooks/use-focus-restoration";
 import { useRevealFocus } from "./app/hooks/use-reveal-focus";
 import { useViewSlide } from "./app/hooks/use-view-slide";
+import { PausedBanner } from "./app/PausedBanner/PausedBanner";
 import { ProcessExitBanner } from "./app/ProcessExitBanner/ProcessExitBanner";
 import { SubagentRequestBanner } from "./app/SubagentRequestBanner/SubagentRequestBanner";
 import { AskCard } from "./ask/AskCard/AskCard";
@@ -209,6 +210,7 @@ export function ConversationView({
           <RequestList store={store} />
           <ProcessExitBanner store={store} />
           <SubagentRequestBanner store={store} />
+          <PausedBanner store={store} />
           <ExtensionWidgets store={store} placement="aboveEditor" />
           <ActivityRow store={store} />
           <Composer

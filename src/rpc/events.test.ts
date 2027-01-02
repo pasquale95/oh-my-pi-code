@@ -71,6 +71,16 @@ test("a loop frame carries a state the dock can show, or null once the loop ends
   }
 });
 
+test("a pause frame says whether omp is paused", () => {
+  const logger = fakeLogger();
+
+  for (const paused of [true, false]) {
+    expect(decodeOmpEvent({ type: "paused_changed", paused }, logger)).toBeDefined();
+  }
+  expect(decodeOmpEvent({ type: "paused_changed" }, logger)).toBeUndefined();
+  expect(decodeOmpEvent({ type: "paused_changed", paused: "yes" }, logger)).toBeUndefined();
+});
+
 test("a goal frame carries a goal the dock can show, or null without one", () => {
   const logger = fakeLogger();
   const goal = {

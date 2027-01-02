@@ -468,6 +468,11 @@ export class SessionEventRouter {
 
         return;
       }
+      // The user paused the agents, or let them continue.
+      case "paused_changed":
+        this.commands.applyPaused(event.paused);
+
+        return;
       // Subagent lifecycle and progress frames update the worker registry.
       case "subagent_lifecycle":
       case "subagent_progress":

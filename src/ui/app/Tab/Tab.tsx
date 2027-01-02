@@ -18,7 +18,7 @@ import type { ConversationStores } from "../../state/conversation-stores";
 import type { HostStore } from "../../state/store";
 
 // The statuses from most to least urgent; a tab shows the first one any of its panes has.
-const STATUS_PRIORITY: readonly TabStatus[] = ["needs-you", "error", "running", "idle"];
+const STATUS_PRIORITY: readonly TabStatus[] = ["needs-you", "error", "running", "paused", "idle"];
 
 /**
  * Names a status dot for its accessible name and tooltip, in the display language.
@@ -30,6 +30,8 @@ function statusLabel(status: TabStatus): string {
   switch (status) {
     case "running":
       return l10n.t("Running");
+    case "paused":
+      return l10n.t("Paused");
     case "needs-you":
       return l10n.t("Needs your input");
     case "error":

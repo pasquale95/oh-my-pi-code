@@ -27,6 +27,14 @@ test("a turn, a compaction or a connection still coming up is running", () => {
   expect(tabStatus(undefined)).toBe("running");
 });
 
+test("a held turn is paused, unless it needs you or lost its connection", () => {
+  const paused = { isStreaming: true, sessionState: { paused: true } as never };
+  expect(tabStatus(state(paused))).toBe("paused");
+  expect(tabStatus(state({ ...paused, isStreaming: false }))).toBe("idle");
+  expect(tabStatus(state({ ...paused, pendingApprovals: [{}] as never }))).toBe("needs-you");
+  expect(tabStatus(state({ ...paused, connectionState: "dead" }))).toBe("error");
+});
+
 test("an unusable connection is an error", () => {
   expect(tabStatus(state({ connectionState: "dead" }))).toBe("error");
   expect(tabStatus(state({ connectionError: "bad" }))).toBe("error");

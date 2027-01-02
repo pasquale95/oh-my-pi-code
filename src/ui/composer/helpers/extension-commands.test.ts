@@ -3,6 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import { afterEach, expect, test } from "bun:test";
+import { readySnapshot, settledSession } from "../../../../test/fixtures/host-state";
 import { HostStore } from "../../state/store";
 import { runExtensionCommand, withExtensionCommands } from "./extension-commands";
 
@@ -23,6 +24,7 @@ test("adds only the extension commands omp does not list, never twice", () => {
     "new:Start a new session",
     "clear:Clear the conversation and keep the session",
     "restart:Restart omp and reopen this session",
+    "pause:Pause all agents, or resume them",
     "hotkeys:Show the extension's keyboard shortcuts",
     "btw:Ask a side question without interrupting the agent",
   ]);
@@ -54,6 +56,21 @@ test("/clear runs the clearContext host command and keeps the draft's attachment
 
   expect(runExtensionCommand(store, "/clear", [])).toBe("keepAttachments");
   expect(intents).toEqual([{ kind: "runHostCommand", command: "clearContext" }]);
+});
+
+test("/pause asks for the opposite of what omp reports and keeps the draft's attachments", () => {
+  const intents: unknown[] = [];
+  const store = new HostStore((intent) => intents.push(intent));
+
+  for (const paused of [false, true]) {
+    const sessionState = settledSession({ paused });
+    store.handleMessage({ kind: "snapshot", state: readySnapshot({ sessionState }) });
+    expect(runExtensionCommand(store, "/pause", [])).toBe("keepAttachments");
+  }
+  expect(intents).toEqual([
+    { kind: "setPaused", paused: true },
+    { kind: "setPaused", paused: false },
+  ]);
 });
 
 test("a user's own command with the same name leaves the command to omp", () => {

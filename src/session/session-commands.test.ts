@@ -207,6 +207,7 @@ test("an interrupted session keeps its identity but drops every source of work",
     sessionFile: "/s.jsonl",
     isStreaming: true,
     loop: { state: "running" },
+    paused: true,
   } as RpcSessionState);
   deltas.length = 0;
 
@@ -218,6 +219,7 @@ test("an interrupted session keeps its identity but drops every source of work",
     isStreaming: false,
     isSettled: true,
     loop: null,
+    paused: false,
   });
 });
 

@@ -6,6 +6,7 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ### Added
 
+- Type `/pause` to hold the main agent, its subagents and its advisors before their next step, for example to review the changes so far. Nothing is cut off: click **Resume** in the banner above the message box, or type `/pause` again, and the work goes on ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)). Needs omp 19.9.2.
 - A subagent's conversation now slides in from the right when you open it, and back out when you return, so you can see that you went one level deeper. Nothing slides when your system asks for reduced motion ([#93](https://github.com/pasquale95/oh-my-pi-code/issues/93)).
 
 ### Fixed

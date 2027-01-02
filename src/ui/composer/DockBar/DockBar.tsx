@@ -349,7 +349,7 @@ export function DockBar({
           ) : null}
         </div>
 
-        {isStreaming && tps && !subagent ? (
+        {isStreaming && !sessionState?.paused && tps && !subagent ? (
           <span className="omp-rate">{l10n.t("{0} tok/s", tps.toFixed(0))}</span>
         ) : null}
 

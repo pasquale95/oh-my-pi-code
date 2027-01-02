@@ -80,6 +80,8 @@ export class SessionCommands {
   #loopUpdates = 0;
   // The same for goal events.
   #goalUpdates = 0;
+  // The same for pause events.
+  #pauseUpdates = 0;
   // Counts the goals that became active, so a state read from before one cannot settle the session.
   #goalStarts = 0;
   // Whether a request to turn the loop on still waits for omp's answer.
@@ -271,6 +273,8 @@ export class SessionCommands {
       loop: null,
       // omp saves the goal, but nothing works on it until a restart reads it again.
       goal: null,
+      // The pause also ends with the omp process.
+      paused: false,
     };
     this.emit({ kind: "sessionState", value: this.#sessionState });
     this.#setToggle("loop", false);
@@ -284,8 +288,8 @@ export class SessionCommands {
    * request the resulting state explicitly.
    *
    * A response and a later loop event can arrive in one chunk, and the event is
-   * then handled first. omp reports every loop and goal change with an event, so an
-   * event that arrived during the read wins over the loop or goal in the response. A goal
+   * then handled first. omp reports every loop, goal and pause change with an event, so an
+   * event that arrived during the read wins over the same field in the response. A goal
    * that became active meanwhile also keeps the session unsettled.
    *
    * @returns resolves once the fresh state has been emitted
@@ -294,12 +298,16 @@ export class SessionCommands {
     const loopUpdates = this.#loopUpdates;
     const goalUpdates = this.#goalUpdates;
     const goalStarts = this.#goalStarts;
+    const pauseUpdates = this.#pauseUpdates;
     const sessionState = await this.client.send({ type: "get_state" });
     this.apply({
       ...sessionState,
       ...(loopUpdates === this.#loopUpdates ? {} : { loop: this.#sessionState?.loop ?? null }),
       ...(goalUpdates === this.#goalUpdates ? {} : { goal: this.#sessionState?.goal ?? null }),
       ...(goalStarts === this.#goalStarts ? {} : { isSettled: false }),
+      ...(pauseUpdates === this.#pauseUpdates
+        ? {}
+        : { paused: this.#sessionState?.paused ?? false }),
     });
   }
 
@@ -312,6 +320,18 @@ export class SessionCommands {
     if (this.#sessionState) {
       this.#loopUpdates++;
       this.apply({ ...this.#sessionState, loop });
+    }
+  }
+
+  /**
+   * Applies the pause omp reports in an event.
+   *
+   * @param paused whether the user's pause is on
+   */
+  applyPaused(paused: boolean): void {
+    if (this.#sessionState) {
+      this.#pauseUpdates++;
+      this.apply({ ...this.#sessionState, paused });
     }
   }
 
