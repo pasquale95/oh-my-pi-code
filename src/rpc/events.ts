@@ -127,6 +127,8 @@ const EVENT_HANDLING = {
   advisor_cost_changed: null,
   // The advisor handed control back.
   advisor_yielded: null,
+  // An advisor started or stopped reviewing.
+  advisor_reviewing_changed: null,
   // The agent pauses at a turn boundary until the named advisors finish their review.
   advisor_catchup_start: (frame) => isStringArray(frame.advisors),
   // The advisor review pause ended.
@@ -151,6 +153,8 @@ const EVENT_HANDLING = {
     frame.state === undefined ? frame.goal === null : isGoalState(frame.state),
   // The /loop state changed, or the loop ended.
   loop_updated: (frame) => frame.loop === null || isLoopState(frame.loop),
+  // The user paused the agents, or let them continue.
+  paused_changed: null,
   // The todo list changed outside the todo tool.
   todo_updated: (frame) => parseTodoPhases(frame) !== undefined,
   // The queue of steering and follow-up messages changed; the subagent view shows a subagent's queue.

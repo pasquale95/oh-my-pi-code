@@ -53,7 +53,7 @@ function adapterFor(
     args: [join(dir, "fake-omp.sh"), "entry.js"],
     cwd: dir,
     env: { DIR: dir, PORT: String(server.port), TOKEN: "good", ...env },
-    version: "19.9.0",
+    version: "19.9.2",
   };
   const locator: CliLocatorPort = { locate: async () => locate(spec) };
   const logger: LoggerPort = {

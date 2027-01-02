@@ -291,7 +291,12 @@ describe("DockBar", () => {
         ...PLAIN_SESSION,
         advisorEnabled: true,
         advisors: [
-          { name: "default", status: "running", model: { provider: "openai", id: "gpt-5.6" } },
+          {
+            name: "default",
+            status: "running",
+            reviewing: false,
+            model: { provider: "openai", id: "gpt-5.6" },
+          },
         ],
       },
       store,
@@ -324,6 +329,7 @@ describe("DockBar", () => {
           {
             name: "default",
             status: "quota_exhausted",
+            reviewing: false,
             model: { provider: "openai", id: "gpt-5.6" },
           },
         ],
@@ -351,9 +357,14 @@ describe("DockBar", () => {
         ...PLAIN_SESSION,
         advisorEnabled: true,
         advisors: [
-          { name: "security", status: "no_model" },
-          { name: "style", status: "paused" },
-          { name: "perf", status: "error", model: { provider: "openai", id: "gpt-5.6-fast" } },
+          { name: "security", status: "no_model", reviewing: false },
+          { name: "style", status: "paused", reviewing: false },
+          {
+            name: "perf",
+            status: "error",
+            reviewing: false,
+            model: { provider: "openai", id: "gpt-5.6-fast" },
+          },
         ],
       },
       store,
@@ -385,7 +396,12 @@ describe("DockBar", () => {
         ...PLAIN_SESSION,
         advisorEnabled: false,
         advisors: [
-          { name: "default", status: "running", model: { provider: "openai", id: "gpt-5.6" } },
+          {
+            name: "default",
+            status: "running",
+            reviewing: false,
+            model: { provider: "openai", id: "gpt-5.6" },
+          },
         ],
       },
       store,

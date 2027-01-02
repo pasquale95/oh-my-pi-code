@@ -67,6 +67,7 @@ export function settledSession(overrides: Partial<RpcSessionState> = {}): RpcSes
     compactionBoundaries: null,
     goal: null,
     loop: null,
+    paused: false,
     tokensPerSecond: null,
     messageCount: 0,
     queuedMessageCount: 0,
