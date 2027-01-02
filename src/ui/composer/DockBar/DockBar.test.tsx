@@ -1218,10 +1218,14 @@ test("the subagents button lists live workers and follows their lifecycle, not t
   fireEvent.click(dialog.getByRole("radio", { name: "All" }));
   expect(dialog.getByText("Done")).toBeTruthy();
 
-  // Clicking a row opens that subagent and closes the popover.
+  // Clicking a row opens that subagent, and the popover closes once its conversation shows.
   fireEvent.click(dialog.getByRole("button", { name: /Explore/ }));
   expect(intents).toContainEqual({ kind: "openSubagent", id: "Explore", path: [], revision: 0 });
-  expect(view.queryByRole("dialog", { name: "Subagents" })).toBeNull();
+  expect(view.queryByRole("dialog", { name: "Subagents" })).not.toBeNull();
+  for (const value of [subagentView(["Explore"]), undefined]) {
+    act(() => store.handleMessage({ kind: "delta", delta: { kind: "subagentView", value } }));
+    expect(view.queryByRole("dialog", { name: "Subagents" })).toBeNull();
+  }
 
   // When every worker finishes, the button stays as a bare icon whose popover opens on every worker.
   workers({ ...explore, status: "completed" } as never, done);

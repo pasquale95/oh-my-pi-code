@@ -17,6 +17,7 @@ import { Header } from "./app/Header/Header";
 import { useFloatingPanelBounds } from "./app/hooks/use-floating-panel-bounds";
 import { useFocusRestoration } from "./app/hooks/use-focus-restoration";
 import { useRevealFocus } from "./app/hooks/use-reveal-focus";
+import { useViewSlide } from "./app/hooks/use-view-slide";
 import { ProcessExitBanner } from "./app/ProcessExitBanner/ProcessExitBanner";
 import { SubagentRequestBanner } from "./app/SubagentRequestBanner/SubagentRequestBanner";
 import { AskCard } from "./ask/AskCard/AskCard";
@@ -155,6 +156,7 @@ export function ConversationView({
   const appRoot = useRef<HTMLDivElement>(null);
   useRevealFocus(store, appRoot);
   useFloatingPanelBounds(appRoot, sessionId !== undefined);
+  useViewSlide(store, appRoot);
 
   // One stable object, so transcript blocks rerender only when a preview preference changes.
   const {

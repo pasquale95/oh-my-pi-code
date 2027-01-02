@@ -673,7 +673,48 @@ test("a refused open with no load running shows the view on screen again", async
   expect(deltas).toEqual([{ kind: "subagentView", value: undefined }]);
 });
 
-test("a banner click from a view the host has left does not close the newer view", async () => {
+test("back while a nested view loads leaves the view on screen and cancels the load", async () => {
+  // A and its nested worker A.B are on screen, and A.B.C is still loading.
+  await writeTranscript(join(folder, "session", "A.jsonl"), [assignment]);
+  const { viewer, hold } = harness([
+    { id: "A", index: 0, agent: "scout", status: "running" },
+    { id: "A.B", index: 0, agent: "scout", status: "running" },
+    { id: "A.B.C", index: 0, agent: "scout", status: "running" },
+  ]);
+  await viewer.open("A", [], 0);
+  await viewer.open("A.B", ["A"], 0);
+  const release = hold();
+  const opening = viewer.open("A.B.C", ["A", "A.B"], 0);
+
+  // Back was pressed on A.B, so it returns to A and A.B.C never shows.
+  const closing = viewer.close(false, ["A", "A.B"], 0);
+  release();
+  await Promise.all([opening, closing]);
+  expect(viewer.snapshot()).toMatchObject({ path: ["A"], entries: [{ id: "e1" }] });
+
+  // Back from A while A.B loads again returns to the main chat.
+  const reopening = viewer.open("A.B", ["A"], 0);
+  await viewer.close(false, ["A"], 0);
+  await reopening;
+  expect(viewer.snapshot()).toBeUndefined();
+});
+
+test("a back from a view that is no longer on screen does not close the newer one", async () => {
+  // A's nested worker A.B has replaced A on screen.
+  await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);
+  const { viewer } = harness([
+    { id: "Explore", index: 0, agent: "scout", status: "completed" },
+    { id: "Explore.Deep", index: 0, agent: "scout", status: "completed" },
+  ]);
+  await viewer.open("Explore", [], 0);
+  await viewer.open("Explore.Deep", ["Explore"], 0);
+
+  // The click was made while the webview still showed A.
+  await viewer.close(true, ["Explore"], 0);
+  expect(viewer.snapshot()?.path).toEqual(["Explore", "Explore.Deep"]);
+});
+
+test("Go to main chat while a nested view loads returns to the main chat", async () => {
   // A is on screen and its nested worker A.B is still loading.
   await writeTranscript(join(folder, "session", "Explore.jsonl"), [assignment]);
   const { viewer, hold } = harness([
@@ -684,13 +725,11 @@ test("a banner click from a view the host has left does not close the newer view
   const release = hold();
   const opening = viewer.open("Explore.Deep", ["Explore"], 0);
 
-  // "Go to main chat" was pressed while the webview still showed A.
+  // The button was pressed while the webview still showed A.
   await viewer.close(true, ["Explore"], 0);
   release();
   await opening;
-
-  // The stale click was dropped, so A.B is on screen.
-  expect(viewer.snapshot()?.path).toEqual(["Explore", "Explore.Deep"]);
+  expect(viewer.snapshot()).toBeUndefined();
 });
 
 test("a reload while a nested view loads shows the parent with its own transcript and queue", async () => {

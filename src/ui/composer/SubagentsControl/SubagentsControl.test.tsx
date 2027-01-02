@@ -99,8 +99,9 @@ test("clicking a reordered row opens that worker's transcript", () => {
   const name = dialog.querySelector<HTMLElement>('[data-subagent-id="Alpha"] .omp-subagent-name')!;
   fireEvent.click(name);
 
+  // The list stays in place until the subagent's view is ready to slide over it.
   expect(intents).toEqual([{ kind: "openSubagent", id: "Alpha", path: [], revision: 12 }]);
-  expect(view.queryByRole("dialog", { name: "Subagents" })).toBeNull();
+  expect(view.getByRole("dialog", { name: "Subagents" })).toBe(dialog);
 });
 
 test("Active and All filtering and inline Task card order stay independent of sorting", () => {
