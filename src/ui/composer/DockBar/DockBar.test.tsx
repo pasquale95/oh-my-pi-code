@@ -1705,3 +1705,24 @@ test("extension statuses sit between the controls while they fit and move below 
     }
   }
 });
+
+test("the token rate shows during a turn, but not while omp is paused", () => {
+  // The turn stays open during a pause, so omp keeps reporting the rate of the last reply.
+  const store = new HostStore();
+  const dock = (paused: boolean) => (
+    <DockBar
+      sessionState={settledSession({ isStreaming: true, tokensPerSecond: 42, paused })}
+      isStreaming
+      canSend={false}
+      onSend={() => {}}
+      store={store}
+    />
+  );
+
+  const view = render(dock(false));
+  expect(screen.queryByText("42 tok/s")).not.toBeNull();
+  view.rerender(dock(true));
+  expect(screen.queryByText("42 tok/s")).toBeNull();
+  view.rerender(dock(false));
+  expect(screen.queryByText("42 tok/s")).not.toBeNull();
+});
