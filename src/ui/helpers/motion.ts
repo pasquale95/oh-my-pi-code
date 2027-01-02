@@ -14,10 +14,6 @@ const EASE_CLOSE = "ease-in";
 // Lists that can grow very long. Their rows out of sight are not worth copying.
 const LONG_LISTS = ".omp-transcript-content, .omp-turn-flow";
 
-// The view whose conversation is being replaced in the current update. Its open popups are already
-// part of the still copy of that conversation.
-let replacedView: HTMLElement | undefined;
-
 /** A copied element and how far to scroll it once it is in the page. */
 interface ScrolledCopy {
   readonly element: Element;
@@ -44,7 +40,7 @@ export function prefersReducedMotion(): boolean {
  */
 export function slideOut(popup: HTMLElement): void {
   const place = popup.parentElement;
-  if (!place || prefersReducedMotion() || replacedView?.contains(popup)) {
+  if (!place || prefersReducedMotion() || popup.closest("[data-replacing]")) {
     return;
   }
 
@@ -118,11 +114,11 @@ function copyShown(element: Element, bounds: DOMRect, scrolled: ScrolledCopy[]):
       copy.append(child.cloneNode(true));
       continue;
     }
-    const { top, bottom, height } = child.getBoundingClientRect();
-    if (isList && (bottom < bounds.top || top > bounds.bottom)) {
+    const rect = isList ? child.getBoundingClientRect() : undefined;
+    if (rect && (rect.bottom < bounds.top || rect.top > bounds.bottom)) {
       // The styles hide an empty turn, so the box needs a child to keep its height.
       const box = child.cloneNode(false) as HTMLElement;
-      box.style.height = `${height}px`;
+      box.style.height = `${rect.height}px`;
       box.append(document.createElement("div"));
       copy.append(box);
     } else {
@@ -178,10 +174,13 @@ export function slideView(view: HTMLElement, direction: "open" | "back"): void {
 
   const isOpening = direction === "open";
   if (isOpening) {
-    // Opening again during the way back continues from where the leaving view is.
-    const leaving = pane.querySelector(":scope > .omp-view-copy[data-leaving]");
-    const start = leaving ? currentTranslate(leaving) : "100% 0";
-    leaving?.remove();
+    // Opening again during the way back continues from where the view left last is. That copy is
+    // the first one; older ones are further out, and would otherwise pass over the new view.
+    const leaving = [...pane.querySelectorAll(":scope > .omp-view-copy[data-leaving]")];
+    const start = leaving[0] ? currentTranslate(leaving[0]) : "100% 0";
+    for (const old of leaving) {
+      old.remove();
+    }
     pane.append(copy);
     view.animate([{ translate: start }, { translate: "0 0" }], {
       duration: MOTION_MS,
@@ -198,9 +197,10 @@ export function slideView(view: HTMLElement, direction: "open" | "back"): void {
     fill: "forwards",
   });
 
-  // React replaces the conversation before the next task runs.
-  replacedView = view;
-  setTimeout(() => (replacedView = undefined));
+  // React replaces the conversation before the next task runs. The popups that go away with it are
+  // already part of the copy, so the mark tells them not to slide out on their own.
+  view.setAttribute("data-replacing", "");
+  setTimeout(() => view.removeAttribute("data-replacing"));
 
   // Only an element in the page can scroll.
   for (const { element, top } of scrolled) {

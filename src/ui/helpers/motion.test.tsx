@@ -157,6 +157,70 @@ test("a deeper view slides in over a still copy, and going back slides the copy 
   restore();
 });
 
+test("a slide that is interrupted goes on from where the views are", () => {
+  // The view is still on its way in when the user goes back.
+  const { pane, view, motions, restore } = viewInPane();
+  slideView(view, "open");
+  view.style.translate = "40% 0";
+  motions.length = 0;
+  slideView(view, "back");
+  expect(motions).toEqual([["copy", "40% 0", "100% 0"]]);
+
+  // The user opens the subagent again while that view is on its way out.
+  view.style.translate = "";
+  pane.querySelector<HTMLElement>("[data-leaving]")!.style.translate = "70% 0";
+  motions.length = 0;
+  slideView(view, "open");
+  expect(motions).toEqual([
+    ["view", "70% 0", "0 0"],
+    ["copy", "0 0", "0 0"],
+  ]);
+  restore();
+});
+
+test("opening after two quick backs leaves no older view on top", () => {
+  // Two levels are on their way out, the one left last behind the other.
+  const { pane, view, motions, restore } = viewInPane();
+  const leaving = () => [...pane.querySelectorAll<HTMLElement>("[data-leaving]")];
+  slideView(view, "back");
+  leaving()[0]!.style.translate = "60% 0";
+  slideView(view, "back");
+  leaving()[0]!.style.translate = "10% 0";
+  expect(leaving().map((copy) => copy.style.translate)).toEqual(["10% 0", "60% 0"]);
+
+  // The new view starts from the one left last, and both copies go.
+  motions.length = 0;
+  slideView(view, "open");
+  expect(motions[0]).toEqual(["view", "10% 0", "0 0"]);
+  expect(leaving()).toEqual([]);
+  restore();
+});
+
+test("the copy of a long conversation keeps its scroll and only the turns in sight", () => {
+  // Three turns of 100px in a view of 100px, scrolled to the second one.
+  const { pane, view, restore } = viewInPane();
+  view.innerHTML = `<div class="scroller"><div class="omp-transcript-content">
+    <div class="omp-turn">First</div><div class="omp-turn">Second</div><div class="omp-turn">Third</div>
+  </div></div>`;
+  view.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+  view.querySelectorAll(".omp-turn").forEach((turn, index) => {
+    turn.getBoundingClientRect = () => new DOMRect(0, (index - 1) * 110, 100, 100);
+  });
+  view.querySelector(".scroller")!.scrollTop = 110;
+  slideView(view, "open");
+
+  // The turns out of sight are empty boxes of the same height, so the scroll position still fits.
+  const copy = pane.lastElementChild!;
+  const turns = [...copy.querySelectorAll<HTMLElement>(".omp-turn")];
+  expect(turns.map((turn) => [turn.textContent, turn.style.height])).toEqual([
+    ["", "100px"],
+    ["Second", ""],
+    ["", "100px"],
+  ]);
+  expect(copy.querySelector(".scroller")?.scrollTop).toBe(110);
+  restore();
+});
+
 test("under reduced motion another view shows without a copy", () => {
   // The system asks for reduced motion.
   const { pane, view, motions, restore } = viewInPane();
