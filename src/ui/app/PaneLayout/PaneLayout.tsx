@@ -164,7 +164,9 @@ export function PaneLayout({
             conversationId={conversationId}
             rect={rect}
             focusedId={tab.focusedConversationId}
-            canClose={canClose}
+            // Removing the clicked close button mid-update would settle the new widths before the
+            // motion starts, so a pane keeps it on its way out.
+            canClose={canClose || isClosing}
             slidesFrom={isOpening ? side : undefined}
             slidesTo={isClosing ? side : undefined}
           />

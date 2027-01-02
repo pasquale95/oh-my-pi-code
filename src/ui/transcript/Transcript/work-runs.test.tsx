@@ -443,6 +443,9 @@ test("a wait for several jobs lists each with its state", () => {
     [true, "running"],
     [false, "aborted"],
   ]);
+
+  // Jobs never say what they are doing, so no row keeps an empty line for it.
+  expect(container.querySelector(".omp-subagent-activity")).toBeNull();
 });
 
 test("a card that holds keyboard focus folds only after focus leaves it", () => {

@@ -42,6 +42,39 @@
   z-index: 1;
 }
 
+/* While a subagent's view slides in or out, a still copy of the conversation being left lies under
+   the view, or over it on the way out. They stack inside their pane only. */
+.omp-pane:has(> .omp-view-copy) {
+  isolation: isolate;
+}
+
+.omp-pane:has(> .omp-view-copy) > .omp-app {
+  background: var(--omp-bg);
+}
+
+.omp-app:not(.omp-view-copy):has(~ .omp-view-copy) {
+  z-index: 1;
+}
+
+.omp-view-copy {
+  position: absolute;
+  inset: 0;
+}
+
+.omp-view-copy[data-leaving] {
+  z-index: 2;
+}
+
+/* An open popup is copied where it is, instead of sliding in again. */
+.omp-view-copy :is(.omp-palette, .omp-hover-card, .omp-popover) {
+  transition: none;
+}
+
+/* A skipped turn would take its guessed height again and move the copy's scroll position. */
+.omp-view-copy .omp-transcript-content > .omp-turn:not(:last-child) {
+  content-visibility: visible;
+}
+
 /* A new pane starts just past the edge it opens on. */
 @starting-style {
   .omp-pane[data-slides-from="right"] {

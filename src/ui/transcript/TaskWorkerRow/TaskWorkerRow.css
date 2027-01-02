@@ -5,9 +5,7 @@
 
 .omp-subagent {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--omp-s2);
+  flex-direction: column;
   width: 100%;
   min-width: 0;
   padding: var(--omp-s1);
@@ -32,6 +30,19 @@ button.omp-subagent:focus-visible {
   outline-offset: -1px;
 }
 
+.omp-subagent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--omp-s2);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* A subagent's line is as tall as its chips from the start, because they can arrive late. */
+.omp-subagent:has(> .omp-subagent-activity) > .omp-subagent-head {
+  min-height: 24px;
+}
+
 .omp-subagent-name {
   min-width: 0;
   overflow: hidden;
@@ -50,15 +61,26 @@ button.omp-subagent :is(.omp-agent-chip, .omp-fixed-pill, .omp-fixed-effort) {
   cursor: pointer;
 }
 
-/* The model card takes the status label's old place at the right end of the name line. */
-.omp-subagent > .omp-control-group {
+/* The model card sits at the right end of the name line and takes only the room the name leaves,
+   down to its mark and a few letters. */
+.omp-subagent-head > .omp-control-group {
+  flex: 1 1 0;
+  min-width: 64px;
+  max-width: max-content;
   margin-left: auto;
 }
 
-/* The running activity sits on its own muted line, aligned with the name. */
+/* A narrow row keeps the model and drops who serves it. */
+@container (max-width: 340px) {
+  .omp-subagent-head :is(.omp-provider, .omp-pill-divider) {
+    display: none;
+  }
+}
+
+/* The activity sits on its own muted line, aligned with the name. */
 .omp-subagent-activity {
-  flex-basis: 100%;
   min-width: 0;
+  line-height: 1.5;
   padding-left: calc(16px + var(--omp-s2));
   overflow: hidden;
   text-overflow: ellipsis;

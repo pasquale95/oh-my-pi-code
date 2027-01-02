@@ -15,7 +15,7 @@ export function WaitedJobs({ jobs }: { jobs: readonly WaitedJob[] }): ReactNode 
   return (
     <div className="omp-waited-jobs omp-subagents">
       {jobs.map((job) => (
-        <TaskWorkerRow key={job.id} name={job.name} state={job.status} />
+        <TaskWorkerRow key={job.id} name={job.name} state={job.status} isJob />
       ))}
     </div>
   );

@@ -343,20 +343,35 @@ export class SubagentViewer {
    * @returns resolves once the level now on screen is shown
    */
   async close(all: boolean, path: unknown, revision: unknown): Promise<void> {
-    // A back from a view or conversation the host has left would leave the wrong level.
-    if (this.#levels.length === 0 || !this.isShowing(path) || revision !== this.#revision) {
+    // Back leaves the view on screen, also while another level loads. One from a view or
+    // conversation that is no longer on screen would leave the wrong level.
+    const shown = this.#shownPath;
+    if (
+      shown.length === 0 ||
+      !Array.isArray(path) ||
+      path.length !== shown.length ||
+      !path.every((id, index) => id === shown[index]) ||
+      revision !== this.#revision
+    ) {
       this.#confirm();
 
       return;
     }
-    if (all || this.#levels.length === 1) {
+    const depth = all ? 0 : shown.length - 1;
+    if (depth === 0) {
       await this.reset();
 
       return;
     }
 
-    // The parent level is read again, because it kept running while it was hidden.
-    this.#levels.pop();
+    // The second click of a double click finds its parent level already loading.
+    if (this.#levels.length === depth) {
+      return;
+    }
+
+    // Drop the level on screen and any that loads below it. The parent level is read again,
+    // because it kept running while it was hidden.
+    this.#levels.length = depth;
     await this.#load();
   }
 
