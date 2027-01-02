@@ -29,6 +29,9 @@ import { applyDelta } from "./snapshot-reducer";
 
 export type { MentionCatalogRequest } from "./host-requests";
 
+/** Whether the user went deeper into a subagent, or back. */
+type NavigationDirection = "open" | "back";
+
 // Shared empty lists, so a projected view keeps stable references between updates.
 const NO_IDS: readonly string[] = [];
 const NO_QUEUE: HostSnapshot["pendingQueue"] = [];
@@ -118,6 +121,10 @@ export class HostStore {
   private modelCatalogRequest: Promise<unknown> | undefined;
   // True from asking the host to open or leave a subagent until the host shows the result.
   private navigating = false;
+  // Conversation revision in which the user last asked to open or leave a subagent.
+  private navigationRevision = 0;
+  // Subscribers told that the view the user asked for is about to show.
+  private readonly navigationListeners = new Set<(direction: NavigationDirection) => void>();
 
   /**
    * Creates a store with an outbound host message sink.
@@ -192,6 +199,19 @@ export class HostStore {
     }
 
     return () => this.contextChipListeners.delete(listener);
+  }
+
+  /**
+   * Subscribes to the moment the conversation the user asked for is ready but the one being left
+   * is still on screen. A view that changes for any other reason is not reported.
+   *
+   * @param listener the callback to notify
+   * @returns a function that removes the listener
+   */
+  onNavigate(listener: (direction: NavigationDirection) => void): () => void {
+    this.navigationListeners.add(listener);
+
+    return () => this.navigationListeners.delete(listener);
   }
 
   /**
@@ -362,6 +382,7 @@ export class HostStore {
         // Opening, leaving or reloading a subagent replaces the transcript on screen.
         if (message.delta.kind === "subagentView") {
           this.transcriptRevision++;
+          this.announceNavigation(previous, next);
           this.navigating = false;
         }
         this.snapshot = next;
@@ -371,6 +392,28 @@ export class HostStore {
       default:
         // Unknown messages must not interrupt the view or expose their contents.
         console.warn("Ignoring unknown host message kind");
+    }
+  }
+
+  /**
+   * Tells subscribers about a view the user asked for, before it is drawn. A refused request keeps
+   * its level and a changed session closes the view by itself, so neither counts.
+   *
+   * @param previous the snapshot on screen
+   * @param next the snapshot about to show
+   */
+  private announceNavigation(previous: HostSnapshot, next: HostSnapshot): void {
+    const from = previous.subagentView?.path.length ?? 0;
+    const to = next.subagentView?.path.length ?? 0;
+    if (
+      !this.navigating ||
+      from === to ||
+      this.navigationRevision !== this.conversationRevision()
+    ) {
+      return;
+    }
+    for (const listener of this.navigationListeners) {
+      listener(to > from ? "open" : "back");
     }
   }
 
@@ -408,6 +451,7 @@ export class HostStore {
     const navigates = intent.kind === "openSubagent" || intent.kind === "closeSubagent";
     if (navigates) {
       this.navigating = true;
+      this.navigationRevision = this.conversationRevision();
     }
     if (prepared.changed || sent || navigates) {
       this.publish();

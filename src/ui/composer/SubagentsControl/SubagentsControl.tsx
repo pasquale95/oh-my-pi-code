@@ -22,7 +22,7 @@ import { directSubagents, isLive } from "../helpers/direct-subagents";
  * @param scope the subagent whose direct children are listed, or undefined for the main chat's workers
  * @param sortOrder the display order for both filters
  * @param count how many workers are live, shown beside the title
- * @param onClose called on Escape, a click outside, or after a row opens its subagent
+ * @param onClose called on Escape or a click outside
  * @returns the workers popover
  */
 function SubagentsPopover({
@@ -55,7 +55,8 @@ function SubagentsPopover({
   }, [registry, scope, showAll, sortOrder]);
   const { ref } = usePopover<HTMLDivElement>(onClose);
 
-  // Each row names the subagent it opens; one listener serves every row.
+  // Each row names the subagent it opens; one listener serves every row. The popover stays until
+  // the dock shows the other conversation, so the subagent's view slides over it.
   const onClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
       const id = (event.target as Element).closest<HTMLElement>("[data-subagent-id]")?.dataset
@@ -67,10 +68,9 @@ function SubagentsPopover({
           path: store.viewPath(),
           revision: store.conversationRevision(),
         });
-        onClose();
       }
     },
-    [store, onClose],
+    [store],
   );
 
   return (
@@ -127,7 +127,7 @@ function SubagentsPopover({
  * @param count how many workers are live
  * @param isOpen whether the dock's shared popover state selects the workers
  * @param onToggle toggles the workers while closing any other dock popover
- * @param onClose dismisses the workers on Escape, a click outside, or opening one
+ * @param onClose dismisses the workers on Escape or a click outside
  * @returns the workers button and, while open, its popover without a layout wrapper
  */
 export function SubagentsControl({

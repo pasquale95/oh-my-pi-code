@@ -33,12 +33,40 @@ test("a registered worker row opens its subagent and shows its running activity"
   expect(row.getAttribute("data-subagent-id")).toBe("ContractScout-2");
   expect(row.textContent).toContain("read");
 
-  // Once finished, the activity line goes away and the row keeps its identity.
+  // Once finished, the run's outcome replaces the activity and the row keeps its identity.
   view.rerender(
     <TaskCard args={args} status="Completed" subagents={[{ ...worker, status: "completed" }]} />,
   );
   expect(view.getByRole("button", { name: /ContractScout/ })).toBe(row);
   expect(row.textContent).not.toContain("read");
+});
+
+test("a row's second line always has content, from launch to finish", () => {
+  // Before the CLI reports the worker, and while it is silent, the line shows running dots.
+  const view = render(<TaskCard args={args} status="running" subagents={[]} />);
+  const line = () => view.container.querySelector(".omp-subagent-activity");
+  expect(line()?.querySelector(".omp-running-dots")).not.toBeNull();
+  const show = (change: Partial<SubagentSnapshot>) =>
+    view.rerender(<TaskCard args={args} status="running" subagents={[{ ...worker, ...change }]} />);
+  show({ currentTool: undefined });
+  expect(line()?.querySelector(".omp-running-dots")).not.toBeNull();
+
+  // Activity replaces the dots.
+  show({});
+  expect(line()?.textContent).toBe("read");
+  expect(line()?.querySelector(".omp-running-dots")).toBeNull();
+
+  // A finished worker says how it ended, with its run time when omp reported one.
+  show({ status: "completed", durationMs: 92_000 });
+  expect(line()?.textContent).toBe("Completed · 1m32s");
+  show({ status: "failed", durationMs: 5_000 });
+  expect(line()?.textContent).toBe("Failed · 5s");
+  show({ status: "aborted", durationMs: 0 });
+  expect(line()?.textContent).toBe("Aborted");
+
+  // A launch that ended without ever reporting its worker keeps the line too.
+  view.rerender(<TaskCard args={args} status="completed" subagents={[]} />);
+  expect(line()?.textContent).toBe("Status unavailable");
 });
 
 test("a worker without a registry id cannot be opened", () => {

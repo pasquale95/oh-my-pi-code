@@ -785,6 +785,47 @@ test("subagent deltas extend the open view and are dropped once it closes", () =
   expect(store.getSnapshot()?.entries).toEqual(BASE_SNAPSHOT.entries);
 });
 
+test("only a view change the user asked for is announced, before it shows", () => {
+  // Record each announcement with the path still on screen.
+  const store = storeWithBaseSnapshot();
+  const seen: unknown[] = [];
+  store.onNavigate((direction) => seen.push([direction, store.viewPath()]));
+  const show = (...path: string[]) =>
+    store.handleMessage({
+      kind: "delta",
+      delta: {
+        kind: "subagentView",
+        value: path.length
+          ? { path, available: true, entries: [], activeTools: [], senders: {} }
+          : undefined,
+      },
+    });
+  const open = () => store.sendIntent({ kind: "openSubagent", id: "A", path: [], revision: 0 });
+  const back = () => store.sendIntent({ kind: "closeSubagent", path: ["A"], revision: 0 });
+
+  // Opening, its later reload, and going back.
+  open();
+  show("A");
+  show("A");
+  back();
+  show();
+  expect(seen).toEqual([
+    ["open", []],
+    ["back", ["A"]],
+  ]);
+
+  // A refused open, a view the host changes by itself, and a session change while a back waits.
+  open();
+  show();
+  show("A");
+  show();
+  show("A");
+  back();
+  store.handleMessage({ kind: "delta", delta: { kind: "conversationRevision", value: 1 } });
+  show();
+  expect(seen).toHaveLength(2);
+});
+
 test("a subagent view does not show the main run's advisor review pause", () => {
   // The main run is paused for advisor review while a subagent view is open.
   const store = new HostStore();

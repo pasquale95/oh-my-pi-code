@@ -156,8 +156,10 @@ test("splitting and collapsing a tab keeps each surviving conversation mounted w
   rerender(<ChatShell layout={oneTab(leaf("b"), "b")} stores={stores} />);
   const closing = container.querySelector<HTMLElement>(".omp-pane")!;
 
-  // The closed pane is still there, inert and heading left.
-  expect(screen.queryByRole("button", { name: "Close pane" })).toBeNull();
+  // The closed pane is still there, inert and heading left. It keeps its close button, whose
+  // removal would skip the slide, but the last pane does not offer to close.
+  const closeButtons = screen.getAllByLabelText("Close pane");
+  expect(closeButtons.map((button) => button.closest(".omp-pane"))).toEqual([closing]);
   expect([apps().length, closing.dataset.slidesTo, closing.hasAttribute("inert")]).toEqual([
     2,
     "left",

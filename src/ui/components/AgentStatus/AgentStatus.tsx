@@ -16,12 +16,12 @@ export const AGENT_STATUS = {
 } as const;
 
 /**
- * Names a lifecycle state for the glyph's accessible label.
+ * Names a lifecycle state for the glyph's accessible label and a finished row's text.
  *
  * @param status the CLI lifecycle state, or unavailable before it is known
  * @returns the translated status label
  */
-function agentStatusLabel(status: keyof typeof AGENT_STATUS): string {
+export function agentStatusLabel(status: keyof typeof AGENT_STATUS): string {
   switch (status) {
     case "pending":
       return l10n.t("Pending");
