@@ -599,6 +599,11 @@ export type ConversationIntent =
       kind: "enableLoop";
     }
   | {
+      // Pauses every agent of the conversation at its next step, or lets them continue.
+      kind: "setPaused";
+      paused: boolean;
+    }
+  | {
       // Acts on the session's goal; a new goal starts through a `/goal` prompt instead.
       kind: "goal";
       // `continue` runs another turn of a goal that waits; the others change its state.

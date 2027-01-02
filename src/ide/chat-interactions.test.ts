@@ -135,7 +135,7 @@ function setup(post?: (message: ConversationMessage) => void) {
       isStreaming: busy,
       pendingApprovals: [],
       pendingGenericRequests: [],
-      sessionState: { sessionId, thinkingLevels },
+      sessionState: { sessionId, thinkingLevels, paused },
     }),
     getAvailableModels: async () => [{ name: "Example", provider: "provider", id: "model" }],
     setModel: async (provider: string, model: string) => {
@@ -147,6 +147,7 @@ function setup(post?: (message: ConversationMessage) => void) {
   });
   const received: ConversationIntent[] = [];
   let starts = 0;
+  let paused = false;
   const extraWorkspaces = new Map<string, { workingFolder: string }>();
   const runtime = {
     controller: controller("first") as Record<string, unknown> | undefined,
@@ -216,6 +217,9 @@ function setup(post?: (message: ConversationMessage) => void) {
     messages,
     messageTargets,
     prompts,
+    setPaused: (value: boolean) => {
+      paused = value;
+    },
     setBusy: (value: boolean) => {
       busy = value;
     },
@@ -593,6 +597,34 @@ test.each([false, true])(
   },
 );
 
+test.each([false, true])(
+  "a pause omp refuses tells the user why, unless its connection was replaced (%p)",
+  async (isReplaced) => {
+    // An omp without the command refuses it, and its connection may be replaced meanwhile.
+    const state = setup();
+    state.runtime.handleIntent = async () => {
+      if (isReplaced) {
+        state.runtime.controller = undefined;
+      }
+      throw new Error("Unknown command: set_paused");
+    };
+
+    // Let the detached request settle.
+    state.emitFor(state.first.id, { kind: "setPaused", paused: true });
+    const { promise, resolve } = Promise.withResolvers<void>();
+    setImmediate(resolve);
+    await promise;
+
+    // Only the reason of the current connection is worth a message.
+    expect(state.popups).toEqual(
+      isReplaced
+        ? []
+        : ["Oh My Pi Code: could not pause or resume omp — Unknown command: set_paused"],
+    );
+    state.interactions.dispose();
+  },
+);
+
 test("path validation answers from the editor without a connected CLI", async () => {
   // Drop the controller and the runtime route to prove neither is needed.
   const store = new HostStore();
@@ -892,6 +924,18 @@ test("closing a working tab asks first, and cancelling keeps it", async () => {
   state.setBusy(false);
   await state.handlers.get("omp.closeTab")!();
   expect(state.prompts).toHaveLength(2);
+  state.interactions.dispose();
+});
+
+test("closing a tab with a paused turn asks first", async () => {
+  const state = setup();
+  await state.handlers.get("omp.newTab")!();
+  state.setBusy(true);
+  state.setPaused(true);
+
+  await state.handlers.get("omp.closeTab")!();
+  expect(state.prompts).toHaveLength(1);
+  expect(state.layout.layout.tabs).toHaveLength(2);
   state.interactions.dispose();
 });
 

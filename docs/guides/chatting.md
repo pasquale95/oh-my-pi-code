@@ -8,6 +8,7 @@ Learn how to open the chat, send a message, and change direction while the agent
 
 - [Send a message](#send-a-message)
 - [While the agent is working](#while-the-agent-is-working)
+- [Stop or pause](#stop-or-pause)
 - [Follow the agent's work](#follow-the-agents-work)
 
 ## Send a message
@@ -93,6 +94,26 @@ Queue a follow-up, send it to the agent right away, or stop the current turn.
 - During a [loop](loops.md#send-a-message-while-it-runs) or a [goal](goals.md#send-a-message-while-it-runs), a message you send to the running agent does not stop the current turn.
 - Queued messages appear above the message box. If one times out, it is not retried automatically.
 - If a search list is open, ++esc++ closes the list first.
+
+## Stop or pause
+
+Stop when the work goes wrong. Pause when the work is fine but you want it to wait, for example to review the changes so far.
+
+<!-- RECORDING: pause.mp4 | Type /pause while the agent runs a command with a subagent open in the list, show the paused banner, then click Resume -->
+
+| | Stop | Pause |
+| --- | --- | --- |
+| How | Click **Stop** or press ++esc++ | Type `/pause` |
+| The step in progress | Is cut off | Runs to its end |
+| The turn | Ends | Stays open and waits |
+| Who it affects | The agent on screen | The main agent, its subagents and its advisors. Other chats keep working |
+| Queued messages | The next one is sent, except in a loop | Wait until you resume |
+| To go on | Send a message, or `.` or `c` | Click **Resume** in the banner, or type `/pause` again |
+
+- You can stop a paused turn. The pause stays on, so the next message waits until you resume.
+- Type `/pause` in the main chat. In a subagent's view it goes to the subagent as text, but **Resume** works there too.
+- A pause ends when omp restarts.
+- Side questions with `/btw` still get an answer during a pause.
 
 ## Follow the agent's work
 

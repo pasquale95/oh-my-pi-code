@@ -60,6 +60,10 @@ function activityLabel(snapshot: ActivitySnapshot): string | undefined {
   if (snapshot.sessionState?.isCompacting) {
     return l10n.t("Compacting context");
   }
+  // Paused agents do not work; the paused banner says so instead.
+  if (snapshot.sessionState?.paused) {
+    return undefined;
+  }
   if (snapshot.advisorWait) {
     return advisorWaitLabel(snapshot.advisorWait);
   }

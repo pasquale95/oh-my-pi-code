@@ -434,6 +434,7 @@ describe("OmpClient CLI queue deadlines", () => {
     { type: "predict_word", text: "hello", cursor: 5 },
     { type: "live_start" },
     { type: "btw_cancel" },
+    { type: "set_paused", paused: false },
     { type: "prompt", message: "hello" },
     { type: "steer", message: "hello" },
     { type: "follow_up", message: "hello" },
@@ -467,9 +468,13 @@ describe("OmpClient CLI queue deadlines", () => {
 
         // Immediate commands expire at 200ms; queued admission expires at 300ms.
         await vi.advanceTimersByTimeAsync(60);
-        const immediate = ["bash", "predict_word", "live_start", "btw_cancel"].includes(
-          command.type,
-        );
+        const immediate = [
+          "bash",
+          "predict_word",
+          "live_start",
+          "btw_cancel",
+          "set_paused",
+        ].includes(command.type);
         expect(failures).toEqual(
           immediate ? ["blocker", "read", "background"] : ["blocker", "read"],
         );

@@ -31,6 +31,7 @@ const IMMEDIATE_COMMANDS: Partial<Record<RpcCommand["type"], true>> = {
   predict_word: true,
   live_start: true,
   btw_cancel: true,
+  set_paused: true,
 };
 
 // These commands start through the serial dispatcher but release it before responding.

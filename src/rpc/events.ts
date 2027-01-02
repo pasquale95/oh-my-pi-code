@@ -154,7 +154,7 @@ const EVENT_HANDLING = {
   // The /loop state changed, or the loop ended.
   loop_updated: (frame) => frame.loop === null || isLoopState(frame.loop),
   // The user paused the agents, or let them continue.
-  paused_changed: null,
+  paused_changed: (frame) => typeof frame.paused === "boolean",
   // The todo list changed outside the todo tool.
   todo_updated: (frame) => parseTodoPhases(frame) !== undefined,
   // The queue of steering and follow-up messages changed; the subagent view shows a subagent's queue.

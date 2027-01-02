@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- Type `/pause` to hold the main agent, its subagents and its advisors before their next step, for example to review the changes so far. Nothing is cut off: click **Resume** in the banner above the message box, or type `/pause` again, and the work goes on ([#12](https://github.com/pasquale95/oh-my-pi-code/issues/12)). Needs omp 19.9.2.
+
 ## [1.3.2] - 2027-01-01
 
 ### Added

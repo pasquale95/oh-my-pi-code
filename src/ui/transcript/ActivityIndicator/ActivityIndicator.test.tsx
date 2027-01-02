@@ -87,6 +87,20 @@ describe("ActivityIndicator", () => {
     expect(screen.getByRole("status").textContent).not.toContain("Waiting");
   });
 
+  test("claims no work while omp is paused, but still names what waits for the user", () => {
+    // Neither a held turn nor its advisor wait shows as work.
+    const paused = { ...SNAPSHOT, sessionState: settledSession({ paused: true }) };
+    const view = render(<ActivityIndicator snapshot={paused} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    view.rerender(<ActivityIndicator snapshot={{ ...paused, advisorWait: [] }} />);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    // An approval can still be answered.
+    const pendingApprovals = [{ requestId: "approval", title: "Run tool", options: ["Allow"] }];
+    view.rerender(<ActivityIndicator snapshot={{ ...paused, pendingApprovals }} />);
+    expect(screen.getByRole("status").textContent).toBe("Awaiting approval");
+  });
+
   test("replaces processing with static waiting states for every blocking request kind", () => {
     // Generic requests block processing even during compaction.
     const { rerender, container } = render(

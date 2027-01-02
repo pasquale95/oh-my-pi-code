@@ -4004,6 +4004,51 @@ describe("SessionController.handleIntent", () => {
     });
   });
 
+  test("pausing sends set_paused, and only omp's event changes the state", async () => {
+    // The user pauses during a turn.
+    const { controller, transport } = await connectedHarness();
+    transport.emitFrame({ type: "agent_start" });
+    const pausing = controller.handleIntent({ kind: "setPaused", paused: true });
+    await waitForCommand(transport, "set_paused");
+    expect(transport.written).toContainEqual(
+      expect.objectContaining({ type: "set_paused", paused: true }),
+    );
+
+    // omp's answer alone changes nothing, and the pause stops no turn.
+    respondToNextCommand(transport, "set_paused", { paused: true });
+    await pausing;
+    expect(controller.snapshot().sessionState?.paused).not.toBe(true);
+    expect(transport.written.some((frame) => "type" in frame && frame.type === "abort")).toBe(
+      false,
+    );
+
+    // The event does, and the held turn still counts as streaming.
+    transport.emitFrame({ type: "paused_changed", paused: true });
+    expect(controller.snapshot().sessionState?.paused).toBe(true);
+    expect(controller.snapshot().isStreaming).toBe(true);
+  });
+
+  test("a pause event right behind an older state response wins", async () => {
+    // A state read is pending when omp pauses.
+    const { controller, transport } = await connectedHarness();
+    const running = { ...MINIMAL_SESSION_STATE, paused: false };
+    const refreshed = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+
+    // The older response must not hide the pause.
+    respondToNextCommand(transport, "get_state", running);
+    transport.emitFrame({ type: "paused_changed", paused: true });
+    await refreshed;
+    expect(controller.snapshot().sessionState?.paused).toBe(true);
+
+    // A read with no pause event behind it applies its own value again.
+    const refreshedAgain = controller.handleIntent({ kind: "refreshSessionState" });
+    await waitForCommand(transport, "get_state");
+    respondToNextCommand(transport, "get_state", running);
+    await refreshedAgain;
+    expect(controller.snapshot().sessionState?.paused).toBe(false);
+  });
+
   test("a loop event right behind an older state response wins, so a steer still sends no abort", async () => {
     // A state read is pending when the loop takes its prompt during a turn.
     const { controller, transport } = await connectedHarness();

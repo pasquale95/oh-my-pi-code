@@ -902,6 +902,11 @@ export class SessionController implements Disposable {
         await this.abort();
 
         return;
+      case "setPaused":
+        // omp's event brings the new state. A resume must work in any connection state.
+        await this.client.send({ type: "set_paused", paused: intent.paused === true });
+
+        return;
       // Subagent view: what is shown, and messages or a stop for the subagent on screen.
       case "openSubagent":
         await this.#viewer.open(intent.id, intent.path, intent.revision);

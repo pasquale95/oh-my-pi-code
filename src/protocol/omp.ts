@@ -240,6 +240,7 @@ export type OmpEvent =
             | "todo_updated"
             | "loop_updated"
             | "goal_updated"
+            | "paused_changed"
             | "session_settled"
             | "advisor_catchup_start"
             | "advisor_catchup_end";
