@@ -4,10 +4,15 @@
 import * as l10n from "@vscode/l10n";
 import type { ReactNode } from "react";
 import type { SubagentSnapshot } from "../../../protocol/host-state";
-import { AgentStatus, type AGENT_STATUS } from "../../components/AgentStatus/AgentStatus";
+import {
+  AgentStatus,
+  agentStatusLabel,
+  type AGENT_STATUS,
+} from "../../components/AgentStatus/AgentStatus";
 import { FixedModel } from "../../composer/FixedModel/FixedModel";
 import { ProfileChip } from "../../composer/ProfileChip/ProfileChip";
 import type { ModelCatalog } from "../../composer/hooks/use-model-name";
+import { formatDuration } from "../../helpers/format";
 
 /**
  * Shows one worker's status icon, name and agent profile, with the model it runs
@@ -19,6 +24,7 @@ import type { ModelCatalog } from "../../composer/hooks/use-model-name";
  * @param state the worker's lifecycle state, or unavailable when unknown
  * @param worker authoritative worker lifecycle data when available
  * @param catalog the catalog supplying the model's display name, when available
+ * @param isJob whether the row is a background job, which has no activity line
  * @returns one worker row
  */
 export function TaskWorkerRow({
@@ -26,28 +32,39 @@ export function TaskWorkerRow({
   state,
   worker,
   catalog,
+  isJob = false,
 }: {
   name: string;
   state: keyof typeof AGENT_STATUS;
   worker?: SubagentSnapshot;
   catalog?: ModelCatalog;
+  isJob?: boolean;
 }): ReactNode {
-  // A running worker shows its intent (or tool) followed by the programs its bash call runs.
-  const activity =
-    state === "running"
+  // A live worker shows its intent (or tool) followed by the programs its bash call runs.
+  // A finished one shows how it ended and how long it ran.
+  const activity = (
+    state === "pending" || state === "running"
       ? [worker?.lastIntent ?? worker?.currentTool, worker?.currentCommands]
-          .filter(Boolean)
-          .join(" · ") || undefined
-      : undefined;
+      : [agentStatusLabel(state), worker?.durationMs && formatDuration(worker.durationMs)]
+  )
+    .filter(Boolean)
+    .join(" · ");
 
   // The status icon carries the state; the profile follows the name and the model ends the line.
+  // The activity line always has content, so a subagent's row never changes height.
   const content = (
     <>
-      <AgentStatus status={state} />
-      <span className="omp-subagent-name">{name}</span>
-      {worker ? <ProfileChip agent={worker.agent} /> : null}
-      {worker?.model ? <FixedModel catalog={catalog} model={worker.model} /> : null}
-      {activity ? <span className="omp-subagent-activity">{activity}</span> : null}
+      <span className="omp-subagent-head">
+        <AgentStatus status={state} />
+        <span className="omp-subagent-name">{name}</span>
+        {worker ? <ProfileChip agent={worker.agent} /> : null}
+        {worker?.model ? <FixedModel catalog={catalog} model={worker.model} /> : null}
+      </span>
+      {isJob ? null : (
+        <span className="omp-subagent-activity">
+          {activity || <span className="omp-running-dots" aria-hidden />}
+        </span>
+      )}
     </>
   );
 

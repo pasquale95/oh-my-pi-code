@@ -4,6 +4,10 @@ All notable changes to Oh My Pi Code are listed here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- Subagent rows in the task card and in the **Subagents** list keep the same height from start to finish. The second line shows moving dots until the subagent says what it is doing, and how it ended and how long it ran once it finishes ([#97](https://github.com/pasquale95/oh-my-pi-code/issues/97)).
+
 ## [1.3.2] - 2027-01-01
 
 ### Added
